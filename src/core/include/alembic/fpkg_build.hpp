@@ -167,7 +167,13 @@ struct Naps {
     std::vector<std::uint8_t> blob;
     std::uint64_t file_count = 0; // fidx entries (the FIH records this minus one)
 };
-Result<Naps> build_naps(const InnerImage& inner, Compression compression);
+// `console`: the layout the console's validate_layout takes (NOTES
+// 2026-11-30), as Sony's writer and phantomptr/ps5upload's fpkg
+// (GPL-3.0-or-later, naps.rs) make it: stored blocks unmarked (img_create
+// sets bit 67 on them, which the console rejects), a RUN opening every
+// 16-record window (kept from becoming two RUNs in a row by an earlier
+// cursor-keeping RUN), and compression type 2 also for a stored image.
+Result<Naps> build_naps(const InnerImage& inner, Compression compression, bool console = false);
 
 // ---- the outer PFS (fpkg_outer_build.cpp) ----
 
@@ -393,6 +399,9 @@ struct PackageOptions {
     // console mounts; off, AES-XTS as img_create writes it, which it does not.
     // convert turns it on.
     bool plaintext_outer = false;
+    // The NAPS layout the console validates (build_naps' `console`); off,
+    // img_create's. convert turns it on.
+    bool console_naps = false;
 };
 struct PackageResult {
     bool generated_license = false; // the game had none: a debug licence was made

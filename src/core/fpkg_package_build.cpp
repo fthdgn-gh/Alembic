@@ -798,7 +798,7 @@ Result<PackageResult> write_package(const tree::Source& source, const tree::Node
     }
     ALEMBIC_ASSIGN(InnerImage inner, write_inner_image(files, inner_options, outer, progress));
     ALEMBIC_TRY(outer.end_file(inner.ndblock * kInnerBlock));
-    ALEMBIC_ASSIGN(Naps naps, build_naps(inner, options.compression));
+    ALEMBIC_ASSIGN(Naps naps, build_naps(inner, options.compression, options.console_naps));
     ALEMBIC_TRY(outer.begin_file("naps_pkg_layout.dat", true));
     ALEMBIC_TRY(outer.write(naps.blob));
     ALEMBIC_TRY(outer.end_file(naps.blob.size()));

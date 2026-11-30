@@ -4714,6 +4714,24 @@ From a user's issue: four changes, each in the page and the app.
   72 bits of each record; decode package B's layout and ours side by side
   first, and match B's structure before the next console test. Stored
   packages need compType 2 as well.
+- **The cblockinfo cause, found** (decoded side by side, cblockinfo base
+  aligned to 8 as fpkg_inner reads it): img_create sets bit 67 on every
+  stored record (607 of ours), package B on none, and the console's
+  errors were exactly on our first marked records; B also opens every
+  16-record window with a RUN (38 of our windows did not). **Fix**
+  (`PackageOptions::console_naps`, `build_naps(..., console)`, convert
+  only): no stored mark, a RUN at every window (an earlier cursor-keeping
+  RUN where the next would land last in a window, as ps5upload's `walk`;
+  B's tweak is `>>16` like ours, not ps5upload's `>>15`), compType 2 for
+  stored images too. Our reader reads both builds back to the source.
+- **Console, Kraken build with it:** `validate_layout: n(0)` and the outer
+  mount finishes; then the first inner read (the inner superblock,
+  `lbn=1256`, mount offset 0x4e80000, a Kraken metadata block) fails in
+  the I/O decoder: `[IOD] ZCN ErrorNotification ZcnError:0x34 opc:0x24
+  sysEc:0x7c` -> 0x60, `ReportCorruptPackageError`. The records match B's
+  shape (even 5 / odd 4), so either our Kraken streams (owner: "might need
+  the actual kraken encoding") or the bytes around them. Next: the stored
+  build (metadata stored too) as the A/B.
 - **Also:** a hidden source (".name") gave a hidden output, so the
   install after converting "did nothing" visibly; fixed (6390622). The
   install step after a conversion reported `installed` although nothing

@@ -139,7 +139,7 @@ void encode_cblock(const Cblock& c, std::uint8_t* out) {
 
 } // namespace
 
-Result<Naps> build_naps(const InnerImage& inner, Compression compression) {
+Result<Naps> build_naps(const InnerImage& inner, Compression compression, bool console) {
     std::vector<PlanEntry> blocks;
     Emitter emitter(blocks);
 
@@ -211,7 +211,30 @@ Result<Naps> build_naps(const InnerImage& inner, Compression compression) {
     std::vector<Cblock> entries;
     std::vector<std::pair<std::size_t, std::uint64_t>> std_logical;
     std::uint64_t cursor = 0;
-    for (const PlanEntry& b : blocks) {
+    // console: whether a RUN must go in ahead of block `at` to keep the cursor,
+    // because the next one a block asks for would otherwise land last in a
+    // 16-record window and the window after it would open with a block.
+    auto needs_keeping_run = [&](std::size_t at) {
+        for (std::size_t counter = entries.size(), i = at; i < blocks.size(); ++counter, ++i) {
+            if (counter % 16 == 0) return false;
+            if (blocks[i].start_run && (counter + 1) % 16 == 0) return true;
+        }
+        return false;
+    };
+    auto run_at = [](std::uint64_t end, std::uint64_t offset, bool terminator) {
+        Cblock r;
+        r.run = true;
+        r.coff = static_cast<std::uint32_t>(end & kMod256K);
+        r.tweak = terminator ? 0 : static_cast<std::uint32_t>(offset >> 16);
+        r.c256k = static_cast<std::uint32_t>(offset >> 18);
+        return r;
+    };
+    for (std::size_t i = 0; i < blocks.size(); ++i) {
+        const PlanEntry& b = blocks[i];
+        if (console) {
+            if (!b.start_run && needs_keeping_run(i)) entries.push_back(run_at(cursor, cursor, false));
+            if (!b.start_run && !entries.empty() && entries.size() % 16 == 0) entries.push_back(run_at(cursor, cursor, false));
+        }
         if (b.start_run) {
             Cblock r;
             r.run = true;
@@ -229,7 +252,7 @@ Result<Naps> build_naps(const InnerImage& inner, Compression compression) {
             s.raw2 = 0x08; // the last-block marker (bit 19)
         } else {
             s.clen_even_minus1 = static_cast<std::uint32_t>(std::min<std::uint64_t>(b.even_length - 1, 0x1FFFF));
-            if (b.stored_raw) s.raw8 = 0x08; // stored-only marker (bit 67)
+            if (b.stored_raw && !console) s.raw8 = 0x08; // stored-only marker (bit 67)
         }
         s.even = b.even;
         s.odd = b.odd;
@@ -268,7 +291,7 @@ Result<Naps> build_naps(const InnerImage& inner, Compression compression) {
     result.file_count = num_files;
     std::vector<std::uint8_t>& out = result.blob;
     out.assign(static_cast<std::size_t>(align_up(content, 16)), 0);
-    std::uint64_t word0 = ((num_files - 1) & 0xFFFFFF) | (static_cast<std::uint64_t>(compression == Compression::stored ? 0 : 2) << 24) |
+    std::uint64_t word0 = ((num_files - 1) & 0xFFFFFF) | (static_cast<std::uint64_t>(compression == Compression::stored && !console ? 0 : 2) << 24) |
                           (0ULL << 26) /* one key */ | (0ULL << 28) /* no shuffle patterns */ | ((num_ublocks & 0xFFFFFF) << 32);
     std::uint64_t word1 = (num_outer & 0xFFFFFF) | (((num_cblock - 2) & 0xFFFFFF) << 24);
     put_u64(&out[0], word0);
