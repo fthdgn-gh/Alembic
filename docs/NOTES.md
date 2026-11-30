@@ -4799,6 +4799,12 @@ From a user's issue: four changes, each in the page and the app.
   first one, with a single inode block). 003 came from a new path. **Fix:**
   a read-only entry is reopened when the path's size or mtime changed.
   Users rebuilding a package under the same name would have hit it too.
+- **✓ The big game runs under its own title** (owner: "Yes! It works!"):
+  the current build, installed from a new file name (the running Mac
+  engine was the old binary). So of the inode-table changes, ps5upload's
+  0xB0 count alone may be enough; the direct/indirect pointers are in too
+  and do no harm (both 003 and this one carry them). **Two games, 120 MB
+  and 1.6 GB / 35,000 files, run from stored Alembic packages.**
 - **Also:** a hidden source (".name") gave a hidden output, so the
   install after converting "did nothing" visibly; fixed (6390622). The
   install step after a conversion reported `installed` although nothing
