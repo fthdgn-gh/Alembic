@@ -847,11 +847,12 @@ Result<InnerImage> write_inner_image(const std::vector<InnerFile>& files, const 
         put_u64(sb + 0x40, inode_blocks);
         put_u32(sb + 0x50, kInnerBlock);
         put_u32(sb + 0x54, 0x10);
-        put_u32(sb + 0x58, kInnerBlock);
-        put_u32(sb + 0x60, kInnerBlock);
+        const std::uint64_t table = options.whole_inode_table ? inode_blocks : 1;
+        put_u64(sb + 0x58, table * kInnerBlock);
+        put_u64(sb + 0x60, table * kInnerBlock);
         for (int t = 0; t < 4; ++t) put_u64(sb + 0x68 + t * 8, static_cast<std::uint64_t>(options.time_seconds));
         for (int t = 0; t < 4; ++t) put_u32(sb + 0x88 + t * 4, options.time_nanoseconds);
-        put_u64(sb + 0xB0, 1);
+        put_u64(sb + 0xB0, table);
         put_u64(sb + 0xD8, meta_base_block + 1);
         sb[0x368] = 1;
     }

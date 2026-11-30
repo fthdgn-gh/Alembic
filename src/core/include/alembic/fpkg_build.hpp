@@ -156,6 +156,11 @@ struct InnerOptions {
     int kraken_level = 7; // recorded in the container header; the encoder has one strategy
     std::int64_t time_seconds = 0x6A31A5B9;
     std::uint32_t time_nanoseconds = 0x14DC9380;
+    // The inode table's own dinode in the superblock (0x58/0x60 size, 0xB0
+    // block count) covers the whole table, as other tools' packages have it;
+    // off, one block as img_create writes it, which hides every inode past
+    // the first block from the console (NOTES 2026-11-30). console_naps.
+    bool whole_inode_table = false;
 };
 
 // Builds pfs_image.dat, streaming it into `sink` front to back.
