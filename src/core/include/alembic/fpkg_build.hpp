@@ -427,6 +427,45 @@ Result<PackageResult> write_package(const tree::Source& source, const tree::Node
                                     const PackageOptions& options, const ProgressFn& progress = {},
                                     resume::Session* session = nullptr);
 
+// ---- A package as a stream, with no package file ----
+// The system installer reads a package's header (FIH, the first 64 KiB), its
+// SC (CNT) and its SI before any PFS byte, then the PFS front to back (NOTES
+// 2026-10-31). The header and SC hold digests of the whole PFS, and the SI a
+// SHA3 of header + PFS + SC in that order, so a package served while it is
+// built takes three runs of the same deterministic build: one for the header
+// and SC, one for that SHA3 (hence the SI), one that streams the PFS.
+
+// What stream_package does instead of writing a file: the PFS goes to `pfs`
+// in order ([0x10000, 0x10000 + PFS length)); then `checksums` gives the
+// CRC32C of every 64 KiB block of [0, mount length) and the SHA3-256 of it
+// all, from the header and SC it is handed; `finish` gets the three parts.
+struct PackageStream {
+    ByteSink* pfs = nullptr;
+    std::function<Result<std::pair<std::vector<std::uint8_t>, crypto::Digest>>(Bytes header, Bytes cnt, std::uint64_t mount_length)>
+        checksums;
+    std::function<Status(std::vector<std::uint8_t> header, std::vector<std::uint8_t> cnt, std::vector<std::uint8_t> si)> finish;
+};
+// write_package's build with the output above. No seed may be random
+// (plaintext_outer, or a seed given), and nothing is resumed.
+Result<PackageResult> stream_package(const tree::Source& source, const tree::Node& root, const PackageOptions& options,
+                                     PackageStream& stream, const ProgressFn& progress = {});
+
+// A package's parts but the PFS, from the first two runs.
+struct StreamedPackage {
+    std::vector<std::uint8_t> header; // 64 KiB, at 0
+    std::uint64_t pfs_length = 0;     // the PFS, at 0x10000
+    std::vector<std::uint8_t> cnt;    // the SC, after the PFS
+    std::vector<std::uint8_t> si;     // the SI, last
+    std::uint64_t length() const { return header.size() + pfs_length + cnt.size() + si.size(); }
+    PackageResult result;
+};
+Result<StreamedPackage> plan_streamed_package(const tree::Source& source, const tree::Node& root, const PackageOptions& options,
+                                              const ProgressFn& progress = {});
+// The third run: the PFS into `pfs`; an error if the build came out
+// otherwise than the plan (the parts it ends with must be the plan's).
+Status stream_package_pfs(const tree::Source& source, const tree::Node& root, const PackageOptions& options,
+                          const StreamedPackage& plan, ByteSink& pfs, const ProgressFn& progress = {});
+
 // ---- sce_sys files that become outer CNT entries (fpkg_media.cpp) ----
 
 // The CNT entry id of a sce_sys-relative path ("icon0.png", "trophy2/trophy00.ucp"),

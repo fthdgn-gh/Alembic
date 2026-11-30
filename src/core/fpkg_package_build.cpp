@@ -470,9 +470,17 @@ Result<std::vector<std::uint8_t>> read_whole(const std::string& path, std::uint6
 
 } // namespace
 
-Result<PackageResult> write_package(const tree::Source& source, const tree::Node& root, const std::string& output_path,
-                                    const PackageOptions& options, const ProgressFn& progress, resume::Session* session) {
+namespace {
+
+// write_package and stream_package: a file at output_path, or the stream.
+Result<PackageResult> build_package(const tree::Source& source, const tree::Node& root, const std::string& output_path,
+                                    const PackageOptions& options, const ProgressFn& progress, resume::Session* session,
+                                    PackageStream* stream) {
     PackageResult result;
+    if (stream && (session || !stream->pfs || !stream->checksums || !stream->finish))
+        return make_error(Errc::invalid_argument, "a streamed package takes a PFS sink, checksums and finish, and no checkpoints");
+    if (stream && !options.plaintext_outer && !options.seed)
+        return make_error(Errc::invalid_argument, "a streamed package is built several times: its seed cannot be random");
     if (options.passcode.size() != 32) return make_error(Errc::invalid_argument, "the passcode must be 32 characters");
     ALEMBIC_ASSIGN(PackageKeys keys, load_package_keys(options.keys_folder));
 
@@ -715,13 +723,20 @@ Result<PackageResult> write_package(const tree::Source& source, const tree::Node
     outer_options.time_seconds = options.time_seconds;
     outer_options.time_nanoseconds = options.time_nanoseconds;
     outer_options.threads = options.threads;
-    ALEMBIC_ASSIGN(AtomicOutput output, session ? AtomicOutput::create_partial(output_path, session->partial_path,
-                                                                                session->from.has_value(), options.overwrite)
-                                                : AtomicOutput::create(output_path, options.overwrite));
-    File& file = output.file();
+    std::optional<AtomicOutput> output;
+    std::optional<FileSink> file_sink;
+    File* file = nullptr;
+    if (!stream) {
+        ALEMBIC_ASSIGN(AtomicOutput created, session ? AtomicOutput::create_partial(output_path, session->partial_path,
+                                                                                     session->from.has_value(), options.overwrite)
+                                                     : AtomicOutput::create(output_path, options.overwrite));
+        output.emplace(std::move(created));
+        file = &output->file();
+    }
     const std::uint64_t outer_start = kHeaderRegion + resume_digests.size() * static_cast<std::uint64_t>(kInnerBlock);
-    if (resume_point) ALEMBIC_TRY(file.truncate(outer_start)); // drop what came after the checkpoint
-    FileSink outer_sink(file, outer_start);
+    if (resume_point) ALEMBIC_TRY(file->truncate(outer_start)); // drop what came after the checkpoint
+    if (file) file_sink.emplace(*file, outer_start);
+    ByteSink& outer_sink = stream ? *stream->pfs : static_cast<ByteSink&>(*file_sink);
     OuterPfsWriter outer(outer_sink, outer_options);
     ALEMBIC_TRY(outer.begin_file("pfs_image.dat", false));
     if (resume_point) ALEMBIC_TRY(outer.resume(std::move(resume_digests), resume_pending, resume_point->written));
@@ -739,7 +754,7 @@ Result<PackageResult> write_package(const tree::Source& source, const tree::Node
         inner_options.checkpoint = [&](const InnerProgress& p) -> Status {
             // Everything up to here on disk first, then the side files, then the State.
             ALEMBIC_TRY(outer.flush());
-            ALEMBIC_TRY(file.sync());
+            ALEMBIC_TRY(file->sync());
             const std::vector<crypto::Digest>& digests = outer.digests();
             {
                 const std::string path = resume::sidecar_path(*session, ".digests");
@@ -863,16 +878,23 @@ Result<PackageResult> write_package(const tree::Source& source, const tree::Node
     cnt_parameters.pfs_image_digest = game_digest;
     cnt_parameters.pfs_signed_digest = crypto::sha3_256(header);
     ALEMBIC_ASSIGN(std::vector<std::uint8_t> cnt, build_cnt(entries, cnt_parameters, keys));
-    ALEMBIC_TRY(file.write_at(kHeaderRegion + outer_length, cnt));
-    ALEMBIC_TRY(file.write_at(0, header));
-
-    // ---- Read back [0, SI) for the whole-image digest and the per-block CRC32Cs. ----
     const std::uint64_t mount_length = kHeaderRegion + outer_length + cnt.size();
     crypto::Sha3_256 image_hash;
     std::vector<std::uint8_t> crc(static_cast<std::size_t>(div_round_up(mount_length, kInnerBlock) * 4));
-    // A package on another engine: that engine works them out from its copy.
     std::optional<crypto::Digest> remote_digest;
-    if (auto remote = file.remote_checksums(mount_length, kInnerBlock, progress); remote.ok()) {
+    if (stream) {
+        // ---- The stream's caller has them: it saw the PFS go by. ----
+        ALEMBIC_ASSIGN(auto sums, stream->checksums(header, cnt, mount_length));
+        if (sums.first.size() != crc.size()) return make_error(Errc::invalid_data, "streamed package checksums have the wrong size");
+        crc = std::move(sums.first);
+        remote_digest = sums.second;
+    } else {
+    ALEMBIC_TRY(file->write_at(kHeaderRegion + outer_length, cnt));
+    ALEMBIC_TRY(file->write_at(0, header));
+
+    // ---- Read back [0, SI) for the whole-image digest and the per-block CRC32Cs. ----
+    // A package on another engine: that engine works them out from its copy.
+    if (auto remote = file->remote_checksums(mount_length, kInnerBlock, progress); remote.ok()) {
         if (remote->crc32c.size() != crc.size()) return make_error(Errc::io, "the other engine's checksums have the wrong size");
         crc = std::move(remote->crc32c);
         remote_digest = remote->sha3_256;
@@ -885,12 +907,13 @@ Result<PackageResult> write_package(const tree::Source& source, const tree::Node
         std::vector<std::uint8_t> buffer(kInnerBlock);
         for (std::uint64_t off = 0, i = 0; off < mount_length; off += kInnerBlock, ++i) {
             auto n = static_cast<std::size_t>(std::min<std::uint64_t>(kInnerBlock, mount_length - off));
-            ALEMBIC_TRY(file.read_at(off, MutableBytes(buffer.data(), n)));
+            ALEMBIC_TRY(file->read_at(off, MutableBytes(buffer.data(), n)));
             hasher.update(image_hash, Bytes(buffer.data(), n));
             put_u32(&crc[i * 4], crypto::crc32c(Bytes(buffer.data(), n)));
             if (progress && !progress({"Checking the package", off + n, mount_length})) return make_error(Errc::cancelled, "cancelled");
         }
         hasher.wait();
+    }
     }
     crypto::Digest image_digest = remote_digest ? *remote_digest : image_hash.finish();
 
@@ -906,17 +929,33 @@ Result<PackageResult> write_package(const tree::Source& source, const tree::Node
     std::vector<std::uint8_t> si = write_zip(members);
     result.package_length = mount_length + si.size();
     result.si_offset = mount_length;
+    if (stream) {
+        ALEMBIC_TRY(stream->finish(std::move(header), std::move(cnt), std::move(si)));
+        return result;
+    }
     if (options.si_path.empty()) {
-        ALEMBIC_TRY(file.write_at(mount_length, si));
+        ALEMBIC_TRY(file->write_at(mount_length, si));
     } else {
-        ALEMBIC_TRY(file.truncate(mount_length));
+        ALEMBIC_TRY(file->truncate(mount_length));
         ALEMBIC_ASSIGN(AtomicOutput si_output, AtomicOutput::create(options.si_path, options.overwrite));
         ALEMBIC_TRY(si_output.file().write_at(0, si));
         ALEMBIC_TRY(si_output.commit());
     }
-    ALEMBIC_TRY(output.commit());
+    ALEMBIC_TRY(output->commit());
     if (session) for (const char* suffix : resume::kSidecarSuffixes) (void)remove_file(resume::sidecar_path(*session, suffix));
     return result;
+}
+
+} // namespace
+
+Result<PackageResult> write_package(const tree::Source& source, const tree::Node& root, const std::string& output_path,
+                                    const PackageOptions& options, const ProgressFn& progress, resume::Session* session) {
+    return build_package(source, root, output_path, options, progress, session, nullptr);
+}
+
+Result<PackageResult> stream_package(const tree::Source& source, const tree::Node& root, const PackageOptions& options,
+                                     PackageStream& stream, const ProgressFn& progress) {
+    return build_package(source, root, "", options, progress, nullptr, &stream);
 }
 
 } // namespace alembic::fpkg::build

@@ -133,6 +133,13 @@ struct Options {
     // FPKG output: an AES-XTS outer PFS as img_create writes it (the console
     // does not mount it; PackageOptions::plaintext_outer off). Round trips.
     bool encrypt_outer_pfs = false;
+    // FPKG output of a PS5 game with no package file: called, instead of
+    // write_package, with the tree prepared as for a package and the options
+    // it would be written with (the output path then only names the format;
+    // nothing is written there). The engine streams it to the installer.
+    std::function<Result<fpkg::build::PackageResult>(const tree::Source&, const tree::Node&, const fpkg::build::PackageOptions&,
+                                                     const ProgressFn&)>
+        package_writer;
     // Serve a PS5 game's unsigned executables (plain ELF) as fake-signed SELFs
     // (fself.hpp): the console refuses to start them otherwise. FPKG output
     // signs its modules as img_create does (ProsperoPkgTool's flavour).

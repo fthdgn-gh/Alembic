@@ -497,3 +497,103 @@ TEST_CASE(fpkg_makes_one_playgo_chunk) {
     REQUIRE_OK(parsed);
     CHECK_EQ(parsed->chunks.size(), 14u);
 }
+
+namespace {
+
+class MemorySink final : public ByteSink {
+public:
+    Status write(Bytes data) override {
+        bytes.insert(bytes.end(), data.begin(), data.end());
+        return {};
+    }
+    std::vector<std::uint8_t> bytes;
+};
+
+} // namespace
+
+// A package served while it is built (three runs of the same build) is the
+// package write_package writes, byte for byte.
+TEST_CASE(fpkg_streamed_package_is_the_written_one) {
+    std::string keys = keys_folder();
+    if (keys.empty()) {
+        std::printf("  (skipped: no ProsperoPkgTool key moduli in .refs)\n");
+        return;
+    }
+    std::string tmp = test::make_temp_dir();
+    std::string game = make_package_game(tmp);
+    auto folder = tree::open_folder(game);
+    REQUIRE_OK(folder);
+    for (bool kraken : {false, true}) {
+        PackageOptions o;
+        o.keys_folder = keys;
+        o.plaintext_outer = true;
+        o.console_naps = true;
+        o.single_playgo_chunk = true;
+        o.threads = 2;
+        o.compression = kraken ? Compression::kraken : Compression::stored;
+        const std::string path = tmp + (kraken ? "/k.pkg" : "/s.pkg");
+        REQUIRE_OK(write_package(**folder, (*folder)->root(), path, o));
+        const std::vector<std::uint8_t> want = test::read_file(path);
+
+        auto plan = plan_streamed_package(**folder, (*folder)->root(), o);
+        REQUIRE_OK(plan);
+        CHECK_EQ(plan->length(), static_cast<std::uint64_t>(want.size()));
+        MemorySink pfs;
+        REQUIRE_OK(stream_package_pfs(**folder, (*folder)->root(), o, *plan, pfs));
+        std::vector<std::uint8_t> got = plan->header;
+        got.insert(got.end(), pfs.bytes.begin(), pfs.bytes.end());
+        got.insert(got.end(), plan->cnt.begin(), plan->cnt.end());
+        got.insert(got.end(), plan->si.begin(), plan->si.end());
+        CHECK(got == want);
+    }
+    // A random seed cannot be streamed: every run would differ.
+    PackageOptions random;
+    random.keys_folder = keys;
+    CHECK(!plan_streamed_package(**folder, (*folder)->root(), random).ok());
+}
+
+// convert's package_writer gets the tree prepared as for a package (the
+// emulator left out): streamed through it, the package is convert's file.
+TEST_CASE(fpkg_convert_streams_through_package_writer) {
+    std::string keys = keys_folder();
+    if (keys.empty()) {
+        std::printf("  (skipped: no ProsperoPkgTool key moduli in .refs)\n");
+        return;
+    }
+    std::string tmp = test::make_temp_dir();
+    std::string game = make_package_game(tmp);
+    test::write_file(tmp + "/libSceAmpr.sprx", pattern(12345, 7));
+    auto emulator_file = File::open(tmp + "/libSceAmpr.sprx", File::Mode::read);
+    REQUIRE_OK(emulator_file);
+    convert::Options with_emu;
+    with_emu.ampr_emulator = std::make_shared<File>(std::move(*emulator_file));
+    with_emu.ampr_emulator_always = true;
+    const std::string folder = tmp + "/with-emu/";
+    REQUIRE_OK(convert::run(game, folder, convert::Format::folder, with_emu));
+
+    convert::Options pkg = package_options(keys, 2);
+    const std::string file = tmp + "/file.pkg";
+    auto written = convert::run(folder, file, convert::Format::fpkg, pkg);
+    REQUIRE_OK(written);
+    CHECK(!written->ampr_removed.empty());
+
+    std::vector<std::uint8_t> got;
+    convert::Options streamed = pkg;
+    streamed.package_writer = [&](const tree::Source& source, const tree::Node& root, const PackageOptions& o,
+                                  const ProgressFn& progress) -> Result<PackageResult> {
+        ALEMBIC_ASSIGN(StreamedPackage plan, plan_streamed_package(source, root, o, progress));
+        MemorySink pfs;
+        ALEMBIC_TRY(stream_package_pfs(source, root, o, plan, pfs, progress));
+        got = plan.header;
+        got.insert(got.end(), pfs.bytes.begin(), pfs.bytes.end());
+        got.insert(got.end(), plan.cnt.begin(), plan.cnt.end());
+        got.insert(got.end(), plan.si.begin(), plan.si.end());
+        return plan.result;
+    };
+    const std::string nowhere = tmp + "/never-written.pkg";
+    auto r = convert::run(folder, nowhere, convert::Format::fpkg, streamed);
+    REQUIRE_OK(r);
+    CHECK(!is_regular_file(nowhere));
+    CHECK(r->ampr_removed == written->ampr_removed);
+    CHECK(got == test::read_file(file));
+}

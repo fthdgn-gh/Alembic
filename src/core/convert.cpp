@@ -721,6 +721,7 @@ Result<Report> run(const std::string& input_path, const std::string& output, For
     }
     case Format::fpkg: {
         if (input.format == Format::fpkg && !rebuild) return unsupported(input.format, to, "pass --rebuild to build it again");
+        if (ps4 && options.package_writer) return make_error(Errc::unsupported, "a PS4 package is only written as a file");
         if (ps4) {
             fpkg::ps4::PackageOptions o = options.fpkg_ps4;
             o.overwrite = options.overwrite;
@@ -742,7 +743,9 @@ Result<Report> run(const std::string& input_path, const std::string& output, For
         o.single_playgo_chunk = !options.keep_playgo_chunks;
         o.plaintext_outer = !options.encrypt_outer_pfs;
         o.console_naps = !options.encrypt_outer_pfs;
-        ALEMBIC_ASSIGN(fpkg::build::PackageResult r, fpkg::build::write_package(tree, tree.root(), output, o, progress, session));
+        ALEMBIC_ASSIGN(fpkg::build::PackageResult r, options.package_writer
+                                                         ? options.package_writer(tree, tree.root(), o, progress)
+                                                         : fpkg::build::write_package(tree, tree.root(), output, o, progress, session));
         report.method = std::string(r.fake_signed.empty() ? "" : "fake-signed the executables and ") + prefix +
                         "built a debug package from the file tree";
         report.detail = r.content_id;
