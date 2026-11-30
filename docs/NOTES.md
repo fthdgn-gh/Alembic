@@ -4856,6 +4856,19 @@ From a user's issue: four changes, each in the page and the app.
   our app.pkg; (b) let the system installer write app.pkg, served over HTTP
   as a package built on the fly from the image (the installer reads ranges,
   so the build needs a first pass for the digests).
+- **The BFS calls, located (owner: both, research first):** ftpsrv (2121,
+  decrypts SELFs on download) gave the system libraries and ShellCore as
+  ELFs. ShellCore logs `sceFsBfsContainerCreate/Bind/Query/Update`; by NID
+  they are exported by `/system/priv/lib/libSceFsInternalForVsh.sprx`.
+  Both are ioctl wrappers on the file's descriptor: Create
+  `ioctl(fd, 0x8080BF51, params[0x80])` (the new container ID returned),
+  Bind `ioctl(fd, 0x8018BF52, {u64 length, u64 offset, u32 id, u32 0})`.
+  The 0x80-byte Create block (name, capacity, ...) was not decoded.
+  **Decision (owner):** not this route for now (a VSH library's ioctls on
+  the internal drive's file system, every field to get right); instead the
+  system installer writes app.pkg itself (containers included) from a
+  package the engine builds on the fly from the image. This stays the
+  fallback.
 - **Also:** a hidden source (".name") gave a hidden output, so the
   install after converting "did nothing" visibly; fixed (6390622). The
   install step after a conversion reported `installed` although nothing
