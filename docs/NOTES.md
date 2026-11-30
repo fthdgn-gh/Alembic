@@ -4776,6 +4776,13 @@ From a user's issue: four changes, each in the page and the app.
   title had 1 at 0xB0) from a format problem; (c) another tool's package
   with a 1-block table (…682) and (d) one with a 2-block table (…766), the
   latter showing whether multi-block tables from that tool mount at all.
+- **Result (owner):** (b), (c), (d) launch (`EXEC /app0/eboot.bin` for
+  each); (a) still fails with `di_blocks=1 blkcnt=97`. **The build is
+  right: the 35,000-file game runs from an Alembic package under a fresh
+  title ID.** The console keeps something per title from the first install
+  (whose superblock said 1 block) through uninstall and reinstall. Next:
+  find it (snapshot of /user and /system_data, the title against the
+  others) so users or the engine can clear it.
 - **Also:** a hidden source (".name") gave a hidden output, so the
   install after converting "did nothing" visibly; fixed (6390622). The
   install step after a conversion reported `installed` although nothing
