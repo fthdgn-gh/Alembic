@@ -1038,7 +1038,6 @@
  "Preparing the package (first pass)": "Preparando el paquete (primera pasada)",
  "Preparing the package (second pass)": "Preparando el paquete (segunda pasada)",
  "built a package from the game as the console's installer read it (no package file)": "creó un paquete a partir del juego mientras el instalador de la consola lo leía (sin archivo de paquete)",
- "Prepare the package": "Preparar el paquete",
  "this install needs {list}; get it in Components first": "esta instalación necesita {list}; consíguelo antes en Componentes",
  "Install this game?": "¿Instalar este juego?",
  "Install {n} game?": "¿Instalar {n} juego?",

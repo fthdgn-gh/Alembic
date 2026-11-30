@@ -1038,7 +1038,6 @@
  "Preparing the package (first pass)": "Paket hazırlanıyor (ilk geçiş)",
  "Preparing the package (second pass)": "Paket hazırlanıyor (ikinci geçiş)",
  "built a package from the game as the console's installer read it (no package file)": "konsolun yükleyicisi okurken oyundan bir paket oluşturdu (paket dosyası olmadan)",
- "Prepare the package": "Paketi hazırla",
  "this install needs {list}; get it in Components first": "bu kurulum için {list} gerekiyor; önce Bileşenler'den edinin",
  "Install this game?": "Bu oyun kurulsun mu?",
  "Install {n} game?": "{n} oyun kurulsun mu?",

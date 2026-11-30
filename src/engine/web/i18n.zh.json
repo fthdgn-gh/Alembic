@@ -1038,7 +1038,6 @@
  "Preparing the package (first pass)": "正在准备安装包（第一遍）",
  "Preparing the package (second pass)": "正在准备安装包（第二遍）",
  "built a package from the game as the console's installer read it (no package file)": "在主机安装程序读取的同时由游戏构建了安装包（没有安装包文件）",
- "Prepare the package": "准备安装包",
  "this install needs {list}; get it in Components first": "此安装需要 {list}；请先在“组件”中获取",
  "Install this game?": "安装此游戏？",
  "Install {n} game?": "安装 {n} 个游戏？",

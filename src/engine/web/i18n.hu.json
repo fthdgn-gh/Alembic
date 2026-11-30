@@ -1038,7 +1038,6 @@
  "Preparing the package (first pass)": "A csomag előkészítése (első menet)",
  "Preparing the package (second pass)": "A csomag előkészítése (második menet)",
  "built a package from the game as the console's installer read it (no package file)": "csomagot készített a játékból, miközben a konzol telepítője olvasta (csomagfájl nélkül)",
- "Prepare the package": "A csomag előkészítése",
  "this install needs {list}; get it in Components first": "ehhez a telepítéshez szükséges: {list}; először töltsd le a Komponensek közül",
  "Install this game?": "Telepíted ezt a játékot?",
  "Install {n} game?": "Telepíted ezt a(z) {n} játékot?",

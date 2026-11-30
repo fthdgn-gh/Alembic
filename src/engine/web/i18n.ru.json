@@ -1038,7 +1038,6 @@
  "Preparing the package (first pass)": "Подготовка пакета (первый проход)",
  "Preparing the package (second pass)": "Подготовка пакета (второй проход)",
  "built a package from the game as the console's installer read it (no package file)": "собрал пакет из игры, пока установщик консоли его читал (без файла пакета)",
- "Prepare the package": "Подготовить пакет",
  "this install needs {list}; get it in Components first": "для этой установки нужно {list}; сначала скачайте это в разделе «Компоненты»",
  "Install this game?": "Установить эту игру?",
  "Install {n} game?": "Установить {n} игру?",

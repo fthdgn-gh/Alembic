@@ -1038,7 +1038,6 @@
  "Preparing the package (first pass)": "パッケージを準備中（1 回目）",
  "Preparing the package (second pass)": "パッケージを準備中（2 回目）",
  "built a package from the game as the console's installer read it (no package file)": "本体のインストーラーが読み込む間にゲームからパッケージを作成した（パッケージファイルなし）",
- "Prepare the package": "パッケージを準備",
  "this install needs {list}; get it in Components first": "このインストールには {list} が必要です。先にコンポーネントで入手してください",
  "Install this game?": "このゲームをインストールしますか？",
  "Install {n} game?": "{n} 本のゲームをインストールしますか?",

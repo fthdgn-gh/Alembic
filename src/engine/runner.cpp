@@ -1128,6 +1128,7 @@ Result<JsonValue> run_streamed_install(const JobSpec& spec, const std::string& i
         GameMetaCache cache(config.state_dir);
         if (auto m = cache.meta(input); m.ok()) title = m->title;
     }
+    // Each pass is a step of its own (job_steps.cpp: prepare, prepare2).
     auto stage = [&progress](const char* name) -> ProgressFn {
         return [&progress, name](const ProgressEvent& e) { return !progress || progress({name, e.done, e.total}); };
     };
