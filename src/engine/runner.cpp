@@ -288,6 +288,12 @@ std::string fingerprint(const JobSpec& spec, const std::string& output, const En
     // from before may hold it, so that one starts over.
     if (auto t = target_format(spec); t.ok() && *t == convert::Format::fpkg && !spec.keep_ampr_emu && !spec.lz4)
         v.set("ampr_clean", true);
+    // Packages get one PlayGo chunk (NOTES 2026-11-30): an older checkpoint
+    // may hold a game's own chunks, so that one starts over.
+    if (auto t = target_format(spec); t.ok() && *t == convert::Format::fpkg) {
+        v.set("playgo_single", true);
+        v.set("outer_plain", true); // and an unencrypted outer PFS
+    }
     if (spec.decrypt_self) v.set("decrypt_self", true);
     if (spec.decrypt_self_plain) v.set("decrypt_self_plain", true);
     if (spec.lz4) {

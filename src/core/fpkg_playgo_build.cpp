@@ -234,6 +234,15 @@ PlayGoProject default_playgo_project() {
     return p;
 }
 
+PlayGoProject single_chunk_project(const PlayGoProject& project) {
+    PlayGoProject p = default_playgo_project();
+    if (project.chunks.empty()) return p;
+    std::uint64_t mask = 0;
+    for (const auto& c : project.chunks) mask |= c.language_mask;
+    p.chunks[0].language_mask = mask;
+    return p;
+}
+
 Result<PlayGoProject> parse_playgo_chunk(const std::vector<std::uint8_t>& data_in) {
     if (data_in.size() < 0x100) return bad("playgo-chunk.dat is shorter than its header");
     const std::uint8_t* d = data_in.data();

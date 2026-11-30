@@ -650,7 +650,10 @@ Result<PackageResult> write_package(const tree::Source& source, const tree::Node
     PlayGoProject project = default_playgo_project();
     if (const tree::Node* n = sce_sys_file("playgo-chunk.dat")) {
         ALEMBIC_ASSIGN(std::vector<std::uint8_t> data, read_node(source, *n));
-        if (auto parsed = parse_playgo_chunk(data); parsed.ok()) project = std::move(*parsed);
+        if (auto parsed = parse_playgo_chunk(data); parsed.ok())
+            project = options.single_playgo_chunk && (parsed->chunks.size() > 1 || parsed->scenarios.size() > 1)
+                          ? single_chunk_project(*parsed)
+                          : std::move(*parsed);
         else result.warnings.push_back("sce_sys/playgo-chunk.dat could not be parsed (" + parsed.error().message + "); using the default PlayGo project");
     }
 
@@ -703,6 +706,7 @@ Result<PackageResult> write_package(const tree::Source& source, const tree::Node
     outer_options.content_id = param.content_id;
     outer_options.passcode = options.passcode;
     if (resume_seed) outer_options.seed = *resume_seed;
+    else if (options.plaintext_outer) outer_options.seed = kPlaintextSeed;
     else if (options.seed) outer_options.seed = *options.seed;
     else {
         std::random_device rd;

@@ -26,7 +26,7 @@ step "P1 -> FFPFSC" "$alembic" convert "$work/p1.pkg" "$work/c.ffpfsc"
 step "FFPFSC -> exFAT" "$alembic" convert "$work/c.ffpfsc" "$work/c.exfat"
 step "exFAT -> FFPKG" "$alembic" convert "$work/c.exfat" "$work/c.ffpkg"
 step "FFPKG -> FFPFS" "$alembic" convert "$work/c.ffpkg" "$work/c.ffpfs"
-step "FFPFS -> P2" "$alembic" convert "$work/c.ffpfs" "$work/p2.pkg" --keys "$keys" --seed $seed
+step "FFPFS -> P2" "$alembic" convert "$work/c.ffpfs" "$work/p2.pkg" --keys "$keys" --seed $seed --keep-playgo-chunks --encrypt-outer-pfs
 
 for x in c.ffpfsc c.exfat c.ffpkg c.ffpfs p2.pkg; do
     result="$("$alembic" same "$work/p1.pkg" "$work/$x" 2>&1 | tail -1)"

@@ -76,8 +76,12 @@ environment in `.refs/mkpfs-venv`).
   feature). folder/exFAT/FFPFSC conversions are done (`alembic convert`),
   byte-identical to PS5PKGTool. FPKG and FFPKG (UFS2) reading are done,
   checked on real files. FFPKG (UFS2) writing is byte-identical to PS5PKGTool
-  and FFPFS (PFS) writing to MkPFS; FPKG writing (stored or Kraken; `convert --to fpkg`, the engine and the page) is
-  byte-identical to ProsperoPkgTool `img_create --seed S --no_right_sprx [--compression kraken]`.
+  and FFPFS (PFS) writing to MkPFS; FPKG writing (stored or Kraken) is
+  byte-identical to ProsperoPkgTool `img_create --seed S --no_right_sprx [--compression kraken]`
+  through `fpkg-build` (the oracles' path). `convert --to fpkg` (the engine,
+  page and app) departs from it where the console needs it (owner,
+  2026-11-30): one PlayGo chunk and an unencrypted (`PPRPLAIN-NOAUTH!`) outer
+  PFS; `--keep-playgo-chunks --encrypt-outer-pfs` gives img_create's again.
 - **Design:** every input is a `tree::Source` and every writer takes one, so
   conversions stream without temporary copies.
 - **AMPR index:** a game's own `ampr_emu.index` is kept by default (byte-exact

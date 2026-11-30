@@ -4666,6 +4666,49 @@ From a user's issue: four changes, each in the page and the app.
   packs: byte for byte the same package (keys from `.refs` needed);
   `ampr_emu_strip_leaves_the_game` runs everywhere. Not console-tested.
 
+### 2026-11-30: Alembic packages install, then fail to mount (kernel log)
+
+- **Setup:** the owner's console now installs and runs FPKGs (another
+  tool's package of a small game, "package B", launches). Tests through
+  the engine's install job over the pairing, klogsrv (3232) recording.
+- **Installer refusal 0x80b21103, found:** package B rebuilt by Alembic was
+  refused; a package built from an image was taken. Bisected one change at a
+  time (licence, keystone, param.json fields, content ID, fakelib, eboot,
+  sce_sys): the cause is the game's own `sce_sys/playgo-chunk.dat` with 14
+  chunks. img_create's serializer (ported) keeps every chunk but gives all
+  extents to chunk 0, so 13 chunks own nothing (and its sections are not
+  16-byte aligned); the installer refuses that. Without the file (the
+  default one chunk) the same package is taken. **Fix:** convert writes one
+  chunk and one scenario, the chunks' language masks joined
+  (`PackageOptions::single_playgo_chunk`, `single_chunk_project`);
+  `--keep-playgo-chunks` keeps them. `fpkg-build` unchanged.
+- **Launch, first failure:** installed, it fails to mount (CE-100096-6 on
+  the big game earlier; this time the same): `verify_ppr_sblock_100 ...
+  ekey[0xffffffff] skey[0xffffffff] -> EICV`, `sceFsMountPprPkg 0x80020060`.
+  The console cannot verify an AES-XTS outer PFS nobody signed with Sony's
+  keys. **Fix:** an unencrypted outer PFS, seed `PPRPLAIN-NOAUTH!` (at the
+  superblock's 0x370 and the CNT header's 0x4A0, as package B has it),
+  blocks in the clear, digests and ICV as before
+  (`PackageOptions::plaintext_outer`, `kPlaintextSeed`; as
+  phantomptr/ps5upload's fpkg writes and documents it, GPL-3.0-or-later).
+  `--encrypt-outer-pfs` keeps AES-XTS. After it the superblock verifies
+  (`error(0)`) and the outer file table is read.
+- **Launch, second failure (open):** `check_g6_meta error=45` from
+  `check_naps_meta` / `mountppfs` (stuck at "Please wait"; the title then
+  counts as running and cannot be uninstalled until a restart). The NAPS
+  header's compType: ours 0 for a stored package, package B's 2
+  (ps5upload: a layout with no encoded payload carries 2). Untested: a
+  Kraken build (compType 2) is ready; then stored with 2, or ps5upload's
+  `sparse-fidx` layout.
+- **Also:** a hidden source (".name") gave a hidden output, so the
+  install after converting "did nothing" visibly; fixed (6390622). The
+  install step after a conversion reported `installed` although nothing
+  landed (job 211, and job 219 of a big game): to look at.
+- Engine checkpoints of packages carry `playgo_single` and `outer_plain`,
+  so older ones start over. Tests: `playgo_single_chunk_project_joins_languages`,
+  `fpkg_makes_one_playgo_chunk` (same bytes as a game without the file).
+  `write_samples.sh`, `compare.sh`: fpkg-build still byte for byte.
+
 ## Next session
 
 **Settled (owner, 2026-10-22):**

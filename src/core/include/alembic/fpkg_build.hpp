@@ -171,10 +171,19 @@ Result<Naps> build_naps(const InnerImage& inner, Compression compression);
 
 // ---- the outer PFS (fpkg_outer_build.cpp) ----
 
+// The seed of an unencrypted outer PFS: written where a seed goes (the
+// superblock's 0x370 and the CNT header's 0x4A0), its blocks stored in the
+// clear, their SHA3 digests and the superblock's ICV as usual. The only kind
+// the console mounts from a package nobody signed with Sony's keys: an
+// AES-XTS one fails verify_ppr_sblock with EICV (NOTES 2026-11-30). As
+// phantomptr/ps5upload's fpkg (GPL-3.0-or-later) writes and documents it.
+inline constexpr std::array<std::uint8_t, 16> kPlaintextSeed = {'P', 'P', 'R', 'P', 'L', 'A', 'I', 'N',
+                                                                '-', 'N', 'O', 'A', 'U', 'T', 'H', '!'};
+
 struct OuterOptions {
     std::string content_id; // 36 characters
     std::string passcode;   // 32 characters
-    std::array<std::uint8_t, 16> seed{};
+    std::array<std::uint8_t, 16> seed{}; // kPlaintextSeed: blocks stored unencrypted
     unsigned threads = 0; // hashing and encryption workers; 0 = every core
     std::int64_t time_seconds = 0x6A31A5B9;
     std::uint32_t time_nanoseconds = 0x14DC9380;
@@ -235,6 +244,7 @@ private:
     ByteSink& out_;
     OuterOptions options_;
     std::unique_ptr<crypto::Aes128> tweak_, data_;
+    bool plaintext_ = false; // seed == kPlaintextSeed
     std::vector<std::uint8_t> block_, scratch_;
     std::size_t fill_ = 0;
     bool open_ = false;
@@ -270,6 +280,9 @@ struct PlayGoProject {
 };
 // One chunk, one scenario: what a package gets without a playgo-chunk.dat.
 PlayGoProject default_playgo_project();
+// One chunk and one scenario with the given project's languages (all of its
+// chunks' masks joined): what single_playgo_chunk gives.
+PlayGoProject single_chunk_project(const PlayGoProject& project);
 // A source sce_sys/playgo-chunk.dat (PLGX).
 Result<PlayGoProject> parse_playgo_chunk(const std::vector<std::uint8_t>& data);
 struct PlayGoFiles {
@@ -370,6 +383,16 @@ struct PackageOptions {
     // The CNT header's DRM type (0x70). ProsperoPkgTool writes 0; package A,
     // which the console's installer takes, has 0x10 (NOTES 2026-11-27).
     std::uint32_t cnt_drm_type = 0;
+    // A game's own playgo-chunk.dat with several chunks or scenarios becomes
+    // one chunk and one scenario (its chunks' language masks joined). Every
+    // file goes into chunk 0 either way, so img_create's way (off) leaves the
+    // other chunks owning nothing, and the console's installer refuses such a
+    // package with 0x80b21103 (NOTES 2026-11-30). convert turns it on.
+    bool single_playgo_chunk = false;
+    // The outer PFS unencrypted (kPlaintextSeed, `seed` ignored), which the
+    // console mounts; off, AES-XTS as img_create writes it, which it does not.
+    // convert turns it on.
+    bool plaintext_outer = false;
 };
 struct PackageResult {
     bool generated_license = false; // the game had none: a debug licence was made

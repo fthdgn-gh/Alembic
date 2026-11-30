@@ -126,6 +126,13 @@ struct Options {
     // `keep_ampr_emulator` packages the game as it is; LZ4 packing (`lz4`)
     // keeps it too, since the packs need their runtime.
     bool keep_ampr_emulator = false;
+    // FPKG output: keep a game's own PlayGo chunks as img_create does
+    // (PackageOptions::single_playgo_chunk off), which the console's installer
+    // refuses when there is more than one. Round trips against fpkg-build.
+    bool keep_playgo_chunks = false;
+    // FPKG output: an AES-XTS outer PFS as img_create writes it (the console
+    // does not mount it; PackageOptions::plaintext_outer off). Round trips.
+    bool encrypt_outer_pfs = false;
     // Serve a PS5 game's unsigned executables (plain ELF) as fake-signed SELFs
     // (fself.hpp): the console refuses to start them otherwise. FPKG output
     // signs its modules as img_create does (ProsperoPkgTool's flavour).

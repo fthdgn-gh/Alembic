@@ -82,6 +82,10 @@ void usage() {
         "                              run from an image or folder needs it; not for .pkg)\n"
         "        --ampr-emu-always     add it even when the game does not seem to need it\n"
         "        --keep-ampr-emu       .pkg of a PS5 game: keep an AMPR emulator the input carries\n"
+        "        --keep-playgo-chunks  .pkg of a PS5 game: keep its own PlayGo chunks as\n"
+        "                              fpkg-build does (the console refuses more than one)\n"
+        "        --encrypt-outer-pfs   .pkg of a PS5 game: AES-XTS outer PFS as fpkg-build\n"
+        "                              writes it (the console does not mount it)\n"
         "                              (fakelib*/libSceAmpr.sprx, ampr_emu.index) and its LZ4 or\n"
         "                              zstd packs; by default they are left out and the packs\n"
         "                              unpacked, as an installed game has the console's own APR\n"
@@ -436,6 +440,8 @@ int cmd_convert(const Args& args) {
     }
     options.ampr_emulator_always = args.get("--ampr-emu-always").has_value();
     options.keep_ampr_emulator = args.get("--keep-ampr-emu").has_value();
+    options.keep_playgo_chunks = args.get("--keep-playgo-chunks").has_value();
+    options.encrypt_outer_pfs = args.get("--encrypt-outer-pfs").has_value();
     options.fake_sign = !args.get("--no-fake-sign").has_value();
     options.bc1_pictures = args.get("--bc1-pictures").has_value();
     if (options.ampr_emulator_always && !options.ampr_emulator)
@@ -1175,7 +1181,7 @@ int main(int argc, char** argv) {
     if (command == "convert")
         return cmd_convert(
             parse(argc, argv, {"--no-ampr", "--case-sensitive", "--overwrite", "--rebuild", "--lz4", "--lz4-unpack",
-                                    "--zstd", "--zstd-unpack", "--ampr-emu-always", "--keep-ampr-emu", "--no-fake-sign",
+                                    "--zstd", "--zstd-unpack", "--ampr-emu-always", "--keep-ampr-emu", "--keep-playgo-chunks", "--encrypt-outer-pfs", "--no-fake-sign",
                                     "--bc1-pictures"}));
     if (command == "fself") return cmd_fself(parse(argc, argv, {"--prospero", "--elf2fself"}));
     if (command == "ampr-emu") return cmd_ampr_emu(parse(argc, argv, {"--replace"}));

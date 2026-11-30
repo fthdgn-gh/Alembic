@@ -120,7 +120,7 @@ struct OuterPfsWriter::Batch {
 };
 
 OuterPfsWriter::OuterPfsWriter(ByteSink& out, const OuterOptions& options)
-    : out_(out), options_(options), block_(kBs), scratch_(kBs) {
+    : out_(out), options_(options), plaintext_(options.seed == kPlaintextSeed), block_(kBs), scratch_(kBs) {
     auto keys = outer_xts_keys(options.content_id, options.passcode, options.seed.data());
     tweak_ = std::make_unique<crypto::Aes128>(keys.first.data());
     data_ = std::make_unique<crypto::Aes128>(keys.second.data());
@@ -147,7 +147,7 @@ Status OuterPfsWriter::emit_block(const std::uint8_t* plain, Kind kind) {
     // In order: anything batched goes out first.
     ALEMBIC_TRY(drain());
     blocks_.push_back(crypto::sha3_256(Bytes(plain, kBs)));
-    if (kind == Kind::plaintext) return out_.write(Bytes(plain, kBs));
+    if (kind == Kind::plaintext || plaintext_) return out_.write(Bytes(plain, kBs));
     std::memcpy(scratch_.data(), plain, kBs);
     crypto::xts_encrypt(*data_, *tweak_, sector, MutableBytes(scratch_.data(), kBs));
     return out_.write(Bytes(scratch_.data(), kBs));
@@ -165,7 +165,7 @@ Status OuterPfsWriter::dispatch() {
         pool_->submit([this, &b, j](unsigned) {
             std::uint8_t* p = b.data.data() + j * kBs;
             b.digests[j] = crypto::sha3_256(Bytes(p, kBs)); // of the plaintext
-            crypto::xts_encrypt(*data_, *tweak_, b.sectors[j], MutableBytes(p, kBs));
+            if (!plaintext_) crypto::xts_encrypt(*data_, *tweak_, b.sectors[j], MutableBytes(p, kBs));
             std::lock_guard<std::mutex> lock(b.mutex);
             if (--b.remaining == 0) b.done.notify_all();
         });

@@ -380,3 +380,120 @@ TEST_CASE(fpkg_leaves_out_the_ampr_emulator) {
         CHECK(tree::find(in->tree->root(), "fakelib/libSceAmpr.sprx") != nullptr);
     }
 }
+
+namespace {
+
+// A playgo-chunk.dat with `masks.size()` chunks (one extent each, 64 KiB
+// apart) and two scenarios, laid out as packages from other tools carry them.
+std::vector<std::uint8_t> multi_chunk_playgo(const std::string& content_id, const std::vector<std::uint64_t>& masks) {
+    const std::size_t n = masks.size();
+    std::vector<std::uint8_t> labels, scen_labels;
+    std::vector<std::uint32_t> label_at;
+    for (std::size_t i = 0; i < n; ++i) {
+        label_at.push_back(static_cast<std::uint32_t>(labels.size()));
+        std::string l = "Chunk #" + std::to_string(i);
+        labels.insert(labels.end(), l.begin(), l.end());
+        labels.push_back(0);
+    }
+    for (const char* s : {"Scenario #0", "Scenario #1"}) scen_labels.insert(scen_labels.end(), s, s + std::strlen(s) + 1);
+    auto align = [](std::size_t v) { return (v + 15) & ~std::size_t(15); };
+    const std::size_t attrs = 0x100, ids = align(attrs + n * 0x20), labs = align(ids + n * 4), ext = align(labs + labels.size()),
+                      sattrs = align(ext + n * 16), schunks = align(sattrs + 2 * 0x20), slabs = align(schunks + 2 * n * 2),
+                      end = align(slabs + scen_labels.size());
+    std::vector<std::uint8_t> d(end, 0);
+    put_u32(&d[0], 0x78676C70);
+    put_u16(&d[4], 0x1000);
+    put_u16(&d[8], 1);
+    put_u16(&d[0xA], static_cast<std::uint16_t>(n));
+    put_u16(&d[0xE], 2);
+    put_u32(&d[0x10], static_cast<std::uint32_t>(end));
+    put_u16(&d[0x16], 1);
+    put_u32(&d[0x30], 0x11);
+    std::memcpy(&d[0x40], content_id.data(), content_id.size());
+    const std::size_t sec[][2] = {{attrs, n * 0x20}, {ids, n * 4}, {labs, labels.size()}, {ext, n * 16},
+                                  {sattrs, 2 * 0x20}, {schunks, 2 * n * 2}, {slabs, scen_labels.size()}};
+    for (std::size_t s = 0; s < 7; ++s) {
+        put_u32(&d[0xC0 + s * 8], static_cast<std::uint32_t>(sec[s][0]));
+        put_u32(&d[0xC4 + s * 8], static_cast<std::uint32_t>(sec[s][1]));
+    }
+    for (std::size_t i = 0; i < n; ++i) {
+        std::uint8_t* c = &d[attrs + i * 0x20];
+        put_u32(c, 0x00030080);
+        put_u32(c + 4, 1);
+        put_u32(c + 8, 0x11);
+        put_u64(c + 0x10, masks[i]);
+        put_u32(c + 0x18, static_cast<std::uint32_t>(i * 4));
+        put_u32(c + 0x1C, label_at[i]);
+        put_u32(&d[ids + i * 4], static_cast<std::uint32_t>(i));
+        put_u64(&d[ext + i * 16], i * 0x10000);
+        put_u64(&d[ext + i * 16 + 8], 0x10000);
+    }
+    for (std::size_t s = 0; s < 2; ++s) {
+        std::uint8_t* a = &d[sattrs + s * 0x20];
+        put_u32(a, 0x21);
+        put_u16(a + 0x14, 1);
+        put_u16(a + 0x16, static_cast<std::uint16_t>(n));
+        put_u32(a + 0x18, static_cast<std::uint32_t>(s * n * 2));
+        put_u32(a + 0x1C, s ? 12 : 0);
+        for (std::size_t i = 0; i < n; ++i) put_u16(&d[schunks + s * n * 2 + i * 2], static_cast<std::uint16_t>(s ? n - 1 - i : i));
+    }
+    std::memcpy(&d[labs], labels.data(), labels.size());
+    std::memcpy(&d[slabs], scen_labels.data(), scen_labels.size());
+    return d;
+}
+
+} // namespace
+
+TEST_CASE(playgo_single_chunk_project_joins_languages) {
+    auto parsed = parse_playgo_chunk(multi_chunk_playgo("UP0000-TEST00000_00-0000000000000000", {0xF0, 0x0F, 0x100}));
+    REQUIRE_OK(parsed);
+    CHECK_EQ(parsed->chunks.size(), 3u);
+    CHECK_EQ(parsed->scenarios.size(), 2u);
+    PlayGoProject one = single_chunk_project(*parsed);
+    CHECK_EQ(one.chunks.size(), 1u);
+    CHECK_EQ(one.scenarios.size(), 1u);
+    CHECK(one.chunks[0].language_mask == 0x1FFu);
+    CHECK(one.scenarios[0].chunks == std::vector<int>{0});
+}
+
+// The console's installer refuses a package whose PlayGo chunks own nothing
+// (0x80b21103), which a game's own multi-chunk playgo-chunk.dat gave: convert
+// makes it one chunk, the same package as a game without one (NOTES 2026-11-30).
+TEST_CASE(fpkg_makes_one_playgo_chunk) {
+    std::string keys = keys_folder();
+    if (keys.empty()) {
+        std::printf("  (skipped: no ProsperoPkgTool key moduli in .refs)\n");
+        return;
+    }
+    std::string tmp = test::make_temp_dir();
+    std::string game = make_package_game(tmp);
+    convert::Options pkg = package_options(keys, 2);
+    std::string reference = tmp + "/ref.pkg";
+    REQUIRE_OK(convert::run(game, reference, convert::Format::fpkg, pkg));
+
+    // 14 chunks whose languages together are all of them.
+    std::vector<std::uint64_t> masks(14, 0);
+    masks[0] = 0xFFFFFFFF00000000ULL;
+    masks[13] = 0x00000000FFFFFFFFULL;
+    test::write_file(game + "/sce_sys/playgo-chunk.dat", multi_chunk_playgo("UP0000-TEST00000_00-0000000000000000", masks));
+    std::string out = tmp + "/one.pkg";
+    REQUIRE_OK(convert::run(game, out, convert::Format::fpkg, pkg));
+    CHECK(test::read_file(out) == test::read_file(reference));
+
+    convert::Options keep = pkg;
+    keep.keep_playgo_chunks = true;
+    std::string kept = tmp + "/kept.pkg";
+    REQUIRE_OK(convert::run(game, kept, convert::Format::fpkg, keep));
+    auto in = convert::open(kept);
+    REQUIRE_OK(in);
+    const tree::Node* node = tree::find(in->tree->root(), "sce_sys/playgo-chunk.dat");
+    CHECK(node != nullptr);
+    if (!node) return;
+    auto file = in->tree->open(*node);
+    REQUIRE_OK(file);
+    std::vector<std::uint8_t> data(static_cast<std::size_t>(node->size));
+    REQUIRE_OK((*file)->read_at(0, data));
+    auto parsed = parse_playgo_chunk(data);
+    REQUIRE_OK(parsed);
+    CHECK_EQ(parsed->chunks.size(), 14u);
+}
