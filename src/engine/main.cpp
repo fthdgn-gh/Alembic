@@ -2727,7 +2727,21 @@ private:
             return json(201, job->to_json());
         }
         if (spec->kind == "install") {
-            if (!queue) return json(200, spec->to_json());
+            // An image or game folder: the package keys first (built as it is read).
+            JsonValue needs = JsonValue::array();
+            std::string needs_text;
+            for (const std::string& id : missing_dependencies(*spec, config_))
+                if (const Dependency* d = find_dependency(id)) {
+                    needs.push(dependency_json(*d, config_.state_dir));
+                    needs_text += (needs_text.empty() ? "" : ", ") + d->label;
+                }
+            if (!queue) {
+                JsonValue v = spec->to_json();
+                v.set("needs", std::move(needs));
+                v.set("streamed", streamed_install(*spec));
+                return json(200, v);
+            }
+            if (!needs_text.empty()) return error(409, "this install needs " + needs_text + "; get it in Components first");
             auto job = queue_.add(std::move(*spec));
             if (!job.ok()) return error(500, job.error().message);
             log_line("job " + std::to_string(job->id) + " (install) queued by " + r.peer + ": " + job->spec.input);

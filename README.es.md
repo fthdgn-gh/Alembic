@@ -411,11 +411,11 @@ entonces los demás motores no pueden contactar con él.
 
 **En resumen:**
 
-- **Para instalar un juego como cualquier otro:** conviértelo en paquete, o
-  usa **Instalar…**, que lo convierte, lo instala y borra el paquete por ti.
-  Los juegos instalados usan el APR propio de la consola, así que no
-  necesitan emulador AMPR. (Se ha probado a instalar paquetes creados con
-  Alembic; iniciar un juego instalado desde uno, todavía no).
+- **Para instalar un juego como cualquier otro:** usa **Instalar…** en su
+  imagen o carpeta, o conviértelo en paquete e instala ese. Los juegos
+  instalados usan el APR propio de la consola, así que no necesitan
+  emulador AMPR. (Probado en una consola: los juegos instalados de las dos
+  formas arrancan).
 - **Para ejecutar juegos mediante ShadowMount+:** primero **FFPKG**.
   **exFAT** si un juego falla como FFPKG (sonido incorrecto, por ejemplo);
   tenlo directamente bajo `/data` (o `/user`), donde ShadowMount+ lee exFAT
@@ -448,8 +448,10 @@ entonces los demás motores no pueden contactar con él.
   origen para ShadowMount+**, ShadowMount+ pasa a la nueva imagen sin
   desinstalar el juego.
 - **Instalar una imagen o carpeta como paquete:** **Instalar…** en ella
-  (motor de PS5): se convierte en paquete, se pasa al instalador y se borra
-  una vez instalado (**Conservar el paquete** lo conserva).
+  (motor de PS5): Alembic crea el paquete mientras el instalador de la
+  consola lo lee, así que no se escribe ningún archivo de paquete y solo
+  ocupa el espacio del juego instalado (el juego se lee tres veces). Juegos
+  de PS5; un juego de PS4 se convierte antes en paquete.
 - **Convertir en el PC, guardar en la consola:** empareja los motores
   (Ajustes → Otros motores), elige el archivo del PC en Archivos en la
   consola y elige el PC como el motor que convierte. El procesador del PC

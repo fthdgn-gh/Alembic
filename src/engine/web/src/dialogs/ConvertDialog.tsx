@@ -52,11 +52,10 @@ function destLabel(v: string) {
 // step, ○ goes a step back (false on the first: the dialog closes).
 interface Control { go: () => void; back: () => boolean }
 
-// `install`: opened as "Install…" (FPKG, installed when done): it opens on Review.
-export function openConvert(entry: Entry | Entry[], install?: boolean) {
+export function openConvert(entry: Entry | Entry[]) {
   const ctl: Control = { go: () => {}, back: () => false };
   const entries = Array.isArray(entry) ? entry : [entry];
-  openOverlay<string>(() => <Convert entries={entries} ctl={ctl} install={!!install} />,
+  openOverlay<string>(() => <Convert entries={entries} ctl={ctl} />,
     { hints: [["dpad", t("Move, change")], ["x", t("Choose")], ["o", t("Back"), goBack], ["s", t("Add to queue"), () => ctl.go()]],
       onSquare: () => ctl.go(), onBack: () => ctl.back() })
     .then((v) => { if (v === "deps") showTab("deps"); });
@@ -69,7 +68,7 @@ export function openDump(game: DumpGame) {
   const ctl: Control = { go: () => {}, back: () => false };
   // Stands in for a source: a kind that is no format, so every format is a conversion.
   const entry: Entry = { name: game.title || game.id, path: "game:" + game.id, kind: "file" };
-  openOverlay<string>(() => <Convert entries={[entry]} ctl={ctl} install={false} dump={game} />,
+  openOverlay<string>(() => <Convert entries={[entry]} ctl={ctl} dump={game} />,
     { hints: [["dpad", t("Move, change")], ["x", t("Choose")], ["o", t("Back"), goBack], ["s", t("Add to queue"), () => ctl.go()]],
       onSquare: () => ctl.go(), onBack: () => ctl.back() })
     .then((v) => { if (v === "deps") showTab("deps"); });
@@ -124,7 +123,7 @@ const STEP_LABEL: Record<Step, string> = { format: "Format", options: "Options",
 // Asset packs: the game's own ("none", "lz4", "zstd") or mixed (several games, some packed).
 type Packs = "none" | "lz4" | "zstd";
 
-function Convert(props: { entries: Entry[]; ctl: Control; install: boolean; dump?: DumpGame }) {
+function Convert(props: { entries: Entry[]; ctl: Control; dump?: DumpGame }) {
   const entries = props.entries, entry = entries[0], many = entries.length > 1;
   const dump = props.dump || null, next = !!dump && dump.id === "next";
   const m = cachedMeta(entry);
@@ -134,17 +133,17 @@ function Convert(props: { entries: Entry[]; ctl: Control; install: boolean; dump
   const noBeside = anyShared || !!dump; // no "next to the source" (a dump's source is the game)
   const rt = info.value ? info.value.lz4_runtime : null;
   // ShadowMount+'s default, unless the game already is one.
-  const firstTo = props.install ? "fpkg" : entries.every((e) => e.kind === "ffpkg") ? "exfat" : "ffpkg";
+  const firstTo = entries.every((e) => e.kind === "ffpkg") ? "exfat" : "ffpkg";
   const [lastConv] = useState<LastConvert | null>(() => store.get<LastConvert>("convertLast"));
   const [remembered, setRemembered] = useState(!!lastConv);
   const L: LastConvert = lastConv || {};
   // The last format, unless opened as Install… or the games already are it.
-  const lastTo = !props.install && L.to && FORMATS.some((f) => f.value === L.to) && !entries.every((e) => formatOf(e) === L.to) ? L.to : "";
+  const lastTo = L.to && FORMATS.some((f) => f.value === L.to) && !entries.every((e) => formatOf(e) === L.to) ? L.to : "";
   const [to, setTo] = useState(lastTo || firstTo);
   // A format chosen on a card (or the last one) stays; until then, changing the packs keeps the game's own format.
-  const [picked, setPicked] = useState(props.install || !!lastTo);
-  const [step, setStep] = useState<Step>(props.install ? "review" : "format");
-  const [installWant, setInstall] = useState(props.install || !!L.install);
+  const [picked, setPicked] = useState(!!lastTo);
+  const [step, setStep] = useState<Step>("format");
+  const [installWant, setInstall] = useState(!!L.install);
   const [keepPkg, setKeepPkg] = useState(!!L.keepPkg);
   const [dest, setDest] = useState(() => initialDest(entry, !!dump));
   // What each source is (format, size, packs), and the ones that could not be read.
@@ -288,8 +287,8 @@ function Convert(props: { entries: Entry[]; ctl: Control; install: boolean; dump
       const kept: LastConvert = { to: target, level, pkgComp, profile, lz4Level, zstdLevel, ampr, bc1: bc1Want, keepPkg };
       if (packsWant === "lz4" || packsWant === "zstd") kept.packs = packsWant;
       if (keepAmprShown ? keepAmpr : L.keepAmpr) kept.keepAmpr = true; // the switch shows again while it is on
-      // Installing is remembered only from a conversion to FPKG that offered it (not from Install…).
-      if (installable && !props.install) kept.install = installWant;
+      // Installing is remembered only from a conversion to FPKG that offered it.
+      if (installable) kept.install = installWant;
       else if (L.install !== undefined) kept.install = L.install;
       store.set("convertLast", kept);
       closeOverlay(true);
@@ -423,10 +422,10 @@ function Convert(props: { entries: Entry[]; ctl: Control; install: boolean; dump
 
   // Back to the defaults; the next conversion starts from them too.
   const useDefaults = () => {
-    setTo(firstTo); setPicked(props.install); setPacks("");
+    setTo(firstTo); setPicked(false); setPacks("");
     setLevel(DEFAULTS.level); setPkgComp(DEFAULTS.pkgComp); setProfile(DEFAULTS.profile); setLz4Level(DEFAULTS.lz4Level);
     setZstdLevel(DEFAULTS.zstdLevel); setAmpr(DEFAULTS.ampr); setBc1(DEFAULTS.bc1); setVerify(DEFAULTS.verify);
-    setInstall(props.install); setKeepPkg(DEFAULTS.keepPkg); setKeepAmpr(DEFAULTS.keepAmpr);
+    setInstall(false); setKeepPkg(DEFAULTS.keepPkg); setKeepAmpr(DEFAULTS.keepAmpr);
     store.set("convertLast", null); setRemembered(false);
     setTimeout(focusFirst, 0); // the row is gone: the chosen format takes the focus
     toast(t("Back to the default choices"), "ok");
@@ -541,7 +540,7 @@ function Convert(props: { entries: Entry[]; ctl: Control; install: boolean; dump
   return (
     <Sheet cls="wide wz" top={<>
       <div class="sh-head wz-head">
-        <span>{dump ? t("Dump") : props.install ? t("Install") : t("Convert")}</span>
+        <span>{dump ? t("Dump") : t("Convert")}</span>
         <span class="wz-game ellip">{next ? t("Next game that starts") : many ? plural(entries.length, "{n} game", "{n} games") : m && m.title ? m.title : entry.name}</span>
       </div>
       <div class="wz-steps">

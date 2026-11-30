@@ -17,6 +17,7 @@ import { openConvert } from "../../dialogs/ConvertDialog";
 import { openDest } from "../../dialogs/FolderPicker";
 import { getNeeds } from "../../dialogs/getNeeds";
 import { browse } from "./browse";
+import { installGames } from "./install";
 import { showTab } from "../../input/history";
 import { startSelecting, selectAll, selectableCount } from "../../state/selection";
 import { loadImages } from "../../state/images";
@@ -33,9 +34,11 @@ export async function openActions(e: Entry, lib?: ImageItem) {
   const items: { label: string; sub?: string; danger?: boolean; value: () => void }[] = [];
   if (!lib && e.kind === "folder" && e.path !== cwd.value) items.push({ label: t("Open"), value: () => browse(e.path) });
   if (conv) items.push({ label: t("Convert…"), sub: t("To FFPFSC, FFPKG, exFAT or a folder"), value: () => openConvert(e) });
-  // An image or folder installed like a package: converted, installed, the package deleted.
-  if (conv && e.kind !== "fpkg" && info.value && info.value.platform === "ps5")
-    items.push({ label: t("Install…"), sub: t("Converts it to a package, installs it, then deletes the package"), value: () => openConvert(e, true) });
+  // An image or folder installed like a package, with no package file (install.tsx);
+  // not a PS4 game (its packages are only written as files).
+  const ps4 = (cachedMeta(e) || { platform: "" }).platform === "ps4";
+  if (conv && e.kind !== "fpkg" && !ps4 && info.value && info.value.platform === "ps5")
+    items.push({ label: t("Install…"), sub: t("Installs it as a package, without writing one"), value: () => installGames([e]) });
   if (e.kind === "fpkg") items.push({ label: t("Install"), sub: t("Hand it to the console's installer"), value: () => installPkg(e) });
   const amprUpdate = lib && lib.ampr && (lib.ampr.status === "update" || lib.ampr.status === "not_downloaded") ? lib : null;
   if (amprUpdate) items.push({ label: t("Update the AMPR emulator"), sub: t("{old} → the newest build of its kind", { old: amprUpdate.ampr!.emulator ? amprUpdate.ampr!.emulator.name : "" }), value: () => updateAmpr([amprUpdate]) });

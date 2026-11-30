@@ -419,11 +419,11 @@ beschränken; andere Engines erreichen sie dann nicht.
 
 **Kurz gesagt:**
 
-- **Ein Spiel wie jedes andere installieren:** Wandle es in ein Paket um, oder
-  nutze **Installieren…**, das umwandelt, installiert und das Paket für dich
-  löscht. Installierte Spiele nutzen das eigene APR der Konsole und brauchen
-  daher keinen AMPR-Emulator. (Das Installieren von Paketen aus Alembic ist
-  erprobt; ein daraus installiertes Spiel zu starten noch nicht.)
+- **Ein Spiel wie jedes andere installieren:** Nutze **Installieren…** auf
+  seinem Image oder Ordner, oder wandle es in ein Paket um und installiere
+  das. Installierte Spiele nutzen das eigene APR der Konsole und brauchen
+  daher keinen AMPR-Emulator. (Auf einer Konsole erprobt: Auf beide Arten
+  installierte Spiele starten.)
 - **Spiele über ShadowMount+ starten:** zuerst **FFPKG**. **exFAT**, wenn
   sich ein Spiel als FFPKG falsch verhält (zum Beispiel falscher Ton); lege es
   direkt unter `/data` (oder `/user`) ab, wo ShadowMount+ exFAT am schnellsten
@@ -454,9 +454,10 @@ beschränken; andere Engines erreichen sie dann nicht.
   ShadowMount+ verbergen** wechselt ShadowMount+ zum neuen Image, ohne das
   Spiel zu deinstallieren.
 - **Ein Image oder einen Ordner als Paket installieren:** **Installieren…**
-  darauf (PS5-Engine): Es wird in ein Paket umgewandelt, an den Installer
-  übergeben und nach der Installation gelöscht (**Paket behalten** behält
-  es).
+  darauf (PS5-Engine): Alembic erstellt das Paket, während der Installer der
+  Konsole es liest, es wird also keine Paketdatei geschrieben und es braucht
+  nur den Platz des installierten Spiels (das Spiel wird dreimal gelesen).
+  PS5-Spiele; ein PS4-Spiel wird zuerst in ein Paket umgewandelt.
 - **Auf dem PC umwandeln, auf der Konsole speichern:** Kopple die Engines
   (Einstellungen → Andere Engines), wähle die Datei des PCs in Dateien auf
   der Konsole und den PC als umwandelnde Engine. Der Prozessor des PCs macht

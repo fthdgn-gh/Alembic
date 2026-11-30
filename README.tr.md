@@ -402,11 +402,10 @@ başlatın; o zaman diğer motorlar ona ulaşamaz.
 
 **Kısacası:**
 
-- **Bir oyunu diğerleri gibi kurmak için:** pakete dönüştürün ya da
-  **Kur…**'u kullanın; dönüştürür, kurar ve paketi sizin yerinize siler.
-  Kurulu oyunlar konsolun kendi APR'sini kullanır, yani AMPR öykünücüsüne
-  ihtiyaç duymaz. (Alembic'in yaptığı paketleri kurmak denendi; birinden
-  kurulan bir oyunu başlatmak henüz denenmedi.)
+- **Bir oyunu diğerleri gibi kurmak için:** imajında ya da klasöründe
+  **Kur…**'u kullanın veya pakete dönüştürüp onu kurun. Kurulu oyunlar
+  konsolun kendi APR'sini kullanır, yani AMPR öykünücüsüne ihtiyaç duymaz.
+  (Bir konsolda denendi: iki yolla kurulan oyunlar da açılıyor.)
 - **Oyunları ShadowMount+ ile çalıştırmak için:** önce **FFPKG**. Bir oyun
   FFPKG olarak düzgün çalışmazsa (örneğin ses yanlışsa) **exFAT**; onu
   ShadowMount+'ın exFAT'ı en hızlı okuduğu yerde, doğrudan `/data` (ya da
@@ -437,8 +436,9 @@ başlatın; o zaman diğer motorlar ona ulaşamaz.
   ShadowMount+'tan gizle** ile ShadowMount+ oyunu kaldırmadan yeni imaja
   geçer.
 - **Bir imajı ya da klasörü paket olarak kurmak:** üzerinde **Kur…** (PS5
-  motoru): pakete dönüştürülür, yükleyiciye verilir ve kurulunca silinir
-  (**Paketi sakla** onu saklar).
+  motoru): Alembic, konsolun yükleyicisi okurken paketi oluşturur; paket
+  dosyası yazılmaz ve yalnızca kurulu oyunun alanını kaplar (oyun üç kez
+  okunur). PS5 oyunları; bir PS4 oyunu önce pakete dönüştürülür.
 - **PC'de dönüştürüp konsola kaydetmek:** motorları eşleştirin (Ayarlar →
   Diğer motorlar), konsolda Dosyalar'da PC'deki dosyayı seçin ve dönüştüren
   motor olarak PC'yi seçin. İşi PC'nin işlemcisi yapar, sonuç doğrudan

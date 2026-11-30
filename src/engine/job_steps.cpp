@@ -4,6 +4,8 @@
 #include "jobs.hpp"
 #include "runner.hpp"
 
+#include "alembic/convert.hpp"
+
 #include <algorithm>
 #include <map>
 
@@ -14,7 +16,7 @@ namespace {
 // Every step, in the order a job takes them.
 const std::vector<std::string>& catalogue() {
     static const std::vector<std::string> ids = {"wait",  "check",    "decrypt", "pictures", "pack",   "write", "compress",
-                                                 "packs", "compare",  "install", "delete",   "hide"};
+                                                 "packs", "compare",  "prepare", "install", "delete",  "hide"};
     return ids;
 }
 
@@ -25,10 +27,17 @@ std::size_t order_of(const std::string& id) {
 
 } // namespace
 
+bool streamed_install(const JobSpec& spec) {
+    if (spec.kind != "install") return false;
+    auto format = convert::detect(spec.input);
+    return format.ok() && *format != convert::Format::fpkg;
+}
+
 std::vector<std::string> plan_steps(const JobSpec& spec) {
     std::vector<std::string> plan;
     if (spec.kind == "copy" || spec.kind == "move" || spec.kind == "ampr_emu") return {"write"};
-    if (spec.kind == "install") return {"install"};
+    // An image or game folder: its package is prepared, then built as it is read.
+    if (spec.kind == "install") return streamed_install(spec) ? std::vector<std::string>{"prepare", "install"} : std::vector<std::string>{"install"};
     if (spec.kind == "compare") return {"compare"};
     if (!spec.game.empty()) plan.push_back("wait");
     if (spec.decrypt_self) plan.push_back("decrypt");
@@ -51,6 +60,7 @@ std::string step_label(const std::string& id, const JobSpec& spec) {
     if (id == "compress") return "Compress";
     if (id == "packs") return "Check the packs";
     if (id == "install") return "Install";
+    if (id == "prepare") return "Prepare the package";
     if (id == "hide") return "Hide the source";
     if (id == "compare") return spec.kind == "compare" ? "Compare" : "Compare with the source";
     if (id == "delete") return spec.install_after && !spec.delete_source ? "Delete the package" : "Delete the source";
@@ -94,6 +104,8 @@ std::optional<std::string> step_for_stage(const std::string& stage) {
         {"Verifying LZ4 packs", "packs"},
         {"Verifying zstd packs", "packs"},
         {"Comparing", "compare"},
+        {"Preparing the package (first pass)", "prepare"},
+        {"Preparing the package (second pass)", "prepare"},
         {"Handing it to the system installer", "install"},
         {"Installing (the console reads the package)", "install"},
         {"Hashing the package", "install"},

@@ -1056,11 +1056,11 @@ Result<JsonValue> run_transfer(const JobSpec& spec, const EngineConfig& config, 
 Result<JsonValue> run_install(const JobSpec& spec, const EngineConfig& config, const ProgressFn& progress) {
     std::string input = strip_slashes(spec.input);
     if (!path_allowed(input, config.available_roots())) return make_error(Errc::invalid_argument, "outside the allowed folders");
-    // Only packages Alembic can read: a debug FPKG (the console refuses others anyway).
-    if (progress) progress({"Checking the package", 0, 0});
     ALEMBIC_ASSIGN(convert::Format format, convert::detect(input));
     // An image or game folder: built into a package as the installer reads it.
     if (format != convert::Format::fpkg) return run_streamed_install(spec, input, config, progress);
+    // Only packages Alembic can read: a debug FPKG (the console refuses others anyway).
+    if (progress) progress({"Checking the package", 0, 0});
     // Its name in Downloads; the installer reads the package itself either way.
     std::string content_id, title;
     GameMetaCache cache(config.state_dir);

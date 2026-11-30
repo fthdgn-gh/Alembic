@@ -426,12 +426,11 @@ számítógépre akarod korlátozni; ekkor más motorok sem érik el.
 
 **Röviden:**
 
-- **Ha úgy telepítenél egy játékot, mint bármely mást:** alakítsd csomaggá,
-  vagy használd a **Telepítés…** lehetőséget, amely átalakít, telepít, és
-  törli helyetted a csomagot. A telepített játékok a konzol saját APR-jét
-  használják, így nincs szükségük AMPR-emulátorra. (Az Alembic által
-  készített csomagok telepítését már kipróbálták; egy ilyenből telepített
-  játék indítását még nem.)
+- **Ha úgy telepítenél egy játékot, mint bármely mást:** használd a
+  **Telepítés…** lehetőséget az image-én vagy mappáján, vagy alakítsd
+  csomaggá, és azt telepítsd. A telepített játékok a konzol saját APR-jét
+  használják, így nincs szükségük AMPR-emulátorra. (Konzolon kipróbálva:
+  mindkét módon telepített játékok elindulnak.)
 - **Ha a ShadowMount+-szal futtatnál játékokat:** elsőként **FFPKG**.
   **exFAT**, ha egy játék FFPKG-ként rosszul viselkedik (például hibás a
   hang); tartsd közvetlenül a `/data` (vagy a `/user`) alatt, ahol a
@@ -464,8 +463,10 @@ számítógépre akarod korlátozni; ekkor más motorok sem érik el.
   `/data/homebrew`); **A forrás elrejtése a ShadowMount+ elől** beállítással
   a ShadowMount+ a játék eltávolítása nélkül vált át az új image-re.
 - **Image vagy mappa telepítése csomagként:** **Telepítés…** rajta (PS5-ös
-  motor): csomaggá alakul, átkerül a telepítőhöz, és a telepítés után
-  törlődik (a **Csomag megtartása** megtartja).
+  motor): az Alembic akkor készíti el a csomagot, amikor a konzol telepítője
+  olvassa, így nem ír csomagfájlt, és csak a telepített játék helyét
+  foglalja (a játékot háromszor olvassa végig). PS5-ös játékok; egy PS4-es
+  játék előbb csomaggá alakul.
 - **Átalakítás a PC-n, mentés a konzolra:** párosítsd a motorokat
   (**Beállítások → Egyéb motorok**), a konzolon a **Fájlok** részen válaszd ki
   a PC-n lévő fájlt, és átalakító motornak a PC-t válaszd. A munkát a PC

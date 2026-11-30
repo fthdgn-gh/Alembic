@@ -35,7 +35,7 @@ ENGINE = [
     # job steps (job_steps.cpp)
     "Wait for the game", "Check the package", "Decrypt executables", "Re-encode pictures", "Pack assets", "Compress",
     "Check the packs", "Install", "Hide the source", "Compare", "Compare with the source", "Delete the package",
-    "Delete the source", "Copy", "Move", "Add the AMPR emulator", "Write the folder", "Build the package", "Write the image",
+    "Delete the source", "Copy", "Move", "Add the AMPR emulator", "Write the folder", "Build the package", "Write the image", "Prepare the package",
     # how a conversion was done
     "LZ4-packed and {rest}", "LZ4-unpacked and {rest}", "zstd-packed and {rest}", "zstd-unpacked and {rest}", "added the AMPR emulator and {rest}", "left out the AMPR emulator and {rest}",
     "fake-signed the executables and {rest}", "Checking executables",

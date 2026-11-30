@@ -372,11 +372,10 @@ engines can't reach it then.
 
 **In short:**
 
-- **To install a game like any other:** convert it to a package, or use
-  **Install…**, which converts, installs and deletes the package for you.
-  Installed games use the console's own APR, so they need no AMPR emulator.
-  (Installing Alembic-made packages has been tried; starting a game
-  installed from one has not yet.)
+- **To install a game like any other:** use **Install…** on its image or
+  folder, or convert it to a package and install that. Installed games use
+  the console's own APR, so they need no AMPR emulator. (Tried on a console:
+  games installed both ways start.)
 - **To run games through ShadowMount+:** **FFPKG** first. **exFAT** if a
   game misbehaves as FFPKG (wrong sound, for example); keep it directly under
   `/data` (or `/user`), where ShadowMount+ reads exFAT fastest.
@@ -405,8 +404,10 @@ engines can't reach it then.
   from ShadowMount+**, ShadowMount+ switches to the new image without
   uninstalling the game.
 - **Install an image or folder as a package:** **Install…** on it (PS5
-  engine): it is converted to a package, handed to the installer and
-  deleted once installed (**Keep the package** keeps it).
+  engine): Alembic builds the package while the console's installer reads
+  it, so no package file is written and it takes only the installed game's
+  space (the game is read three times). PS5 games; a PS4 game is converted
+  to a package first.
 - **Convert on your PC, save on the console:** pair the engines (**Settings →
   Other engines**), choose the PC's file in Files on the console, and pick the
   PC as the engine that converts. The PC's processor does the work and the

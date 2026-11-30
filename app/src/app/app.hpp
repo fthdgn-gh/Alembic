@@ -253,8 +253,8 @@ public:
     // In Images (`lib`, the tab's item): the same, less what moves or renames
     // files, plus the update of the game's AMPR emulator.
     void open_actions(const Entry& e, const JsonValue* lib = nullptr);
-    void open_convert(const Entry& e, bool install = false); // install: as "Install…" (FPKG, installed when done)
-    void open_convert(const std::vector<Entry>& list, bool install = false); // several games, a job each
+    void open_convert(const Entry& e);
+    void open_convert(const std::vector<Entry>& list); // several games, a job each
     void open_dest(const Entry* e, const std::string& kind, const std::string& start,
                    std::function<void(const std::string& folder)> picked = nullptr);
     // Copy or move several entries into one folder, each keeping its name; `done` once queued.
@@ -267,6 +267,9 @@ public:
     void job_actions(const JsonValue& j);
     void clear_history();
     void get_needs(const JsonValue& plan, const std::string& intro, std::function<void(bool ok)> done);
+    // Install… on images and game folders: each installed with no package file
+    // (the page's install.tsx); `done` once some were queued.
+    void install_games(const std::vector<Entry>& list, std::function<void()> done = {});
 
     float time = 0.0f;
 

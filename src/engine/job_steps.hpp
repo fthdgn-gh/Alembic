@@ -15,6 +15,8 @@ struct JobSpec;
 
 // The steps a job is expected to take, as catalogue ids, in order.
 std::vector<std::string> plan_steps(const JobSpec& spec);
+// An install job of an image or game folder (built as the installer reads it).
+bool streamed_install(const JobSpec& spec);
 
 // A step's name for people (English; the page and app translate it).
 std::string step_label(const std::string& id, const JobSpec& spec);

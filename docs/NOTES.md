@@ -4890,9 +4890,17 @@ From a user's issue: four changes, each in the page and the app.
   (~220 MB/s; its BFS containers as for a file) -> STATE_COMPLETE, and the
   game starts (`EXEC /app0/eboot.bin`). **7 minutes for the whole job; peak
   extra space: the installed title only.**
-- **Next:** the page's and app's Install... on images and folders to use
-  it (its steps' labels too: "Check the package / Install" now), a
-  release (the console's engine needs this build).
+- **Page and app (same commit):** Install... on images and game folders
+  (one, or the ticked ones) asks the engine's plan for the package keys
+  (`/api/plan` for install jobs now gives `needs` and `streamed`), confirms
+  ("Alembic builds the package while the console's installer reads it ...")
+  and queues `{kind: install, input}` jobs; not offered for PS4 games (their
+  packages are only written as files). The Convert dialog's "opened as
+  Install..." mode is gone; FPKG conversions keep "Install when done". The
+  job's steps: **Prepare the package** (both passes) then **Install**.
+  README and translations say so. App preview pictures checked (menu, the
+  dialog).
+- **Next:** a release (the console's engine needs this build).
 - **Also:** a hidden source (".name") gave a hidden output, so the
   install after converting "did nothing" visibly; fixed (6390622). The
   install step after a conversion reported `installed` although nothing

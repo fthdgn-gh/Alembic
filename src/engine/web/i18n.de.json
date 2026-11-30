@@ -108,7 +108,6 @@
  "Install when done": "Nach Abschluss installieren",
  "The package goes to the console's installer and is deleted once the installer has read it; it needs room until then": "Das Paket geht an das Installationsprogramm der Konsole und wird gelöscht, sobald es gelesen wurde; bis dahin braucht es Platz",
  "Install…": "Installieren…",
- "Converts it to a package, installs it, then deletes the package": "Wandelt es in ein Paket um, installiert es und löscht dann das Paket",
  "Installing (the console reads the package)": "Wird installiert (die Konsole liest das Paket)",
  "The console installs it in the background; follow it in Downloads. The engine serves it to the installer: keep the engine running and the file in place until the install has finished.": "Die Konsole installiert es im Hintergrund; verfolge es unter Downloads. Die Engine liefert es dem Installationsprogramm: lass die Engine laufen und die Datei an ihrem Ort, bis die Installation fertig ist.",
  "Encrypt with TLS": "Mit TLS verschlüsseln",
@@ -591,7 +590,6 @@
  "Another file would have this name": "Eine andere Datei hätte diesen Namen",
  "Checking {n} games…": "{n} Spiele werden geprüft…",
  "Clear the selection": "Auswahl aufheben",
- "Converts them to packages, installs them, then deletes the packages": "Wandelt sie in Pakete um, installiert sie und löscht dann die Pakete",
  "Copies as they are, without converting": "Kopiert sie unverändert, ohne Umwandlung",
  "Copy {n} item": "{n} Element kopieren",
  "Copy {n} items": "{n} Elemente kopieren",
@@ -1039,5 +1037,14 @@
  "Kraken packages install but do not start on the console yet. Choose Stored to play the game.": "Kraken-Pakete lassen sich installieren, starten auf der Konsole aber noch nicht. Wähle „Unkomprimiert“, um das Spiel zu spielen.",
  "Preparing the package (first pass)": "Paket wird vorbereitet (erster Durchgang)",
  "Preparing the package (second pass)": "Paket wird vorbereitet (zweiter Durchgang)",
- "built a package from the game as the console's installer read it (no package file)": "Paket aus dem Spiel erstellt, während der Installer der Konsole es las (keine Paketdatei)"
+ "built a package from the game as the console's installer read it (no package file)": "Paket aus dem Spiel erstellt, während der Installer der Konsole es las (keine Paketdatei)",
+ "Prepare the package": "Paket vorbereiten",
+ "this install needs {list}; get it in Components first": "diese Installation benötigt {list}; hol es zuerst unter Komponenten",
+ "Install this game?": "Dieses Spiel installieren?",
+ "Install {n} game?": "{n} Spiel installieren?",
+ "Install {n} games?": "{n} Spiele installieren?",
+ "Installing needs {name}, which isn't downloaded yet.": "Zum Installieren wird {name} benötigt, das noch nicht heruntergeladen ist.",
+ "Installs it as a package, without writing one": "Installiert es als Paket, ohne eines zu schreiben",
+ "Installs them as packages, without writing any": "Installiert sie als Pakete, ohne welche zu schreiben",
+ "Alembic builds the package while the console's installer reads it: no package file is written, so it takes only the installed game's space. It reads the game three times; keep the engine running until it has finished (Queue, then Downloads).": "Alembic erstellt das Paket, während der Installer der Konsole es liest: Es wird keine Paketdatei geschrieben, daher braucht es nur den Platz des installierten Spiels. Das Spiel wird dreimal gelesen; lass die Engine laufen, bis es fertig ist (Warteschlange, dann Downloads)."
 }

@@ -108,7 +108,6 @@
  "Install when done": "Установить по завершении",
  "The package goes to the console's installer and is deleted once the installer has read it; it needs room until then": "Пакет передаётся установщику консоли и удаляется, как только установщик его прочитает; до тех пор для него нужно место",
  "Install…": "Установить…",
- "Converts it to a package, installs it, then deletes the package": "Преобразует в пакет, устанавливает его, затем удаляет пакет",
  "Installing (the console reads the package)": "Установка (консоль читает пакет)",
  "The console installs it in the background; follow it in Downloads. The engine serves it to the installer: keep the engine running and the file in place until the install has finished.": "Консоль устанавливает его в фоновом режиме; следите за ходом в разделе «Загрузки». Движок передаёт его установщику: не останавливайте движок и не трогайте файл, пока установка не завершится.",
  "Encrypt with TLS": "Шифровать с помощью TLS",
@@ -591,7 +590,6 @@
  "Another file would have this name": "Это имя уже будет у другого файла",
  "Checking {n} games…": "Проверка игр ({n})…",
  "Clear the selection": "Снять выделение",
- "Converts them to packages, installs them, then deletes the packages": "Преобразует их в пакеты, устанавливает, а затем удаляет пакеты",
  "Copies as they are, without converting": "Копирует как есть, без преобразования",
  "Copy {n} item": "Копировать {n} элемент",
  "Copy {n} items": "Копировать {n} элемента|Копировать {n} элементов",
@@ -1039,5 +1037,14 @@
  "Kraken packages install but do not start on the console yet. Choose Stored to play the game.": "Пакеты Kraken устанавливаются, но пока не запускаются на консоли. Чтобы играть, выберите «Без сжатия».",
  "Preparing the package (first pass)": "Подготовка пакета (первый проход)",
  "Preparing the package (second pass)": "Подготовка пакета (второй проход)",
- "built a package from the game as the console's installer read it (no package file)": "собрал пакет из игры, пока установщик консоли его читал (без файла пакета)"
+ "built a package from the game as the console's installer read it (no package file)": "собрал пакет из игры, пока установщик консоли его читал (без файла пакета)",
+ "Prepare the package": "Подготовить пакет",
+ "this install needs {list}; get it in Components first": "для этой установки нужно {list}; сначала скачайте это в разделе «Компоненты»",
+ "Install this game?": "Установить эту игру?",
+ "Install {n} game?": "Установить {n} игру?",
+ "Install {n} games?": "Установить {n} игры?|Установить {n} игр?",
+ "Installing needs {name}, which isn't downloaded yet.": "Для установки нужен компонент {name}, который ещё не скачан.",
+ "Installs it as a package, without writing one": "Устанавливает её как пакет, не записывая файл пакета",
+ "Installs them as packages, without writing any": "Устанавливает их как пакеты, не записывая файлов пакетов",
+ "Alembic builds the package while the console's installer reads it: no package file is written, so it takes only the installed game's space. It reads the game three times; keep the engine running until it has finished (Queue, then Downloads).": "Alembic собирает пакет, пока установщик консоли его читает: файл пакета не записывается, поэтому занято только место установленной игры. Игра читается трижды; не закрывайте движок до конца (Очередь, затем Загрузки)."
 }

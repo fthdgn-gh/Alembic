@@ -98,10 +98,11 @@ void App::open_actions(const Entry& e, const JsonValue* lib) {
     };
     if (!lib && e.kind == "folder" && e.path != cwd) add(t("Open"), "", false, [this, e] { browse(e.path); });
     if (conv) add(t("Convert\xE2\x80\xA6"), t("To FFPFSC, FFPKG, exFAT or a folder"), false, [this, e] { open_convert(e); });
-    // An image or folder installed like a package: converted, installed, the package deleted.
-    if (conv && e.kind != "fpkg" && is_ps5())
-        add(t("Install\xE2\x80\xA6"), t("Converts it to a package, installs it, then deletes the package"), false,
-            [this, e] { open_convert(e, true); });
+    // An image or folder installed like a package, with no package file (install_games);
+    // not a PS4 game (its packages are only written as files).
+    const Meta* about = conv ? meta(e.path, e.mtime, e.size) : nullptr;
+    if (conv && e.kind != "fpkg" && is_ps5() && !(about && about->platform == "ps4"))
+        add(t("Install\xE2\x80\xA6"), t("Installs it as a package, without writing one"), false, [this, e] { install_games({e}); });
     if (e.kind == "fpkg") {
         // The installer cannot see packages elsewhere: the engine serves them over HTTP
         // (Files actions.tsx installPkg).
@@ -812,7 +813,6 @@ public:
     std::map<std::string, std::string> plan_errs;
     std::string to = "ffpkg";
     std::string step = "format";
-    bool installing = false;  // opened as Install…
     std::string first_to;     // the format it opened with
     bool picked = false;      // a format chosen on a card stays; until then, packs keep the game's own format
     std::string dest;
@@ -948,7 +948,7 @@ public:
         const std::string last_to = l["to"].str();
         const bool known = std::any_of(std::begin(kFormats), std::end(kFormats), [&](const Format& f) { return last_to == f.value; });
         const bool all_same = std::all_of(entries.begin(), entries.end(), [&](const Entry& e) { return format_of(e) == last_to; });
-        if (!installing && known && !all_same) {
+        if (known && !all_same) {
             to = last_to;
             picked = true;
         }
@@ -964,7 +964,7 @@ public:
         if (p == "lz4" || p == "zstd") packs_want = p;
         if (l.has("ampr")) ampr = l["ampr"].boolean();
         bc1 = l["bc1"].boolean();
-        if (!installing) install = l["install"].boolean();
+        install = l["install"].boolean();
         keep_pkg = l["keepPkg"].boolean();
         keep_ampr = l["keepAmpr"].boolean();
     }
@@ -983,16 +983,16 @@ public:
         l.set("bc1", bc1);
         l.set("keepPkg", keep_pkg);
         if (keep_ampr) l.set("keepAmpr", true); // the switch shows again while it is on
-        // Installing is remembered only from a conversion to FPKG that offered it (not from Install…).
+        // Installing is remembered only from a conversion to FPKG that offered it.
         const JsonValue& before = app.prefs["convertLast"];
-        if (installable(app) && !installing) l.set("install", install);
+        if (installable(app)) l.set("install", install);
         else if (before.is_object() && before.has("install")) l.set("install", before["install"].boolean());
         app.prefs.set("convertLast", std::move(l));
     }
     // Back to the defaults; the next conversion starts from them too.
     void use_defaults(App& app) {
         to = first_to;
-        picked = installing;
+        picked = false;
         packs_want.clear();
         level = 1;
         pkg_comp = 0;
@@ -1002,7 +1002,7 @@ public:
         ampr = true;
         bc1 = false;
         verify = true;
-        install = installing;
+        install = false;
         keep_pkg = false;
         keep_ampr = false;
         remembered = false;
@@ -1434,7 +1434,7 @@ public:
                                 : many() ? plural(static_cast<long long>(entries.size()), "{n} game", "{n} games")
                                 : m0 && !m0->title.empty() ? m0->title : entry.name;
         }
-        sheet.begin(ui, dump ? t("Dump") : installing ? t("Install") : t("Convert"), "", Sheet::Size::wide, true);
+        sheet.begin(ui, dump ? t("Dump") : t("Convert"), "", Sheet::Size::wide, true);
         const float x = sheet.x(), w = sheet.w();
         float y = sheet.content_top();
         {
@@ -1906,10 +1906,10 @@ public:
 
 }  // namespace
 
-void App::open_convert(const Entry& e, bool install) { open_convert(std::vector<Entry>{e}, install); }
+void App::open_convert(const Entry& e) { open_convert(std::vector<Entry>{e}); }
 
 // `install`: opened as "Install…" (FPKG, installed when done): it opens on Review.
-void App::open_convert(const std::vector<Entry>& list, bool install) {
+void App::open_convert(const std::vector<Entry>& list) {
     if (list.empty()) return;
     const Entry& e = list.front();
     auto c = std::make_unique<Convert>();
@@ -1917,12 +1917,8 @@ void App::open_convert(const std::vector<Entry>& list, bool install) {
     c->entries = list;
     // ShadowMount+'s default, unless the games already are FFPKG.
     const bool all_ffpkg = std::all_of(list.begin(), list.end(), [](const Entry& x) { return x.kind == "ffpkg"; });
-    c->to = install ? "fpkg" : all_ffpkg ? "exfat" : "ffpkg";
-    c->install = install;
-    c->installing = install;
+    c->to = all_ffpkg ? "exfat" : "ffpkg";
     c->first_to = c->to;
-    c->picked = install;
-    if (install) c->step = "review";
     std::string d = prefs["dest"].str();
     // A shared file has no folder on the console: it goes to a place here.
     if (e.shared && d.empty() && !locations.items().empty()) d = locations.items()[0]["path"].str();

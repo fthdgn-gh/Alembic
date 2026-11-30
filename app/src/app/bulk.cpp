@@ -213,6 +213,45 @@ public:
 bool App::is_selected(const std::string& path) const {
     return std::find(selected.begin(), selected.end(), path) != selected.end();
 }
+void App::install_games(const std::vector<Entry>& list, std::function<void()> done) {
+    if (!is_ps5()) return toast(t("Installing needs the engine running on a PS5"), Toast::bad);
+    if (list.empty()) return;
+    // The package keys, as for a conversion to FPKG (asked for once).
+    JsonValue body = JsonValue::object();
+    body.set("kind", "install");
+    body.set("input", list.front().path);
+    post("/api/plan", body, or_toast([this, list, done](const Reply& r) {
+        const JsonValue plan = r.json;
+        get_needs(plan, "Installing needs {name}, which isn't downloaded yet.", [this, list, done](bool ok) {
+            if (!ok) return;
+            const std::string title = list.size() == 1 ? t("Install this game?")
+                                                       : plural(static_cast<long long>(list.size()), "Install {n} game?", "Install {n} games?");
+            ask(*this, title,
+                text_body("@" + names_of(list) + "\n\n~" +
+                          t("Alembic builds the package while the console's installer reads it: no package file is "
+                            "written, so it takes only the installed game's space. It reads the game three times; keep the engine "
+                            "running until it has finished (Queue, then Downloads).")),
+                t("Install"), false, [this, list, done] {
+                    each(*this, list,
+                         [this](const Entry& e, Done d) {
+                             JsonValue job = JsonValue::object();
+                             job.set("kind", "install");
+                             job.set("input", e.path);
+                             post("/api/jobs", job, d);
+                         },
+                         [this, done](std::size_t ok, const std::vector<std::string>& failed) {
+                             if (ok) {
+                                 toast(plural(static_cast<long long>(ok), "{n} install queued", "{n} installs queued"), Toast::ok);
+                                 refresh_jobs();
+                                 if (done) done();
+                             }
+                             if (!failed.empty()) toast(failures_text(failed), Toast::bad);
+                         });
+                });
+        });
+    }));
+}
+
 void App::toggle_selected(const std::string& path) {
     auto it = std::find(selected.begin(), selected.end(), path);
     if (it != selected.end())
@@ -278,9 +317,15 @@ void App::open_bulk_actions() {
     if (!games.empty())
         add(t("Convert\xE2\x80\xA6"), some(games.size(), t("To FFPFSC, FFPKG, exFAT or a folder")), false,
             [this, games] { open_convert(games); });
-    if (!images.empty() && is_ps5())
-        add(t("Install\xE2\x80\xA6"), some(images.size(), t("Converts them to packages, installs them, then deletes the packages")), false,
-            [this, images] { open_convert(images, true); });
+    // Installed with no package file: PS5 games only (a PS4 package is only written as a file).
+    std::vector<Entry> installable;
+    for (const auto& e : images) {
+        const Meta* m = meta(e.path, e.mtime, e.size);
+        if (!m || m->platform != "ps4") installable.push_back(e);
+    }
+    if (!installable.empty() && is_ps5())
+        add(t("Install\xE2\x80\xA6"), some(installable.size(), t("Installs them as packages, without writing any")), false,
+            [this, installable, done] { install_games(installable, done); });
     if (!packages.empty())
         add(t("Install"), some(packages.size(), t("Hand them to the console's installer")), false, [this, packages, done] {
             if (!is_ps5()) return toast(t("Installing needs the engine running on a PS5"), Toast::bad);

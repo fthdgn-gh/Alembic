@@ -80,6 +80,7 @@
  "only failed, cancelled or interrupted jobs can be retried",
  "a file shared from a computer cannot be deleted from here",
  "this conversion needs {list}; get it in Components first",
+ "this install needs {list}; get it in Components first",
  "this needs the AMPR emulator; get it in Components first",
  "the input and output must be inside the allowed folders",
  "the source file changed size during conversion: {path}",
