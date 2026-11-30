@@ -36,6 +36,9 @@ public:
     void cancel(const std::string& why);
 
     std::uint64_t made() const;
+    // Why a read was refused (it went back further than `behind`), "" if none:
+    // the installer gets the same answer on every retry, so the job fails at once.
+    std::string refused() const;
 
 private:
     std::uint64_t floor_locked() const;
@@ -46,6 +49,7 @@ private:
     std::uint64_t base_ = 0, end_ = 0, read_high_ = 0;
     bool finished_ = false;
     Status status_;
+    std::string refused_;
     mutable std::mutex mutex_;
     std::condition_variable changed_;
 };

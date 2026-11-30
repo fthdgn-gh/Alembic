@@ -456,6 +456,10 @@ struct StreamedPackage {
     std::uint64_t pfs_length = 0;     // the PFS, at 0x10000
     std::vector<std::uint8_t> cnt;    // the SC, after the PFS
     std::vector<std::uint8_t> si;     // the SI, last
+    // The first run's CRC32C of each 64 KiB block of the PFS (little-endian
+    // u32s, as playgo-chunk.crc holds them): later runs are checked against
+    // them as they go, since the installer refuses a block that differs.
+    std::vector<std::uint8_t> pfs_crcs;
     std::uint64_t length() const { return header.size() + pfs_length + cnt.size() + si.size(); }
     PackageResult result;
 };

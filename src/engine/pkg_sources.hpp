@@ -32,6 +32,8 @@ Result<std::string> add_stream(std::shared_ptr<const RandomAccess> package, cons
 // (127.0.0.1): the token is the only other guard.
 HttpResponse serve(const HttpRequest& request);
 
+// The last `n` requests for a source, in words (for an install's error and the log).
+std::string recent(const std::string& token, std::size_t n);
 // Every source with the requests it got: for /api/pkg-sources.
 JsonValue report();
 

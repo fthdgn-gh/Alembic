@@ -28,7 +28,7 @@ struct Source {
     std::shared_ptr<const RandomAccess> file;
     std::uint64_t size = 0;
     std::chrono::steady_clock::time_point added;
-    std::vector<Request> requests; // the first kKeep
+    std::deque<Request> requests; // the last kKeep
     std::uint64_t request_count = 0, bytes_served = 0, highest_end = 0;
     std::chrono::steady_clock::time_point last; // the last request's start
 };
@@ -166,7 +166,8 @@ HttpResponse serve(const HttpRequest& request) {
             s->bytes_served += rec.length;
             s->highest_end = std::max(s->highest_end, rec.from + rec.length);
         }
-        if (s->requests.size() < kKeep) s->requests.push_back(rec);
+        s->requests.push_back(rec);
+        while (s->requests.size() > kKeep) s->requests.pop_front();
     }
     return r;
 }
@@ -185,6 +186,22 @@ std::optional<Status> status(const std::string& token) {
             return st;
         }
     return std::nullopt;
+}
+
+std::string recent(const std::string& token, std::size_t n) {
+    std::lock_guard<std::mutex> lock(mutex);
+    for (const auto& s : sources)
+        if (s->token == token) {
+            std::string out;
+            const std::size_t from = s->requests.size() > n ? s->requests.size() - n : 0;
+            for (std::size_t i = from; i < s->requests.size(); ++i) {
+                const Request& q = s->requests[i];
+                out += (out.empty() ? "" : "; ") + std::to_string(q.ms / 1000) + " s " + q.method + " " +
+                       (q.range.empty() ? std::string("whole") : q.range) + " -> " + std::to_string(q.status);
+            }
+            return out;
+        }
+    return {};
 }
 
 void remove(const std::string& token) {

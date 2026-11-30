@@ -4953,7 +4953,20 @@ From a user's issue: four changes, each in the page and the app.
     ticked ones) for each paired PS5 engine; on the console, Install... on a
     PC's game was already offered. The app (console only) needs no new
     action; its Queue names the job as the page does.
-- **Next:** try a PC install on the console, then the release.
+- **A 61 GB FFPFSC install failed at 379 MB** (owner; klog: PlayGoCore
+  `transfer ended (0x80b21124)` five times in 4 s, after "crc validation
+  enabled"); the job sat at "Installing" (the 10-minute stall) until it
+  was cancelled, which also dropped pkg_sources' record of the requests.
+  Two causes fit (same answer on every retry): the third run's PFS differs
+  from the first's (a block fails playgo-chunk.crc), or the installer went
+  back further than the window's 48 MiB. Now: runs 2 and 3 check each
+  64 KiB block's CRC32C against run 1's as they go (`CrcCheck`,
+  `StreamedPackage::pfs_crcs`) and fail naming the bytes; a refused read
+  fails the job at once with its offsets (`PfsWindow::refused`); a failed
+  or stopped install's error (so the engine log) carries the installer's
+  last 8 requests; pkg_sources keeps the last 4,000 requests, not the first.
+- **Next:** that game again with this build, then a PC install on the
+  console, then the release.
 - **Also:** a hidden source (".name") gave a hidden output, so the
   install after converting "did nothing" visibly; fixed (6390622). The
   install step after a conversion reported `installed` although nothing

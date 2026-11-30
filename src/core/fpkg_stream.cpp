@@ -82,19 +82,54 @@ private:
     std::uint64_t length_ = 0;
 };
 
-// Passes its bytes on and counts them.
-class CountingForward final : public ByteSink {
+// Passes its bytes on and checks each 64 KiB block's CRC32C against the
+// first run's (a source that reads differently each time: the installer's
+// CRC check would refuse the package part way).
+class CrcCheck final : public ByteSink {
 public:
-    explicit CountingForward(ByteSink& to) : to_(to) {}
+    CrcCheck(ByteSink& to, const std::vector<std::uint8_t>& expected) : to_(to), expected_(expected) {}
     Status write(Bytes data) override {
+        ALEMBIC_TRY(to_.write(data));
         length_ += data.size();
-        return to_.write(data);
+        while (!data.empty()) {
+            const std::size_t n = std::min(data.size(), kBlock - partial_.size());
+            if (partial_.empty() && n == kBlock) {
+                ALEMBIC_TRY(check(data.first(kBlock)));
+            } else {
+                partial_.insert(partial_.end(), data.begin(), data.begin() + static_cast<std::ptrdiff_t>(n));
+                if (partial_.size() == kBlock) {
+                    ALEMBIC_TRY(check(partial_));
+                    partial_.clear();
+                }
+            }
+            data = data.subspan(n);
+        }
+        return {};
+    }
+    Status close() {
+        if (partial_.empty()) return {};
+        Status s = check(partial_);
+        partial_.clear();
+        return s;
     }
     std::uint64_t length() const { return length_; }
 
 private:
+    Status check(Bytes block) {
+        const std::uint64_t at = block_ * 4;
+        ++block_;
+        if (at + 4 > expected_.size()) return make_error(Errc::invalid_data, "the package came out longer than its first run");
+        if (crypto::crc32c(block) != get_u32(expected_.data() + at))
+            return make_error(Errc::invalid_data, "the game's files read differently from the first pass (package bytes " +
+                                                      std::to_string((block_ - 1) * kBlock + 0x10000) + " to " +
+                                                      std::to_string((block_ - 1) * kBlock + 0x10000 + block.size()) +
+                                                      "): the installer would refuse it");
+        return {};
+    }
     ByteSink& to_;
-    std::uint64_t length_ = 0;
+    const std::vector<std::uint8_t>& expected_;
+    std::vector<std::uint8_t> partial_;
+    std::uint64_t block_ = 0, length_ = 0;
 };
 
 Error changed(const char* what) {
@@ -121,6 +156,7 @@ Result<StreamedPackage> plan_streamed_package(const tree::Source& source, const 
             append_crcs(crc, header);
             const std::vector<std::uint8_t>& pfs = sink.close();
             crc.insert(crc.end(), pfs.begin(), pfs.end());
+            plan.pfs_crcs = pfs;
             append_crcs(crc, cnt);
             if (header.size() + sink.length() + cnt.size() != mount_length) return changed("lengths");
             return std::make_pair(crc, crypto::Digest{}); // the SHA3 waits for run 2
@@ -137,9 +173,11 @@ Result<StreamedPackage> plan_streamed_package(const tree::Source& source, const 
     // Run 2: SHA3 of header + PFS + SC, which the SI carries.
     {
         Sha3Sink sink(plan.header, options.threads != 1);
+        CrcCheck checked(sink, plan.pfs_crcs);
         PackageStream s;
-        s.pfs = &sink;
+        s.pfs = &checked;
         s.checksums = [&](Bytes header, Bytes cnt, std::uint64_t) -> Result<std::pair<std::vector<std::uint8_t>, crypto::Digest>> {
+            ALEMBIC_TRY(checked.close());
             if (!same(header, plan.header)) return changed("header");
             if (!same(cnt, plan.cnt)) return changed("SC");
             if (sink.length() != plan.pfs_length) return changed("PFS length");
@@ -157,10 +195,11 @@ Result<StreamedPackage> plan_streamed_package(const tree::Source& source, const 
 
 Status stream_package_pfs(const tree::Source& source, const tree::Node& root, const PackageOptions& options,
                           const StreamedPackage& plan, ByteSink& pfs, const ProgressFn& progress) {
-    CountingForward sink(pfs);
+    CrcCheck sink(pfs, plan.pfs_crcs);
     PackageStream s;
     s.pfs = &sink;
     s.checksums = [&](Bytes header, Bytes cnt, std::uint64_t mount_length) -> Result<std::pair<std::vector<std::uint8_t>, crypto::Digest>> {
+        ALEMBIC_TRY(sink.close());
         if (!same(header, plan.header)) return changed("header");
         if (!same(cnt, plan.cnt)) return changed("SC");
         if (sink.length() != plan.pfs_length) return changed("PFS length");

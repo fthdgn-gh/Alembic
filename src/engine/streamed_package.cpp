@@ -57,6 +57,11 @@ void PfsWindow::cancel(const std::string& why) {
     changed_.notify_all();
 }
 
+std::string PfsWindow::refused() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return refused_;
+}
+
 std::uint64_t PfsWindow::made() const {
     std::lock_guard<std::mutex> lock(mutex_);
     return end_;
@@ -67,8 +72,12 @@ Status PfsWindow::read(std::uint64_t offset, MutableBytes out) {
     std::unique_lock<std::mutex> lock(mutex_);
     changed_.wait(lock, [&] { return !status_.ok() || end_ >= offset + out.size(); });
     if (end_ < offset + out.size()) return status_;
-    if (offset < base_)
-        return make_error(Errc::unsupported, "the installer went back to a part of the package already sent; it is built as it is read");
+    if (offset < base_) {
+        if (refused_.empty())
+            refused_ = "the installer went back to a part of the package already sent (PFS offset " + std::to_string(offset) +
+                       ", kept from " + std::to_string(base_) + ", read up to " + std::to_string(read_high_) + ")";
+        return make_error(Errc::unsupported, refused_);
+    }
     for (std::size_t done = 0; done < out.size();) {
         const std::size_t at = static_cast<std::size_t>((offset + done) % ring_.size());
         const std::size_t piece = std::min(out.size() - done, ring_.size() - at);

@@ -1098,8 +1098,20 @@ namespace {
 // quiet for a while, the package goes (the installer copies it), unless kept.
 // Follows the installer's reads of a package source until it has read it all
 // and been quiet a while. `stays`: what the errors add (the package kept).
+Status wait_for_installer_inner(const std::string& token, const ProgressFn& progress, const std::string& stays,
+                                const std::function<Status()>& healthy);
+// When it fails or is stopped, the installer's last requests go with the
+// error (the job's error lands in the engine log), for working out why.
 Status wait_for_installer(const std::string& token, const ProgressFn& progress, const std::string& stays,
                           const std::function<Status()>& healthy = {}) {
+    Status s = wait_for_installer_inner(token, progress, stays, healthy);
+    if (s.ok()) return s;
+    const std::string last = pkg_sources::recent(token, 8);
+    return make_error(s.error().code, s.error().message + (last.empty() ? "" : " [installer's last requests: " + last + "]"));
+}
+
+Status wait_for_installer_inner(const std::string& token, const ProgressFn& progress, const std::string& stays,
+                                const std::function<Status()>& healthy) {
     constexpr std::int64_t kStartMs = 120000;  // the installer starts reading within seconds
     constexpr std::int64_t kStallMs = 600000;  // a pause this long mid-way: something went wrong
     constexpr std::int64_t kSettleMs = 20000;  // all read and quiet: done
@@ -1168,6 +1180,7 @@ Result<convert::Report> build_streamed(const JobSpec& spec, const std::string& i
         } stop{window, builder};
         ALEMBIC_TRY(serve(std::make_shared<StreamedPackageReader>(plan, window), *plan, [&]() -> Status {
             if (built && !build_status.ok()) return build_status;
+            if (std::string why = window->refused(); !why.empty()) return make_error(Errc::io, why);
             return {};
         }));
         builder.join();
