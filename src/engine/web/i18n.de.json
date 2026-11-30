@@ -1036,5 +1036,8 @@
  "An installed package reads with the console's own APR, so an AMPR emulator the game carries is left out and its asset packs unpacked. Keep them only for a package that needs them.": "Ein installiertes Paket liest mit dem konsoleneigenen APR, daher wird ein AMPR-Emulator, den das Spiel mitbringt, weggelassen und seine Asset-Packs entpackt. Behalte sie nur für ein Paket, das sie braucht.",
  "left out the AMPR emulator and {rest}": "AMPR-Emulator weggelassen und {rest}",
  "Executables stay uncompressed": "Ausführbare Dateien bleiben unkomprimiert",
- "Kraken packages install but do not start on the console yet. Choose Stored to play the game.": "Kraken-Pakete lassen sich installieren, starten auf der Konsole aber noch nicht. Wähle „Unkomprimiert“, um das Spiel zu spielen."
+ "Kraken packages install but do not start on the console yet. Choose Stored to play the game.": "Kraken-Pakete lassen sich installieren, starten auf der Konsole aber noch nicht. Wähle „Unkomprimiert“, um das Spiel zu spielen.",
+ "Preparing the package (first pass)": "Paket wird vorbereitet (erster Durchgang)",
+ "Preparing the package (second pass)": "Paket wird vorbereitet (zweiter Durchgang)",
+ "built a package from the game as the console's installer read it (no package file)": "Paket aus dem Spiel erstellt, während der Installer der Konsole es las (keine Paketdatei)"
 }

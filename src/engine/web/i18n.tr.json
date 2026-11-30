@@ -1036,5 +1036,8 @@
  "An installed package reads with the console's own APR, so an AMPR emulator the game carries is left out and its asset packs unpacked. Keep them only for a package that needs them.": "Kurulu bir paket konsolun kendi APR'siyle okur, bu yüzden oyunda bulunan AMPR öykünücüsü çıkarılır ve varlık paketleri açılır. Yalnızca onlara ihtiyaç duyan bir paket için tutun.",
  "left out the AMPR emulator and {rest}": "AMPR öykünücüsü çıkarıldı ve {rest}",
  "Executables stay uncompressed": "Çalıştırılabilir dosyalar sıkıştırılmadan kalır",
- "Kraken packages install but do not start on the console yet. Choose Stored to play the game.": "Kraken paketleri kurulur ama henüz konsolda açılmaz. Oyunu oynamak için Sıkıştırmasız'ı seç."
+ "Kraken packages install but do not start on the console yet. Choose Stored to play the game.": "Kraken paketleri kurulur ama henüz konsolda açılmaz. Oyunu oynamak için Sıkıştırmasız'ı seç.",
+ "Preparing the package (first pass)": "Paket hazırlanıyor (ilk geçiş)",
+ "Preparing the package (second pass)": "Paket hazırlanıyor (ikinci geçiş)",
+ "built a package from the game as the console's installer read it (no package file)": "konsolun yükleyicisi okurken oyundan bir paket oluşturdu (paket dosyası olmadan)"
 }

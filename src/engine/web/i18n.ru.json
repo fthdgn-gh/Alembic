@@ -1036,5 +1036,8 @@
  "An installed package reads with the console's own APR, so an AMPR emulator the game carries is left out and its asset packs unpacked. Keep them only for a package that needs them.": "Установленный пакет читает через собственный APR консоли, поэтому эмулятор AMPR из игры убирается, а её пакеты ресурсов распаковываются. Оставляйте их только для пакета, которому они нужны.",
  "left out the AMPR emulator and {rest}": "убран эмулятор AMPR и {rest}",
  "Executables stay uncompressed": "Исполняемые файлы остаются несжатыми",
- "Kraken packages install but do not start on the console yet. Choose Stored to play the game.": "Пакеты Kraken устанавливаются, но пока не запускаются на консоли. Чтобы играть, выберите «Без сжатия»."
+ "Kraken packages install but do not start on the console yet. Choose Stored to play the game.": "Пакеты Kraken устанавливаются, но пока не запускаются на консоли. Чтобы играть, выберите «Без сжатия».",
+ "Preparing the package (first pass)": "Подготовка пакета (первый проход)",
+ "Preparing the package (second pass)": "Подготовка пакета (второй проход)",
+ "built a package from the game as the console's installer read it (no package file)": "собрал пакет из игры, пока установщик консоли его читал (без файла пакета)"
 }

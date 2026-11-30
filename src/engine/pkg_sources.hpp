@@ -14,6 +14,7 @@
 #include "http.hpp"
 #include "json_value.hpp"
 
+#include <memory>
 #include <optional>
 #include <string>
 
@@ -23,6 +24,9 @@ namespace alembic::engine::pkg_sources {
 // returns the token its URL carries. Sources stay until the engine stops:
 // the installer keeps reading after it accepted the package.
 Result<std::string> add(const std::string& path);
+// A package that is not a file (streamed_package.hpp): `label` stands for its
+// path in the report.
+Result<std::string> add_stream(std::shared_ptr<const RandomAccess> package, const std::string& label);
 
 // GET or HEAD /pkg-source/<token>.pkg, with Range. Only from this console
 // (127.0.0.1): the token is the only other guard.

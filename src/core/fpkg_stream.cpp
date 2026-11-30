@@ -106,7 +106,7 @@ bool same(Bytes a, const std::vector<std::uint8_t>& b) { return a.size() == b.si
 } // namespace
 
 Result<StreamedPackage> plan_streamed_package(const tree::Source& source, const tree::Node& root, const PackageOptions& options,
-                                              const ProgressFn& progress) {
+                                              const ProgressFn& progress, const ProgressFn& second_progress) {
     StreamedPackage plan;
 
     // Run 1: the header and SC (and the CRCs, which need nothing else).
@@ -149,7 +149,7 @@ Result<StreamedPackage> plan_streamed_package(const tree::Source& source, const 
             plan.si = std::move(si);
             return {};
         };
-        ALEMBIC_ASSIGN(PackageResult second, stream_package(source, root, options, s, progress));
+        ALEMBIC_ASSIGN(PackageResult second, stream_package(source, root, options, s, second_progress ? second_progress : progress));
         if (second.package_length != plan.length()) return changed("length");
     }
     return plan;

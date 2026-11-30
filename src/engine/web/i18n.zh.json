@@ -1036,5 +1036,8 @@
  "An installed package reads with the console's own APR, so an AMPR emulator the game carries is left out and its asset packs unpacked. Keep them only for a package that needs them.": "已安装的安装包使用主机自带的 APR 读取，因此会去除游戏自带的 AMPR 模拟器并解包其资源包。仅在安装包需要时才保留。",
  "left out the AMPR emulator and {rest}": "去除了 AMPR 模拟器，并{rest}",
  "Executables stay uncompressed": "可执行文件保持不压缩",
- "Kraken packages install but do not start on the console yet. Choose Stored to play the game.": "Kraken 软件包可以安装，但暂时无法在主机上启动。要玩游戏，请选择“不压缩”。"
+ "Kraken packages install but do not start on the console yet. Choose Stored to play the game.": "Kraken 软件包可以安装，但暂时无法在主机上启动。要玩游戏，请选择“不压缩”。",
+ "Preparing the package (first pass)": "正在准备安装包（第一遍）",
+ "Preparing the package (second pass)": "正在准备安装包（第二遍）",
+ "built a package from the game as the console's installer read it (no package file)": "在主机安装程序读取的同时由游戏构建了安装包（没有安装包文件）"
 }

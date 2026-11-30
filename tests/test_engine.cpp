@@ -8,6 +8,7 @@
 #include "peers.hpp"
 #include "runner.hpp"
 #include "smp.hpp"
+#include "streamed_package.hpp"
 #include "test.hpp"
 #include "text_file.hpp"
 #include "update.hpp"
@@ -700,4 +701,56 @@ TEST_CASE(pkg_sources_serve_ranges) {
             CHECK(s["highest_end"].integer() == static_cast<std::int64_t>(data.size()));
         }
     CHECK(found);
+}
+
+// The PFS window as the installer uses it: two ranges in flight, in order,
+// read while a slower build fills a window much smaller than the whole.
+TEST_CASE(engine_pfs_window_streams_in_order) {
+    constexpr std::uint64_t kLength = 9u << 20;
+    auto byte_at = [](std::uint64_t i) { return static_cast<std::uint8_t>((i * 2654435761u) >> 13); };
+    auto window = std::make_shared<PfsWindow>(kLength, 1u << 20, 1u << 20);
+    std::thread producer([&] {
+        std::vector<std::uint8_t> piece(100000);
+        Status s;
+        for (std::uint64_t at = 0; at < kLength && s.ok(); at += piece.size()) {
+            const std::size_t n = static_cast<std::size_t>(std::min<std::uint64_t>(piece.size(), kLength - at));
+            for (std::size_t k = 0; k < n; ++k) piece[k] = byte_at(at + k);
+            s = window->write(Bytes(piece.data(), n));
+        }
+        window->finish(s);
+    });
+    // Ranges of 768 KiB, two at a time, each read in 64 KiB pieces.
+    constexpr std::uint64_t kRange = 768u << 10;
+    std::atomic<int> bad{0};
+    for (std::uint64_t start = 0; start < kLength; start += 2 * kRange) {
+        std::vector<std::thread> readers;
+        for (std::uint64_t r = start; r < std::min(kLength, start + 2 * kRange); r += kRange)
+            readers.emplace_back([&, r] {
+                std::vector<std::uint8_t> buf(64u << 10);
+                for (std::uint64_t at = r; at < std::min(kLength, r + kRange); at += buf.size()) {
+                    const std::size_t n = static_cast<std::size_t>(std::min<std::uint64_t>(buf.size(), kLength - at));
+                    if (!window->read(at, MutableBytes(buf.data(), n)).ok()) { ++bad; return; }
+                    for (std::size_t k = 0; k < n; ++k)
+                        if (buf[k] != byte_at(at + k)) { ++bad; return; }
+                }
+            });
+        for (auto& t : readers) t.join();
+    }
+    producer.join();
+    CHECK_EQ(bad.load(), 0);
+    CHECK_EQ(window->made(), kLength);
+    // Long gone: the start was let go to make room.
+    std::uint8_t one[1];
+    CHECK(!window->read(0, MutableBytes(one, 1)).ok());
+
+    // Cancelled: a waiting build and a waiting read both return.
+    auto stuck = std::make_shared<PfsWindow>(4u << 20, 1u << 20, 1u << 20);
+    std::thread writer([&] {
+        std::vector<std::uint8_t> big(3u << 20, 1);
+        CHECK(!stuck->write(big).ok()); // more than the window: waits for readers that never come
+    });
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    stuck->cancel("stopped");
+    writer.join();
+    CHECK(!stuck->read(4u << 20 - 1, MutableBytes(one, 1)).ok());
 }

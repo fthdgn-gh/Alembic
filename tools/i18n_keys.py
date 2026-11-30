@@ -30,7 +30,7 @@ ENGINE = [
     "Paused; starts over when resumed", "Building exFAT", "Building the inner image", "Checking the package", "Checking the package (on the other engine)",
     "Writing the package", "Hashing the package", "Choosing LZ4 profile", "Comparing", "Compressing PFSC", "Compressing", "Packing dump", "Copying image", "Copying",
     "Decoding PFSC", "Deleting the source", "Decrypting executables", "Downloading components", "Waiting for the game to start", "Waiting for a game to start",
-    "Game closed: continues at its next launch", "Game closed: starts over at its next launch", "Extracting", "Handing it to the system installer", "Installing (the console reads the package)", "LZ4 pass 1",
+    "Game closed: continues at its next launch", "Game closed: starts over at its next launch", "Extracting", "Handing it to the system installer", "Preparing the package (first pass)", "Preparing the package (second pass)", "Installing (the console reads the package)", "LZ4 pass 1",
     "LZ4 planning", "zstd pass 1", "Measuring", "Checking eboot.bin", "Writing the emulator", "Verifying LZ4 packs", "Verifying", "Writing PFS image", "Writing UFS2 image",
     # job steps (job_steps.cpp)
     "Wait for the game", "Check the package", "Decrypt executables", "Re-encode pictures", "Pack assets", "Compress",
@@ -43,7 +43,7 @@ ENGINE = [
     "added the AMPR emulator to the game folder", "added the AMPR emulator as a ShadowMount+ backport",
     "replaced the AMPR emulator in the game folder", "replaced the AMPR emulator through a ShadowMount+ backport",
     "nothing to do: the emulator is already in place",
-    "built a debug package from the file tree", "built a PS4 package from the file tree", "built a new exFAT image from the file tree",
+    "built a debug package from the file tree", "built a PS4 package from the file tree", "built a package from the game as the console's installer read it (no package file)", "built a new exFAT image from the file tree",
     "built a new exFAT image from the file tree and compressed it", "built a new exFAT image from the folder and compressed it",
     "built a new PFS image from the file tree", "built a new UFS2 image from the file tree", "extracted the file tree",
     "unwrapped the exFAT image unchanged", "unwrapped the PFS image unchanged", "unwrapped the UFS2 image unchanged",

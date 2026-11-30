@@ -8,6 +8,7 @@
 #include "games.hpp"
 #include "platform.hpp"
 #include "smp.hpp"
+#include "streamed_package.hpp"
 #include "update.hpp"
 
 #include <algorithm>
@@ -475,6 +476,8 @@ Result<convert::Comparison> check_output(const std::string& input, const std::st
 namespace {
 Status install_then_remove(const std::string& package, const EngineConfig& config, const ProgressFn& progress, JsonValue& r,
                            bool keep);
+Result<JsonValue> run_streamed_install(const JobSpec& spec, const std::string& input, const EngineConfig& config,
+                                       const ProgressFn& progress);
 }
 
 Result<JsonValue> run_conversion(const JobSpec& spec, const EngineConfig& config, const ProgressFn& progress) {
@@ -922,6 +925,15 @@ std::vector<std::string> missing_dependencies(const JobSpec& spec, const EngineC
         const std::string id = spec.emulator.empty() ? "ampr_runtime" : spec.emulator;
         if (!is_regular_file(config.emulator_path(spec.emulator))) out.push_back(id);
     }
+    // An image or game folder installed: built into a PS5 package as it is read.
+    if (spec.kind == "install") {
+        auto format = convert::detect(input);
+        if (format.ok() && *format != convert::Format::fpkg)
+            for (const char* id : {"fpkg_keys", "ps4_keys"}) {
+                const Dependency* keys = find_dependency(id);
+                if (keys && dependency_state(*keys, config.state_dir) != "installed") out.push_back(keys->id);
+            }
+    }
     if (spec.kind == "convert") {
         auto to = target_format(spec);
         // zstd packs are read only by ampr-emu-ng.
@@ -1047,7 +1059,8 @@ Result<JsonValue> run_install(const JobSpec& spec, const EngineConfig& config, c
     // Only packages Alembic can read: a debug FPKG (the console refuses others anyway).
     if (progress) progress({"Checking the package", 0, 0});
     ALEMBIC_ASSIGN(convert::Format format, convert::detect(input));
-    if (format != convert::Format::fpkg) return make_error(Errc::invalid_argument, "not a PKG file");
+    // An image or game folder: built into a package as the installer reads it.
+    if (format != convert::Format::fpkg) return run_streamed_install(spec, input, config, progress);
     // Its name in Downloads; the installer reads the package itself either way.
     std::string content_id, title;
     GameMetaCache cache(config.state_dir);
@@ -1073,6 +1086,107 @@ namespace {
 // Installs a package the job just built: over HTTP, so the engine sees the
 // installer read it; once all of it was read and the installer has been
 // quiet for a while, the package goes (the installer copies it), unless kept.
+// Follows the installer's reads of a package source until it has read it all
+// and been quiet a while. `stays`: what the errors add (the package kept).
+Status wait_for_installer(const std::string& token, const ProgressFn& progress, const std::string& stays,
+                          const std::function<Status()>& healthy = {}) {
+    constexpr std::int64_t kStartMs = 120000;  // the installer starts reading within seconds
+    constexpr std::int64_t kStallMs = 600000;  // a pause this long mid-way: something went wrong
+    constexpr std::int64_t kSettleMs = 20000;  // all read and quiet: done
+    for (;;) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(500));
+        auto st = pkg_sources::status(token);
+        if (!st) return make_error(Errc::io, "lost track of the install");
+        const std::uint64_t done = std::min(st->served, st->size);
+        if (progress && !progress({"Installing (the console reads the package)", done, st->size}))
+            return make_error(Errc::cancelled, "stopped waiting; the console may still be installing" + stays);
+        if (healthy) ALEMBIC_TRY(healthy());
+        if (st->requests == 0 && st->idle_ms > kStartMs)
+            return make_error(Errc::io, "the console's installer did not start reading the package" + stays);
+        if (st->served >= st->size && st->idle_ms > kSettleMs) return {};
+        if (st->requests > 0 && st->idle_ms > kStallMs)
+            return make_error(Errc::io, "the console's installer stopped reading the package part way" + stays);
+    }
+}
+
+// An image or game folder installed as a package that is never a file: the
+// same package a conversion to FPKG would write (stored: the console does not
+// start Kraken ones yet), built twice for its header, SC and SI, then a third
+// time while the installer reads its PFS (streamed_package.hpp). Nothing is
+// written but what the installer writes: peak space is the installed game.
+Result<JsonValue> run_streamed_install(const JobSpec& spec, const std::string& input, const EngineConfig& config,
+                                       const ProgressFn& progress) {
+    convert::Options options;
+    options.overwrite = true;
+    options.keep_ampr_emulator = spec.keep_ampr_emu;
+    options.ffpfsc.compression.threads = config.threads;
+    options.fpkg.keys_folder = config.state_dir + "/keys"; // the fpkg_keys component
+    options.fpkg_ps4.keys_file = config.state_dir + "/keys/ps4/Keys.cs";
+    options.fpkg.license_keys_file = options.fpkg_ps4.keys_file;
+    std::string title;
+    {
+        GameMetaCache cache(config.state_dir);
+        if (auto m = cache.meta(input); m.ok()) title = m->title;
+    }
+    auto stage = [&progress](const char* name) -> ProgressFn {
+        return [&progress, name](const ProgressEvent& e) { return !progress || progress({name, e.done, e.total}); };
+    };
+    JsonValue r = JsonValue::object();
+    options.package_writer = [&](const tree::Source& source, const tree::Node& root, const fpkg::build::PackageOptions& po,
+                                 const ProgressFn&) -> Result<fpkg::build::PackageResult> {
+        ALEMBIC_ASSIGN(fpkg::build::StreamedPackage planned,
+                       fpkg::build::plan_streamed_package(source, root, po, stage("Preparing the package (first pass)"),
+                                                          stage("Preparing the package (second pass)")));
+        auto plan = std::make_shared<const fpkg::build::StreamedPackage>(std::move(planned));
+        auto window = std::make_shared<PfsWindow>(plan->pfs_length);
+        ALEMBIC_ASSIGN(std::string token,
+                       pkg_sources::add_stream(std::make_shared<StreamedPackageReader>(plan, window), input + " (built as it is read)"));
+        struct Forget {
+            std::string token;
+            ~Forget() { pkg_sources::remove(token); }
+        } forget{token};
+        // The third run, as far ahead of the installer as the window allows.
+        std::atomic<bool> built{false};
+        Status build_status;
+        std::thread builder([&] {
+            build_status = fpkg::build::stream_package_pfs(source, root, po, *plan, *window);
+            window->finish(build_status);
+            built = true;
+        });
+        struct Stop {
+            std::shared_ptr<PfsWindow> window;
+            std::thread& builder;
+            ~Stop() {
+                window->cancel("the install was stopped");
+                if (builder.joinable()) builder.join();
+            }
+        } stop{window, builder};
+        const std::string uri = "http://127.0.0.1:" + std::to_string(config.http_port) + "/pkg-source/" + token + ".pkg";
+        if (progress && !progress({"Handing it to the system installer", 0, 0})) return make_error(Errc::cancelled, "cancelled");
+        ALEMBIC_TRY(platform::install_package(uri, plan->result.content_id, title));
+        ALEMBIC_TRY(wait_for_installer(token, progress, "", [&]() -> Status {
+            if (built && !build_status.ok()) return build_status;
+            return {};
+        }));
+        builder.join();
+        ALEMBIC_TRY(build_status);
+        r.set("installed", true);
+        r.set("package_bytes", static_cast<std::int64_t>(plan->length()));
+        return plan->result;
+    };
+    ALEMBIC_ASSIGN(convert::Report report,
+                   convert::run(input, config.state_dir + "/streamed-install.pkg", convert::Format::fpkg, options, progress));
+    r.set("method", "built a package from the game as the console's installer read it (no package file)");
+    r.set("title_id", report.detail.size() >= 16 ? report.detail.substr(7, 9) : std::string());
+    r.set("content_id", report.detail);
+    if (!report.ampr_removed.empty()) {
+        JsonValue removed = JsonValue::array();
+        for (const std::string& p : report.ampr_removed) removed.push(p);
+        r.set("ampr_removed", std::move(removed));
+    }
+    return r;
+}
+
 Status install_then_remove(const std::string& package, const EngineConfig& config, const ProgressFn& progress, JsonValue& r,
                            bool keep) {
     std::string content_id, title;
@@ -1089,22 +1203,7 @@ Status install_then_remove(const std::string& package, const EngineConfig& confi
     const std::string uri = "http://127.0.0.1:" + std::to_string(config.http_port) + "/pkg-source/" + token + ".pkg";
     if (progress && !progress({"Handing it to the system installer", 0, 0})) return make_error(Errc::cancelled, "cancelled");
     ALEMBIC_TRY(platform::install_package(uri, content_id, title));
-    constexpr std::int64_t kStartMs = 120000;  // the installer starts reading within seconds
-    constexpr std::int64_t kStallMs = 600000;  // a pause this long mid-way: something went wrong
-    constexpr std::int64_t kSettleMs = 20000;  // all read and quiet: done
-    for (;;) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(500));
-        auto st = pkg_sources::status(token);
-        if (!st) return make_error(Errc::io, "lost track of the install");
-        const std::uint64_t done = std::min(st->served, st->size);
-        if (progress && !progress({"Installing (the console reads the package)", done, st->size}))
-            return make_error(Errc::cancelled, "stopped waiting; the console may still be installing (the package stays: " + package + ")");
-        if (st->requests == 0 && st->idle_ms > kStartMs)
-            return make_error(Errc::io, "the console's installer did not start reading the package (it stays: " + package + ")");
-        if (st->served >= st->size && st->idle_ms > kSettleMs) break;
-        if (st->requests > 0 && st->idle_ms > kStallMs)
-            return make_error(Errc::io, "the console's installer stopped reading the package part way (it stays: " + package + ")");
-    }
+    ALEMBIC_TRY(wait_for_installer(token, progress, " (the package stays: " + package + ")"));
     r.set("installed", true);
     if (keep) {
         r.set("package_kept", "kept as asked");

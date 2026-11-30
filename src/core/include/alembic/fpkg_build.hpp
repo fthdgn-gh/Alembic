@@ -459,8 +459,9 @@ struct StreamedPackage {
     std::uint64_t length() const { return header.size() + pfs_length + cnt.size() + si.size(); }
     PackageResult result;
 };
+// `second_progress`: for the second run (else `progress` for both).
 Result<StreamedPackage> plan_streamed_package(const tree::Source& source, const tree::Node& root, const PackageOptions& options,
-                                              const ProgressFn& progress = {});
+                                              const ProgressFn& progress = {}, const ProgressFn& second_progress = {});
 // The third run: the PFS into `pfs`; an error if the build came out
 // otherwise than the plan (the parts it ends with must be the plan's).
 Status stream_package_pfs(const tree::Source& source, const tree::Node& root, const PackageOptions& options,

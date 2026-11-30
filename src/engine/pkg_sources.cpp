@@ -99,11 +99,15 @@ bool parse_range(const std::string& header, std::uint64_t size, std::uint64_t& f
 
 Result<std::string> add(const std::string& path) {
     ALEMBIC_ASSIGN(File file, File::open(path, File::Mode::read));
-    ALEMBIC_ASSIGN(std::uint64_t size, file.size());
+    return add_stream(std::make_shared<File>(std::move(file)), path);
+}
+
+Result<std::string> add_stream(std::shared_ptr<const RandomAccess> package, const std::string& label) {
+    ALEMBIC_ASSIGN(std::uint64_t size, package->size());
     auto s = std::make_shared<Source>();
     s->token = new_token();
-    s->path = path;
-    s->file = std::make_shared<File>(std::move(file));
+    s->path = label;
+    s->file = std::move(package);
     s->size = size;
     s->added = std::chrono::steady_clock::now();
     s->last = s->added;
