@@ -761,6 +761,19 @@ Result<InnerImage> write_inner_image(const std::vector<InnerFile>& files, const 
     const std::uint64_t node_count = 4 + pre.size() + file_nodes.size();
     if (node_count > 0x7FFFFFFF) return make_error(Errc::too_large, "too many files for a package");
     const std::uint64_t inode_blocks = div_round_up(node_count, kInodesPerBlock);
+    // whole_inode_table: the superblock's dinode for the inode table (a signed
+    // 64-bit one at 0x50: block count at 0xB0, {32-byte signature, u64 block}
+    // entries, 12 direct with the first block at 0xD8, then 5 indirect with the
+    // first at 0x2B8) points at every block of the table; past 12, through one
+    // indirect block of such entries, placed after the content. img_create
+    // fills in only the first, which hides every inode after the first block.
+    constexpr std::uint64_t kDirect = 12, kSigEntry = 40, kPerIndirect = kBs / kSigEntry;
+    std::size_t indirect_content = SIZE_MAX;
+    if (options.whole_inode_table && inode_blocks > kDirect) {
+        if (inode_blocks - kDirect > kPerIndirect) return make_error(Errc::too_large, "too many files for a package's inode table");
+        indirect_content = content.size();
+        content.emplace_back((inode_blocks - kDirect) * kSigEntry, 0);
+    }
     std::uint64_t content_blocks = 0;
     for (const auto& c : content) content_blocks += allocated_blocks(c.size());
     const std::uint64_t natural = 1 + inode_blocks + content_blocks;
@@ -853,7 +866,16 @@ Result<InnerImage> write_inner_image(const std::vector<InnerFile>& files, const 
         for (int t = 0; t < 4; ++t) put_u64(sb + 0x68 + t * 8, static_cast<std::uint64_t>(options.time_seconds));
         for (int t = 0; t < 4; ++t) put_u32(sb + 0x88 + t * 4, options.time_nanoseconds);
         put_u64(sb + 0xB0, table);
-        put_u64(sb + 0xD8, meta_base_block + 1);
+        const std::uint64_t first = meta_base_block + 1;
+        put_u64(sb + 0xD8, first);
+        if (options.whole_inode_table) {
+            for (std::uint64_t i = 1; i < std::min(inode_blocks, kDirect); ++i) put_u64(sb + 0xD8 + i * kSigEntry, first + i);
+            if (indirect_content != SIZE_MAX) {
+                put_u64(sb + 0x2B8, content_offsets[indirect_content] / kBs);
+                std::vector<std::uint8_t>& ib = content[indirect_content];
+                for (std::uint64_t i = kDirect; i < inode_blocks; ++i) put_u64(&ib[(i - kDirect) * kSigEntry + 32], first + i);
+            }
+        }
         sb[0x368] = 1;
     }
     for (std::size_t i = 0; i < nodes.size(); ++i) {
