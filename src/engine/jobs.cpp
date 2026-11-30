@@ -553,7 +553,13 @@ void JobQueue::worker() {
         // A dump stops when its game closes (looked at every 2 s at most).
         bool game_gone = false;
         auto last_look = std::chrono::steady_clock::now();
+        std::string logged_stage;
         ProgressFn progress = [&](const ProgressEvent& e) {
+            // Each stage it enters, in the log with its time (where a slow one sits).
+            if (hooks_.log && e.stage != logged_stage) {
+                logged_stage = std::string(e.stage);
+                hooks_.log("job " + std::to_string(id) + ": " + logged_stage);
+            }
             {
                 std::lock_guard<std::mutex> lock(mutex_);
                 if (Job* job = find_locked(id)) {

@@ -107,6 +107,7 @@ std::optional<std::string> step_for_stage(const std::string& stage) {
         {"Verifying LZ4 packs", "packs"},
         {"Verifying zstd packs", "packs"},
         {"Comparing", "compare"},
+        {"Opening the game", "prepare"},
         {"Preparing the package (first pass)", "prepare"},
         {"Preparing the package (second pass)", "prepare2"},
         {"Handing it to the system installer", "install"},

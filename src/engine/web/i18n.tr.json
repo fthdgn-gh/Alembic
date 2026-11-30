@@ -1046,5 +1046,8 @@
  "Installs it as a package, without writing one": "Paket dosyası yazmadan paket olarak kurar",
  "Installs them as packages, without writing any": "Paket dosyası yazmadan paket olarak kurar",
  "Alembic builds the package while the console's installer reads it: no package file is written, so it takes only the installed game's space. It reads the game three times; keep the engine running until it has finished (Queue, then Downloads).": "Alembic, konsolun yükleyicisi okurken paketi oluşturur: paket dosyası yazılmaz, bu yüzden yalnızca kurulu oyunun alanını kaplar. Oyun üç kez okunur; bitene kadar motoru açık tutun (Kuyruk, sonra İndirilenler).",
- "Installed {name}": "{name} kuruldu"
+ "Installed {name}": "{name} kuruldu",
+ "Opening the game": "Oyun açılıyor",
+ "Checking the game's files": "Oyunun dosyaları denetleniyor",
+ "{done} of {total} files": "{total} dosyadan {done}"
 }

@@ -37,6 +37,12 @@ function useJobMeta(j: Job): (Meta & { from: string }) | null {
 
 // The job's steps (engines from 0.6.6): done ones ticked, the current one
 // with its own percentage, later ones grey; where a failed job stopped.
+// A stage whose done/total count files, not bytes (the package build's check
+// of every file, minutes for a big compressed game): shown as a count.
+const COUNTED_STAGE = "Checking the game's files";
+const counted = (j: Job) => j.stage === COUNTED_STAGE && !!j.total;
+const countText = (j: Job) => t(j.stage) + ": " + t("{done} of {total} files", { done: String(j.done), total: String(j.total) });
+
 function Steps(props: { j: Job; pct: number }) {
   const j = props.j, list = j.steps || [], at = j.step == null ? -1 : j.step;
   return (
@@ -47,7 +53,7 @@ function Steps(props: { j: Job; pct: number }) {
         return (
           <span class={"st " + cls}>
             <span class="m">{mark}</span>{t(st.label)}
-            {i === at && j.state === "running" && j.total ? <span class="p">{t("{n}%", { n: Math.floor(props.pct) })}</span> : null}
+            {i === at && j.state === "running" && j.total && !counted(j) ? <span class="p">{t("{n}%", { n: Math.floor(props.pct) })}</span> : null}
           </span>
         );
       })}
@@ -73,7 +79,8 @@ export function JobCard(props: { j: Job }) {
     const rate = rateOf(j);
     // With the steps listed, the current one names the stage and its own %:
     // the line keeps the whole job's figure, next to the bar it matches.
-    detail = [showSteps ? "" : t(j.stage), overall != null ? t("{n}%", { n: overall.toFixed(1) }) : j.total ? t("{n}%", { n: pct.toFixed(1) }) : "", rate > 1 ? bytes(rate) + "/s" : "",
+    detail = counted(j) ? [countText(j), j.elapsed != null ? t("{time} so far", { time: duration(j.elapsed) }) : ""].filter(Boolean).join("  ·  ")
+      : [showSteps ? "" : t(j.stage), overall != null ? t("{n}%", { n: overall.toFixed(1) }) : j.total ? t("{n}%", { n: pct.toFixed(1) }) : "", rate > 1 ? bytes(rate) + "/s" : "",
       rate > 1 && j.total ? t("{time} left", { time: duration((j.total - j.done) / rate) }) : "", j.elapsed != null ? t("{time} so far", { time: duration(j.elapsed) }) : ""].filter(Boolean).join("  ·  ");
   } else if (j.state === "done") {
     detail = [tMethod(r.method), r.output_bytes ? bytes(r.output_bytes) : "", j.elapsed != null ? duration(j.elapsed) : "", r.source_deleted ? t("source deleted") : ""].filter(Boolean).join("  ·  ");

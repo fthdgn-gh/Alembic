@@ -1046,5 +1046,8 @@
  "Installs it as a package, without writing one": "Csomagként telepíti, csomagfájl írása nélkül",
  "Installs them as packages, without writing any": "Csomagként telepíti őket, csomagfájlok írása nélkül",
  "Alembic builds the package while the console's installer reads it: no package file is written, so it takes only the installed game's space. It reads the game three times; keep the engine running until it has finished (Queue, then Downloads).": "Az Alembic akkor készíti el a csomagot, amikor a konzol telepítője olvassa: nem ír csomagfájlt, így csak a telepített játék helyét foglalja. A játékot háromszor olvassa végig; hagyd futni a motort, amíg el nem készül (Várólista, majd Letöltések).",
- "Installed {name}": "{name} telepítve"
+ "Installed {name}": "{name} telepítve",
+ "Opening the game": "A játék megnyitása",
+ "Checking the game's files": "A játék fájljainak ellenőrzése",
+ "{done} of {total} files": "{done} / {total} fájl"
 }

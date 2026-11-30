@@ -75,6 +75,15 @@ std::string job_cp_text(const JsonValue& j) { return cp_text(j); }
 
 namespace {
 
+// A stage whose done/total count files, not bytes (JobCard.tsx COUNTED_STAGE):
+// shown as a count.
+bool counted(const JsonValue& j) { return j["stage"].str() == "Checking the game's files" && j["total"].number() > 0; }
+std::string count_text(const JsonValue& j) {
+    return t(j["stage"].str()) + ": " +
+           t("{done} of {total} files", {{"done", std::to_string(static_cast<long long>(j["done"].number()))},
+                                         {"total", std::to_string(static_cast<long long>(j["total"].number()))}});
+}
+
 // The job's steps (JobCard.tsx Steps), as a line that wraps: done ones
 // ticked, the current one with its own percentage, later ones grey, where a
 // failed job stopped. Drawn only when `draw_it`; returns its height.
@@ -89,7 +98,7 @@ float steps_line(Ui& ui, const JsonValue& j, float x, float y, float w, bool dra
         const int ii = static_cast<int>(i);
         const bool is_done = ii < at, cur = ii == at, failed = cur && state == "failed";
         const std::string label = t(list[i]["label"].str());
-        const std::string pct = cur && state == "running" && total > 0
+        const std::string pct = cur && state == "running" && total > 0 && !counted(j)
                                     ? t("{n}%", {{"n", std::to_string(static_cast<int>(std::floor(100.0 * done / total)))}})
                                     : std::string();
         const Face face = cur && !failed ? Face::semibold : Face::regular;
@@ -151,7 +160,8 @@ float card(Ui& ui, App& app, const JsonValue& j, float x, float y, float w) {
         const double rate = app.rate_of(j);
         // With the steps listed, the current one names the stage and its own
         // %: the line keeps the whole job's figure, next to the bar it matches.
-        detail = join({show_steps ? std::string() : t(j["stage"].str()), has_overall ? t("{n}%", {{"n", fixed(overall, 1)}}) : total > 0 ? t("{n}%", {{"n", fixed(pct, 1)}}) : "",
+        detail = counted(j) ? join({count_text(j), j.has("elapsed") ? t("{time} so far", {{"time", duration(j["elapsed"].number())}}) : ""})
+                            : join({show_steps ? std::string() : t(j["stage"].str()), has_overall ? t("{n}%", {{"n", fixed(overall, 1)}}) : total > 0 ? t("{n}%", {{"n", fixed(pct, 1)}}) : "",
                        rate > 1 ? bytes(rate) + "/s" : "",
                        rate > 1 && total > 0 ? t("{time} left", {{"time", duration((total - done) / rate)}}) : "",
                        j.has("elapsed") ? t("{time} so far", {{"time", duration(j["elapsed"].number())}}) : ""});

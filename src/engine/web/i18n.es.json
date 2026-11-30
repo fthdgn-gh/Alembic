@@ -1046,5 +1046,8 @@
  "Installs it as a package, without writing one": "Lo instala como paquete, sin escribir ninguno",
  "Installs them as packages, without writing any": "Los instala como paquetes, sin escribir ninguno",
  "Alembic builds the package while the console's installer reads it: no package file is written, so it takes only the installed game's space. It reads the game three times; keep the engine running until it has finished (Queue, then Downloads).": "Alembic crea el paquete mientras el instalador de la consola lo lee: no se escribe ningún archivo de paquete, así que solo ocupa el espacio del juego instalado. Lee el juego tres veces; mantén el motor en marcha hasta que termine (Cola y luego Descargas).",
- "Installed {name}": "{name} instalado"
+ "Installed {name}": "{name} instalado",
+ "Opening the game": "Abriendo el juego",
+ "Checking the game's files": "Comprobando los archivos del juego",
+ "{done} of {total} files": "{done} de {total} archivos"
 }

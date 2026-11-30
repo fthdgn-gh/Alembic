@@ -1046,5 +1046,8 @@
  "Installs it as a package, without writing one": "パッケージファイルを書かずにパッケージとしてインストール",
  "Installs them as packages, without writing any": "パッケージファイルを書かずにパッケージとしてインストール",
  "Alembic builds the package while the console's installer reads it: no package file is written, so it takes only the installed game's space. It reads the game three times; keep the engine running until it has finished (Queue, then Downloads).": "Alembic は本体のインストーラーが読み込む間にパッケージを作成します。パッケージファイルは書かれないため、インストール済みゲームの容量しか使いません。ゲームを 3 回読み込むので、完了するまでエンジンを動かしたままにしてください（キュー、次にダウンロード）。",
- "Installed {name}": "{name} をインストールしました"
+ "Installed {name}": "{name} をインストールしました",
+ "Opening the game": "ゲームを開いています",
+ "Checking the game's files": "ゲームのファイルを確認中",
+ "{done} of {total} files": "{total} 個中 {done} 個のファイル"
 }

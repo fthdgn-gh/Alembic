@@ -1046,5 +1046,8 @@
  "Installs it as a package, without writing one": "作为安装包安装，不写入安装包文件",
  "Installs them as packages, without writing any": "作为安装包安装，不写入安装包文件",
  "Alembic builds the package while the console's installer reads it: no package file is written, so it takes only the installed game's space. It reads the game three times; keep the engine running until it has finished (Queue, then Downloads).": "Alembic 在主机安装程序读取的同时构建安装包：不会写入安装包文件，因此只占用已安装游戏的空间。游戏会被读取三遍；在完成前请保持引擎运行（队列，然后是下载）。",
- "Installed {name}": "已安装 {name}"
+ "Installed {name}": "已安装 {name}",
+ "Opening the game": "正在打开游戏",
+ "Checking the game's files": "正在检查游戏文件",
+ "{done} of {total} files": "{done} / {total} 个文件"
 }

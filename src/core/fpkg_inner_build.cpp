@@ -448,13 +448,23 @@ Result<InnerImage> write_inner_image(const std::vector<InnerFile>& files, const 
         d->files[name] = f.get();
         all_files.push_back(std::move(f));
     }
-    // Executable modules (by magic) are stored raw on whole blocks.
-    for (auto& f : all_files) {
-        if (f->length < 4) continue;
-        ALEMBIC_ASSIGN(std::shared_ptr<const RandomAccess> in, open_input(*f->in));
-        std::uint8_t magic[4];
-        ALEMBIC_TRY(in->read_at(0, MutableBytes(magic, 4)));
-        f->exec = is_executable_magic(magic);
+    // Executable modules (by magic) are stored raw on whole blocks. One read
+    // per file: minutes for a game of 286,000 files in a compressed image on
+    // the console, so it says how far it is and can be stopped.
+    {
+        const std::uint64_t count = all_files.size();
+        std::uint64_t checked = 0;
+        for (auto& f : all_files) {
+            if (progress && checked % 2000 == 0 && !progress({"Checking the game's files", checked, count}))
+                return make_error(Errc::cancelled, "cancelled");
+            ++checked;
+            if (f->length < 4) continue;
+            ALEMBIC_ASSIGN(std::shared_ptr<const RandomAccess> in, open_input(*f->in));
+            std::uint8_t magic[4];
+            ALEMBIC_TRY(in->read_at(0, MutableBytes(magic, 4)));
+            f->exec = is_executable_magic(magic);
+        }
+        if (progress && !progress({"Checking the game's files", count, count})) return make_error(Errc::cancelled, "cancelled");
     }
 
     std::vector<Dir*> pre;

@@ -1128,9 +1128,14 @@ Result<JsonValue> run_streamed_install(const JobSpec& spec, const std::string& i
         GameMetaCache cache(config.state_dir);
         if (auto m = cache.meta(input); m.ok()) title = m->title;
     }
-    // Each pass is a step of its own (job_steps.cpp: prepare, prepare2).
+    // Each pass is a step of its own (job_steps.cpp: prepare, prepare2). The
+    // count of files checked passes as it is (the Queue shows it as a count).
     auto stage = [&progress](const char* name) -> ProgressFn {
-        return [&progress, name](const ProgressEvent& e) { return !progress || progress({name, e.done, e.total}); };
+        return [&progress, name](const ProgressEvent& e) {
+            if (!progress) return true;
+            if (e.stage == std::string_view("Checking the game's files")) return progress(e);
+            return progress({name, e.done, e.total});
+        };
     };
     JsonValue r = JsonValue::object();
     options.package_writer = [&](const tree::Source& source, const tree::Node& root, const fpkg::build::PackageOptions& po,
@@ -1175,6 +1180,9 @@ Result<JsonValue> run_streamed_install(const JobSpec& spec, const std::string& i
         r.set("package_bytes", static_cast<std::int64_t>(plan->length()));
         return plan->result;
     };
+    // Reading the game's file tree (a compressed image's decompressed first) takes
+    // minutes for a big game before the first pass reports anything.
+    if (progress && !progress({"Opening the game", 0, 0})) return make_error(Errc::cancelled, "cancelled");
     ALEMBIC_ASSIGN(convert::Report report,
                    convert::run(input, config.state_dir + "/streamed-install.pkg", convert::Format::fpkg, options, progress));
     r.set("method", "built a package from the game as the console's installer read it (no package file)");
