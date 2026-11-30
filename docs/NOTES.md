@@ -4869,6 +4869,30 @@ From a user's issue: four changes, each in the page and the app.
   system installer writes app.pkg itself (containers included) from a
   package the engine builds on the fly from the image. This stays the
   fallback.
+
+### 2026-12-01: an image installed as a title, with no package file
+
+- **How:** an install job whose input is an image or game folder
+  (`run_streamed_install`, runner.cpp) runs convert with a
+  `package_writer`: `plan_streamed_package` builds the package twice with
+  the PFS going nowhere (run 1: header, SC, the per-block CRC32Cs; run 2:
+  the SHA3 of header + PFS + SC, so the SI), then the package is served to
+  the installer (`pkg_sources::add_stream`, `StreamedPackageReader`) while
+  `stream_package_pfs` builds it a third time into a `PfsWindow` (112 MiB
+  ring: 64 MiB ahead of the reads, 48 MiB kept behind for the second range
+  in flight). Builds are deterministic (plaintext outer, fixed times), and
+  runs 2 and 3 check they match run 1. Tests: the streamed parts are
+  write_package's and convert's file byte for byte (stored and Kraken);
+  the window with two readers in order, cancelled.
+- **✓ Console (owner: "HELL YES!"):** the 22.4 GB exFAT on the extended
+  drive (zstd packs, title …096) -> job 267: first pass ~5 min, second
+  pass, then the installer took all 37.4 GB from the stream in 168 s
+  (~220 MB/s; its BFS containers as for a file) -> STATE_COMPLETE, and the
+  game starts (`EXEC /app0/eboot.bin`). **7 minutes for the whole job; peak
+  extra space: the installed title only.**
+- **Next:** the page's and app's Install... on images and folders to use
+  it (its steps' labels too: "Check the package / Install" now), a
+  release (the console's engine needs this build).
 - **Also:** a hidden source (".name") gave a hidden output, so the
   install after converting "did nothing" visibly; fixed (6390622). The
   install step after a conversion reported `installed` although nothing
