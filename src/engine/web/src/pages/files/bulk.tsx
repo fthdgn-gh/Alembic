@@ -23,7 +23,7 @@ import { openConvert } from "../../dialogs/ConvertDialog";
 import { openDestMany } from "../../dialogs/FolderPicker";
 import { getNeeds } from "../../dialogs/getNeeds";
 import { browse } from "./browse";
-import { installGames } from "./install";
+import { installGames, installConsoles } from "./install";
 
 type Item = { label: string; sub?: string; danger?: boolean; value: () => void };
 
@@ -42,6 +42,10 @@ export async function openBulkActions() {
   const onPs5 = !!info.value && info.value.platform === "ps5";
   if (games.length) items.push({ label: t("Convert…"), sub: some(games.length, t("To FFPFSC, FFPKG, exFAT or a folder")), value: () => openConvert(games) });
   if (installable.length && onPs5) items.push({ label: t("Install…"), sub: some(installable.length, t("Installs them as packages, without writing any")), value: () => installGames(installable).then((q) => { if (q) done(); }) });
+  // On a PC: built here while a paired console installs them (its own files only).
+  const ours = installable.filter((e) => !e.path.startsWith("/peer/"));
+  if (ours.length) for (const c of installConsoles())
+    items.push({ label: t("Install on {name}…", { name: c.name }), sub: some(ours.length, t("Builds the packages here while the console installs them")), value: () => installGames(ours, c).then((q) => { if (q) done(); }) });
   if (packages.length) items.push({ label: t("Install"), sub: some(packages.length, t("Hand them to the console's installer")), value: () => installMany(packages) });
   const updatable = lib ? (all as ImageItem[]).filter(amprUpdatable) : [];
   if (updatable.length) items.push({ label: t("Update the AMPR emulator"), sub: some(updatable.length, t("The newest build of each one's emulator")), value: () => updateAmpr(updatable).then(done) });

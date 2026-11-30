@@ -461,6 +461,12 @@ cet ordinateur ; les autres moteurs ne peuvent alors plus l'atteindre.
   la console le lit, donc aucun fichier de paquet n'est écrit et seul
   l'espace du jeu installé est utilisé (le jeu est lu trois fois). Jeux PS5 ;
   un jeu PS4 est d'abord converti en paquet.
+- **Installer sur la console un jeu de votre PC :** associez les moteurs,
+  puis utilisez **Installer sur <console>…** sur l'image ou le dossier du jeu
+  dans la page du PC (ou **Installer…** sur le jeu du PC dans Images ou
+  Fichiers sur la console). Le PC construit le paquet pendant que
+  l'installateur de la console le lit par le réseau : aucun fichier de paquet
+  n'est écrit. Les deux moteurs doivent être en 0.8.0 ou plus récent.
 - **Convertir sur votre PC, enregistrer sur la console :** associez les
   moteurs (Réglages → Autres moteurs), choisissez le fichier du PC dans
   Fichiers sur la console, et choisissez le PC comme moteur qui convertit. Le

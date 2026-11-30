@@ -408,6 +408,12 @@ engines can't reach it then.
   it, so no package file is written and it takes only the installed game's
   space (the game is read three times). PS5 games; a PS4 game is converted
   to a package first.
+- **Install a game on your PC on the console:** pair the engines, then use
+  **Install on <console>…** on the game's image or folder in the PC's page
+  (or **Install…** on the PC's game in Images or Files on the console). The
+  PC builds the package while the console's installer reads it over the
+  network: no package file is written anywhere. Both engines need 0.8.0 or
+  later.
 - **Convert on your PC, save on the console:** pair the engines (**Settings →
   Other engines**), choose the PC's file in Files on the console, and pick the
   PC as the engine that converts. The PC's processor does the work and the

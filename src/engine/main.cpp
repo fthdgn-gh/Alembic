@@ -88,6 +88,7 @@
 #include "game_meta.hpp"
 #include "games.hpp"
 #include "job_steps.hpp"
+#include "served_packages.hpp"
 #include "http.hpp"
 #include "images.hpp"
 #include "jobs.hpp"
@@ -274,6 +275,15 @@ public:
                                           const ProgressFn& progress) -> Result<std::vector<convert::FileDigest>> {
             if (!discovery_ || !pairing_) return make_error(Errc::io, "the engine is starting");
             return peer_fs::digest_tree(*discovery_, *pairing_, path, passcode, progress);
+        };
+        config_.serve_elsewhere = [this](const std::string& peer_path, const JobSpec& spec,
+                                         const ProgressFn& progress) -> Result<EngineConfig::ServedElsewhere> {
+            return serve_elsewhere(peer_path, spec, progress);
+        };
+        config_.stop_elsewhere = [this](const EngineConfig::ServedElsewhere& s) {
+            if (discovery_ && pairing_)
+                (void)peer_fs::request(*discovery_, *pairing_, s.engine, "POST", "/api/peer/jobs/" + std::to_string(s.job) + "/cancel", {}, "",
+                                       15000, 1u << 20);
         };
         ALEMBIC_TRY(queue_.start());
         // Running games, for dumps waiting on theirs (only the console mounts any).
@@ -1525,6 +1535,32 @@ private:
             return std::none_of(roots.begin(), roots.end(), [&](const std::string& root) { return strip_slashes(root) == p; });
         };
         const std::string path = strip_slashes(q("path"));
+        // A package this engine builds for that engine's install (serve_package
+        // jobs): read like a file, only by the engine that asked for it.
+        if (path.rfind(served_packages::kPrefix, 0) == 0) {
+            auto package = served_packages::find(path, *who);
+            if (!package) return error(404, "no such package: " + path);
+            auto size = package->size();
+            if (!size.ok()) return error(500, size.error().message);
+            if (op == "stat" || op == "open") {
+                if (op == "open" && q("mode") != "read") return error(403, "a package being built can only be read");
+                JsonValue v = JsonValue::object();
+                if (op == "stat") v.set("kind", peer_fs::kind_name(PathKind::file));
+                v.set("size", *size);
+                return json(200, v);
+            }
+            if (op != "read") return error(403, "a package being built can only be read");
+            const std::uint64_t offset = number("offset"), length = std::min<std::uint64_t>(number("length"), peer_fs::kChunk);
+            HttpResponse out;
+            out.content_type = "application/octet-stream";
+            if (offset < *size) {
+                out.body.resize(static_cast<std::size_t>(std::min<std::uint64_t>(length, *size - offset)));
+                Status s = package->read_at(offset, MutableBytes(reinterpret_cast<std::uint8_t*>(out.body.data()), out.body.size()));
+                if (!s.ok()) return error(500, s.error().message);
+                served_packages::record(path, offset, out.body.size());
+            }
+            return out;
+        }
         auto stat_json = [](const PathStat& st, JsonValue v) {
             v.set("kind", peer_fs::kind_name(st.kind));
             v.set("size", st.size);
@@ -2493,6 +2529,59 @@ private:
         return job_action(local);
     }
 
+    // EngineConfig::serve_elsewhere: the package of a game on engine `id`,
+    // built there (its serve_package job) and read here as its file.
+    Result<EngineConfig::ServedElsewhere> serve_elsewhere(const std::string& peer_path, const JobSpec& spec, const ProgressFn& progress) {
+        if (!discovery_ || !pairing_) return make_error(Errc::io, "the engine is starting");
+        auto t = peer_fs::parse(peer_path);
+        if (!t) return make_error(Errc::invalid_argument, "not a file on another engine: " + peer_path);
+        auto peer = discovery_->find(t->id);
+        const std::string name = peer ? peer->who.name : t->id;
+        std::uint8_t raw[16];
+        ALEMBIC_TRY(platform::secure_random(raw, sizeof raw));
+        std::string token;
+        for (std::uint8_t b : raw) {
+            static const char* hex = "0123456789abcdef";
+            token += hex[b >> 4];
+            token += hex[b & 15];
+        }
+        JsonValue body = JsonValue::object();
+        body.set("kind", "serve_package");
+        body.set("input", t->path.empty() ? std::string("/") : t->path);
+        body.set("token", token);
+        if (spec.keep_ampr_emu) body.set("keep_ampr_emu", true);
+        auto reply = peer_fs::request(*discovery_, *pairing_, t->id, "POST", "/api/peer/jobs", {}, body.dump(), 60000, 1u << 20);
+        if (!reply.ok()) return make_error(reply.error().code, name + ": " + reply.error().message);
+        auto job = parse_json(*reply);
+        if (!job.ok() || (*job)["id"].integer(0) <= 0) return make_error(Errc::io, name + " did not take the job");
+        EngineConfig::ServedElsewhere served;
+        served.path = "/peer/" + t->id + served_packages::path_for(token);
+        served.engine = t->id;
+        served.engine_name = name;
+        served.job = static_cast<std::uint64_t>((*job)["id"].integer(0));
+        log_line("package of " + peer_path + " asked of " + name + " (its job " + std::to_string(served.job) + ")");
+        // Its passes as ours, until it sends the package.
+        for (;;) {
+            std::this_thread::sleep_for(std::chrono::seconds(1));
+            auto now = peer_fs::request(*discovery_, *pairing_, t->id, "GET", "/api/peer/jobs/" + std::to_string(served.job), {}, "", 15000,
+                                        1u << 20);
+            if (!now.ok()) return make_error(now.error().code, name + ": " + now.error().message);
+            auto j = parse_json(*now);
+            if (!j.ok()) return make_error(Errc::io, name + "'s reply is not JSON");
+            const std::string state = (*j)["state"].str(), stage = (*j)["stage"].str();
+            if (state == "failed" || state == "cancelled" || state == "interrupted")
+                return make_error(state == "cancelled" ? Errc::cancelled : Errc::io,
+                                  "on " + name + ": " + ((*j)["error"].str().empty() ? state : (*j)["error"].str()));
+            if (stage == "Sending the package (the other engine installs it)") return served;
+            const std::uint64_t done = static_cast<std::uint64_t>((*j)["done"].number(0)), total = static_cast<std::uint64_t>((*j)["total"].number(0));
+            const bool begun = state == "running" && !stage.empty() && stage != "Starting";
+            if (progress && !(begun ? progress({stage, done, total}) : progress({"Waiting for the other engine", 0, 0}))) {
+                config_.stop_elsewhere(served);
+                return make_error(Errc::cancelled, "cancelled");
+            }
+        }
+    }
+
     // Sends a job to engine `id`, its paths rewritten as it sees them: this
     // engine's files become /peer/<this id>/..., its own files plain paths.
     HttpResponse send_job(const HttpRequest& r, const std::string& id) {
@@ -2729,6 +2818,30 @@ private:
             auto job = queue_.add(std::move(*spec));
             if (!job.ok()) return error(500, job.error().message);
             log_line("job " + std::to_string(job->id) + " (ampr_emu) queued by " + r.peer + ": " + job->spec.input);
+            return json(201, job->to_json());
+        }
+        // Another engine's install of a game here (run_serve_package): only that engine asks.
+        if (spec->kind == "serve_package") {
+            if (spec->origin.empty()) return error(403, "only another engine's install asks for this");
+            if (!path_allowed(strip_slashes(spec->input), config_.shared_roots())) return error(403, "outside the shared folders: " + spec->input);
+            JsonValue needs = JsonValue::array();
+            std::string needs_text;
+            JobSpec as_install = *spec;
+            as_install.kind = "install";
+            for (const std::string& id : missing_dependencies(as_install, config_))
+                if (const Dependency* d = find_dependency(id)) {
+                    needs.push(dependency_json(*d, config_.state_dir));
+                    needs_text += (needs_text.empty() ? "" : ", ") + d->label;
+                }
+            if (!queue) {
+                JsonValue v = spec->to_json();
+                v.set("needs", std::move(needs));
+                return json(200, v);
+            }
+            if (!needs_text.empty()) return error(409, "this install needs " + needs_text + "; get it in Components first");
+            auto job = queue_.add(std::move(*spec));
+            if (!job.ok()) return error(500, job.error().message);
+            log_line("job " + std::to_string(job->id) + " (package for " + job->spec.origin + ") queued: " + job->spec.input);
             return json(201, job->to_json());
         }
         if (spec->kind == "install") {

@@ -452,6 +452,12 @@ entonces los demás motores no pueden contactar con él.
   consola lo lee, así que no se escribe ningún archivo de paquete y solo
   ocupa el espacio del juego instalado (el juego se lee tres veces). Juegos
   de PS5; un juego de PS4 se convierte antes en paquete.
+- **Instalar en la consola un juego del PC:** empareja los motores y usa
+  **Instalar en <consola>…** en la imagen o carpeta del juego en la página
+  del PC (o **Instalar…** en el juego del PC en Imágenes o Archivos de la
+  consola). El PC crea el paquete mientras el instalador de la consola lo lee
+  por la red: no se escribe ningún archivo de paquete. Ambos motores necesitan
+  la 0.8.0 o posterior.
 - **Convertir en el PC, guardar en la consola:** empareja los motores
   (Ajustes → Otros motores), elige el archivo del PC en Archivos en la
   consola y elige el PC como el motor que convierte. El procesador del PC

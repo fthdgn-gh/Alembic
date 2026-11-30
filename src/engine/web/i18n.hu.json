@@ -1049,5 +1049,17 @@
  "Installed {name}": "{name} telepítve",
  "Opening the game": "A játék megnyitása",
  "Checking the game's files": "A játék fájljainak ellenőrzése",
- "{done} of {total} files": "{done} / {total} fájl"
+ "{done} of {total} files": "{done} / {total} fájl",
+ "Sending the package (the other engine installs it)": "A csomag küldése (a másik motor telepíti)",
+ "Send the package": "A csomag küldése",
+ "built a package from the game while another engine installed it": "csomagot készített a játékból, miközben egy másik motor telepítette",
+ "Waiting for the other engine": "Várakozás a másik motorra",
+ "built a package from the game on another engine as the console's installer read it (no package file)": "csomagot készített a játékból egy másik motoron, miközben a konzol telepítője olvasta (csomagfájl nélkül)",
+ "This engine builds the package while {name}'s installer reads it over the network: no package file is written. It reads the game three times; keep both engines running until it has finished (the Queue here and on {name}, then Downloads there).": "Ez a motor elkészíti a csomagot, miközben a(z) {name} telepítője a hálózaton olvassa: csomagfájl nem készül. A játékot háromszor olvassa be; hagyd futni mindkét motort, amíg el nem készül (a Sor itt és a(z) {name} gépen, majd ott a Letöltések).",
+ "Install this game on {name}?": "Telepíted ezt a játékot a(z) {name} gépre?",
+ "Install {n} games on {name}?": "Telepítesz {n} játékot a(z) {name} gépre?",
+ "Install on {name}…": "Telepítés ide: {name}…",
+ "Builds the package here while the console installs it": "Itt készíti el a csomagot, miközben a konzol telepíti",
+ "Builds the packages here while the console installs them": "Itt készíti el a csomagokat, miközben a konzol telepíti őket",
+ "Package for another engine's install": "Csomag egy másik motor telepítéséhez"
 }

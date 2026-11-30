@@ -1049,5 +1049,17 @@
  "Installed {name}": "{name} をインストールしました",
  "Opening the game": "ゲームを開いています",
  "Checking the game's files": "ゲームのファイルを確認中",
- "{done} of {total} files": "{total} 個中 {done} 個のファイル"
+ "{done} of {total} files": "{total} 個中 {done} 個のファイル",
+ "Sending the package (the other engine installs it)": "パッケージを送信中（もう一方のエンジンがインストールします）",
+ "Send the package": "パッケージを送信",
+ "built a package from the game while another engine installed it": "別のエンジンがインストールする間にゲームからパッケージを作成した",
+ "Waiting for the other engine": "もう一方のエンジンを待っています",
+ "built a package from the game on another engine as the console's installer read it (no package file)": "本体のインストーラーが読み込む間に別のエンジンでゲームからパッケージを作成した（パッケージファイルなし）",
+ "This engine builds the package while {name}'s installer reads it over the network: no package file is written. It reads the game three times; keep both engines running until it has finished (the Queue here and on {name}, then Downloads there).": "このエンジンがパッケージを作成し、{name} のインストーラーがネットワーク経由で読み込みます。パッケージファイルは書き込まれません。ゲームを3回読み込みます。完了するまで両方のエンジンを動かしたままにしてください（ここと {name} のキュー、次にそちらのダウンロード）。",
+ "Install this game on {name}?": "このゲームを {name} にインストールしますか？",
+ "Install {n} games on {name}?": "{n} 本のゲームを {name} にインストールしますか？",
+ "Install on {name}…": "{name} にインストール…",
+ "Builds the package here while the console installs it": "本体がインストールする間、ここでパッケージを作成します",
+ "Builds the packages here while the console installs them": "本体がインストールする間、ここでパッケージを作成します",
+ "Package for another engine's install": "別のエンジンのインストール用パッケージ"
 }

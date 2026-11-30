@@ -35,7 +35,9 @@ inline constexpr std::uint16_t kDiscoveryPort = 5940; // UDP (the page is on TCP
 // in a way the other engine must understand; engines with different numbers
 // refuse each other with a message saying which one to update. A page fix or
 // a new format never changes it. v0.2.0 had none and counts as 1.
-inline constexpr int kPeerProtocol = 1;
+// 2 (0.8.0): serve_package jobs and the packages they serve as
+// /.alembic-stream/<token>.pkg (an image on one engine installed on another).
+inline constexpr int kPeerProtocol = 2;
 // Sent with every request to another engine.
 inline constexpr const char* kProtocolHeader = "X-Alembic-Protocol";
 

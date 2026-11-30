@@ -50,6 +50,19 @@ struct EngineConfig {
                                                            const ProgressFn& progress)>
         digest_elsewhere;
 
+    // An install of a game on another engine ("/peer/<id>/..."), its package
+    // built there (that engine's serve_package job, run_serve_package): queued
+    // there with this token, its passes followed into `progress` until it
+    // serves the package; then `path` reads it here. stop_elsewhere ends that
+    // job when this one stops first.
+    struct ServedElsewhere {
+        std::string path;   // "/peer/<id>/.alembic-stream/<token>.pkg"
+        std::string engine; // its id
+        std::string engine_name;
+        std::uint64_t job = 0;
+    };
+    std::function<Result<ServedElsewhere>(const std::string& peer_path, const JobSpec& spec, const ProgressFn& progress)> serve_elsewhere;
+    std::function<void(const ServedElsewhere&)> stop_elsewhere;
     // The roots that can be used right now: shared_roots(), then "/" with
     // whole_filesystem.
     std::vector<std::string> available_roots() const;

@@ -1049,5 +1049,17 @@
  "Installed {name}": "{name} installiert",
  "Opening the game": "Spiel wird geöffnet",
  "Checking the game's files": "Dateien des Spiels werden geprüft",
- "{done} of {total} files": "{done} von {total} Dateien"
+ "{done} of {total} files": "{done} von {total} Dateien",
+ "Sending the package (the other engine installs it)": "Paket wird gesendet (die andere Engine installiert es)",
+ "Send the package": "Paket senden",
+ "built a package from the game while another engine installed it": "Paket aus dem Spiel erstellt, während eine andere Engine es installierte",
+ "Waiting for the other engine": "Warten auf die andere Engine",
+ "built a package from the game on another engine as the console's installer read it (no package file)": "Paket auf einer anderen Engine aus dem Spiel erstellt, während der Installer der Konsole es las (keine Paketdatei)",
+ "This engine builds the package while {name}'s installer reads it over the network: no package file is written. It reads the game three times; keep both engines running until it has finished (the Queue here and on {name}, then Downloads there).": "Diese Engine erstellt das Paket, während der Installer von {name} es über das Netzwerk liest: Es wird keine Paketdatei geschrieben. Das Spiel wird dreimal gelesen; lass beide Engines laufen, bis es fertig ist (die Warteschlange hier und auf {name}, dann Downloads dort).",
+ "Install this game on {name}?": "Dieses Spiel auf {name} installieren?",
+ "Install {n} games on {name}?": "{n} Spiele auf {name} installieren?",
+ "Install on {name}…": "Auf {name} installieren…",
+ "Builds the package here while the console installs it": "Erstellt das Paket hier, während die Konsole es installiert",
+ "Builds the packages here while the console installs them": "Erstellt die Pakete hier, während die Konsole sie installiert",
+ "Package for another engine's install": "Paket für die Installation einer anderen Engine"
 }

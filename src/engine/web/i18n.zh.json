@@ -1049,5 +1049,17 @@
  "Installed {name}": "已安装 {name}",
  "Opening the game": "正在打开游戏",
  "Checking the game's files": "正在检查游戏文件",
- "{done} of {total} files": "{done} / {total} 个文件"
+ "{done} of {total} files": "{done} / {total} 个文件",
+ "Sending the package (the other engine installs it)": "正在发送安装包（另一个引擎正在安装）",
+ "Send the package": "发送安装包",
+ "built a package from the game while another engine installed it": "在另一个引擎安装的同时由游戏构建了安装包",
+ "Waiting for the other engine": "正在等待另一个引擎",
+ "built a package from the game on another engine as the console's installer read it (no package file)": "在主机安装程序读取的同时在另一个引擎上由游戏构建了安装包（没有安装包文件）",
+ "This engine builds the package while {name}'s installer reads it over the network: no package file is written. It reads the game three times; keep both engines running until it has finished (the Queue here and on {name}, then Downloads there).": "此引擎构建安装包，{name} 的安装程序同时通过网络读取：不会写入安装包文件。它会读取游戏三次；在完成之前请保持两个引擎都在运行（此处和 {name} 上的队列，然后是那里的下载）。",
+ "Install this game on {name}?": "在 {name} 上安装此游戏？",
+ "Install {n} games on {name}?": "在 {name} 上安装 {n} 个游戏？",
+ "Install on {name}…": "在 {name} 上安装…",
+ "Builds the package here while the console installs it": "主机安装时在此构建安装包",
+ "Builds the packages here while the console installs them": "主机安装时在此构建安装包",
+ "Package for another engine's install": "供另一个引擎安装的安装包"
 }

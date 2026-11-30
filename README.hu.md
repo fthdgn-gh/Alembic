@@ -467,6 +467,12 @@ számítógépre akarod korlátozni; ekkor más motorok sem érik el.
   olvassa, így nem ír csomagfájlt, és csak a telepített játék helyét
   foglalja (a játékot háromszor olvassa végig). PS5-ös játékok; egy PS4-es
   játék előbb csomaggá alakul.
+- **A PC-n lévő játék telepítése a konzolra:** párosítsd a motorokat, majd a
+  PC oldalán használd a **Telepítés ide: <konzol>…** parancsot a játék
+  képfájlján vagy mappáján (vagy a konzolon a **Telepítés…** parancsot a PC
+  játékán az Image-ek vagy a Fájlok lapon). A PC elkészíti a csomagot, miközben
+  a konzol telepítője a hálózaton olvassa: csomagfájl sehol sem készül.
+  Mindkét motornak 0.8.0 vagy újabb verzió kell.
 - **Átalakítás a PC-n, mentés a konzolra:** párosítsd a motorokat
   (**Beállítások → Egyéb motorok**), a konzolon a **Fájlok** részen válaszd ki
   a PC-n lévő fájlt, és átalakító motornak a PC-t válaszd. A munkát a PC

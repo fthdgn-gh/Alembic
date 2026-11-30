@@ -458,6 +458,12 @@ beschränken; andere Engines erreichen sie dann nicht.
   Konsole es liest, es wird also keine Paketdatei geschrieben und es braucht
   nur den Platz des installierten Spiels (das Spiel wird dreimal gelesen).
   PS5-Spiele; ein PS4-Spiel wird zuerst in ein Paket umgewandelt.
+- **Ein Spiel vom PC auf der Konsole installieren:** Kopple die Engines und
+  nutze dann auf der Seite des PCs **Auf <Konsole> installieren…** beim Image
+  oder Ordner des Spiels (oder auf der Konsole **Installieren…** beim Spiel
+  des PCs in Images oder Dateien). Der PC erstellt das Paket, während der
+  Installer der Konsole es über das Netzwerk liest: Nirgends wird eine
+  Paketdatei geschrieben. Beide Engines brauchen 0.8.0 oder neuer.
 - **Auf dem PC umwandeln, auf der Konsole speichern:** Kopple die Engines
   (Einstellungen → Andere Engines), wähle die Datei des PCs in Dateien auf
   der Konsole und den PC als umwandelnde Engine. Der Prozessor des PCs macht

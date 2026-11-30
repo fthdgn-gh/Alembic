@@ -95,6 +95,7 @@ JsonValue JobSpec::to_json() const {
     j.set("verify", verify);
     if (hide_source) j.set("hide_source", true);
     if (!origin.empty()) j.set("origin", origin);
+    if (!token.empty()) j.set("token", token);
     if (!seed.empty()) j.set("seed", seed);
     return j;
 }
@@ -103,8 +104,9 @@ Result<JobSpec> JobSpec::from_json(const JsonValue& j) {
     if (!j.is_object()) return make_error(Errc::invalid_argument, "a job must be a JSON object");
     JobSpec s;
     s.kind = j["kind"].str("convert");
-    if (s.kind != "convert" && s.kind != "copy" && s.kind != "move" && s.kind != "install" && s.kind != "ampr_emu" && s.kind != "compare")
-        return make_error(Errc::invalid_argument, "kind must be convert, copy, move, install, ampr_emu or compare");
+    if (s.kind != "convert" && s.kind != "copy" && s.kind != "move" && s.kind != "install" && s.kind != "ampr_emu" && s.kind != "compare" &&
+        s.kind != "serve_package")
+        return make_error(Errc::invalid_argument, "kind must be convert, copy, move, install, ampr_emu, compare or serve_package");
     s.input = j["input"].str();
     s.output = j["output"].str();
     s.output_dir = j["output_dir"].str();
@@ -160,6 +162,9 @@ Result<JobSpec> JobSpec::from_json(const JsonValue& j) {
     s.verify = j["verify"].boolean(true);
     s.hide_source = j["hide_source"].boolean();
     s.origin = j["origin"].str();
+    s.token = j["token"].str();
+    if (s.kind == "serve_package" && (s.token.size() != 32 || s.token.find_first_not_of("0123456789abcdef") != std::string::npos))
+        return make_error(Errc::invalid_argument, "serve_package needs a token of 32 lowercase hex digits");
     s.seed = j["seed"].str();
     if (!s.seed.empty() && (s.seed.size() != 32 || s.seed.find_first_not_of("0123456789abcdefABCDEF") != std::string::npos))
         return make_error(Errc::invalid_argument, "seed must be 32 hex digits");

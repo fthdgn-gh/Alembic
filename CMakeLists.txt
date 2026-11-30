@@ -279,6 +279,7 @@ if(ALEMBIC_BUILD_ENGINE)
         src/engine/update.cpp
         src/engine/pkg_sources.cpp
         src/engine/streamed_package.cpp
+        src/engine/served_packages.cpp
         src/engine/tls.cpp
         src/engine/webdav.cpp
         ${ALEMBIC_ENGINE_PLATFORM}

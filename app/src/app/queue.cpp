@@ -64,6 +64,8 @@ void job_text(App& app, const JsonValue& j, std::string* title, std::string* to)
         *to = t(kind == "copy" ? "Copy to {path}" : "Move to {path}", {{"path", app.shown_path(s["output"].str())}});
     else if (kind == "install")
         *to = t("Install on this console");
+    else if (kind == "serve_package") // another engine's install of a game here (jobText.ts)
+        *to = t("Package for another engine's install");
     else if (kind == "ampr_emu")
         *to = j["result"]["output"].str().empty()
                   ? t("Add the AMPR emulator")

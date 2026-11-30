@@ -17,7 +17,7 @@ import { openConvert } from "../../dialogs/ConvertDialog";
 import { openDest } from "../../dialogs/FolderPicker";
 import { getNeeds } from "../../dialogs/getNeeds";
 import { browse } from "./browse";
-import { installGames } from "./install";
+import { installGames, installConsoles } from "./install";
 import { showTab } from "../../input/history";
 import { startSelecting, selectAll, selectableCount } from "../../state/selection";
 import { loadImages } from "../../state/images";
@@ -39,6 +39,10 @@ export async function openActions(e: Entry, lib?: ImageItem) {
   const ps4 = (cachedMeta(e) || { platform: "" }).platform === "ps4";
   if (conv && e.kind !== "fpkg" && !ps4 && info.value && info.value.platform === "ps5")
     items.push({ label: t("Install…"), sub: t("Installs it as a package, without writing one"), value: () => installGames([e]) });
+  // On a PC: built here while a paired console installs it (its own files only).
+  if (conv && e.kind !== "fpkg" && !ps4 && !e.path.startsWith("/peer/"))
+    for (const c of installConsoles())
+      items.push({ label: t("Install on {name}…", { name: c.name }), sub: t("Builds the package here while the console installs it"), value: () => installGames([e], c) });
   if (e.kind === "fpkg") items.push({ label: t("Install"), sub: t("Hand it to the console's installer"), value: () => installPkg(e) });
   const amprUpdate = lib && lib.ampr && (lib.ampr.status === "update" || lib.ampr.status === "not_downloaded") ? lib : null;
   if (amprUpdate) items.push({ label: t("Update the AMPR emulator"), sub: t("{old} → the newest build of its kind", { old: amprUpdate.ampr!.emulator ? amprUpdate.ampr!.emulator.name : "" }), value: () => updateAmpr([amprUpdate]) });

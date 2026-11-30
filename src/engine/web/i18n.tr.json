@@ -1049,5 +1049,17 @@
  "Installed {name}": "{name} kuruldu",
  "Opening the game": "Oyun açılıyor",
  "Checking the game's files": "Oyunun dosyaları denetleniyor",
- "{done} of {total} files": "{total} dosyadan {done}"
+ "{done} of {total} files": "{total} dosyadan {done}",
+ "Sending the package (the other engine installs it)": "Paket gönderiliyor (diğer motor kuruyor)",
+ "Send the package": "Paketi gönder",
+ "built a package from the game while another engine installed it": "diğer motor kurarken oyundan bir paket oluşturdu",
+ "Waiting for the other engine": "Diğer motor bekleniyor",
+ "built a package from the game on another engine as the console's installer read it (no package file)": "konsolun yükleyicisi okurken başka bir motorda oyundan bir paket oluşturdu (paket dosyası olmadan)",
+ "This engine builds the package while {name}'s installer reads it over the network: no package file is written. It reads the game three times; keep both engines running until it has finished (the Queue here and on {name}, then Downloads there).": "Bu motor paketi oluştururken {name} cihazının yükleyicisi onu ağ üzerinden okur: paket dosyası yazılmaz. Oyunu üç kez okur; bitene kadar iki motoru da açık tutun (buradaki ve {name} üzerindeki Kuyruk, sonra oradaki İndirilenler).",
+ "Install this game on {name}?": "Bu oyun {name} cihazına kurulsun mu?",
+ "Install {n} games on {name}?": "{n} oyun {name} cihazına kurulsun mu?",
+ "Install on {name}…": "{name} cihazına kur…",
+ "Builds the package here while the console installs it": "Konsol kurarken paketi burada oluşturur",
+ "Builds the packages here while the console installs them": "Konsol kurarken paketleri burada oluşturur",
+ "Package for another engine's install": "Başka bir motorun kurulumu için paket"
 }

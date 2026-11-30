@@ -439,6 +439,12 @@ başlatın; o zaman diğer motorlar ona ulaşamaz.
   motoru): Alembic, konsolun yükleyicisi okurken paketi oluşturur; paket
   dosyası yazılmaz ve yalnızca kurulu oyunun alanını kaplar (oyun üç kez
   okunur). PS5 oyunları; bir PS4 oyunu önce pakete dönüştürülür.
+- **PC'deki bir oyunu konsola kurmak:** motorları eşleştirin, ardından PC'nin
+  sayfasında oyunun imajında ya da klasöründe **<konsol> cihazına kur…**
+  komutunu kullanın (ya da konsolda, İmajlar veya Dosyalar'da PC'nin oyununda
+  **Kur…**). Konsolun yükleyicisi paketi ağ üzerinden okurken PC onu
+  oluşturur: hiçbir yere paket dosyası yazılmaz. İki motorda da 0.8.0 veya
+  üstü gerekir.
 - **PC'de dönüştürüp konsola kaydetmek:** motorları eşleştirin (Ayarlar →
   Diğer motorlar), konsolda Dosyalar'da PC'deki dosyayı seçin ve dönüştüren
   motor olarak PC'yi seçin. İşi PC'nin işlemcisi yapar, sonuç doğrudan

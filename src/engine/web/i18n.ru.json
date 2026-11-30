@@ -1049,5 +1049,17 @@
  "Installed {name}": "{name} установлен",
  "Opening the game": "Открытие игры",
  "Checking the game's files": "Проверка файлов игры",
- "{done} of {total} files": "{done} из {total} файлов"
+ "{done} of {total} files": "{done} из {total} файлов",
+ "Sending the package (the other engine installs it)": "Отправка пакета (другой движок устанавливает его)",
+ "Send the package": "Отправить пакет",
+ "built a package from the game while another engine installed it": "собрал пакет из игры, пока другой движок его устанавливал",
+ "Waiting for the other engine": "Ожидание другого движка",
+ "built a package from the game on another engine as the console's installer read it (no package file)": "собрал пакет из игры на другом движке, пока установщик консоли его читал (без файла пакета)",
+ "This engine builds the package while {name}'s installer reads it over the network: no package file is written. It reads the game three times; keep both engines running until it has finished (the Queue here and on {name}, then Downloads there).": "Этот движок собирает пакет, пока установщик {name} читает его по сети: файл пакета не записывается. Игра читается три раза; не останавливайте оба движка до конца (Очередь здесь и на {name}, затем Загрузки там).",
+ "Install this game on {name}?": "Установить эту игру на {name}?",
+ "Install {n} games on {name}?": "Установить игры ({n}) на {name}?",
+ "Install on {name}…": "Установить на {name}…",
+ "Builds the package here while the console installs it": "Собирает пакет здесь, пока консоль его устанавливает",
+ "Builds the packages here while the console installs them": "Собирает пакеты здесь, пока консоль их устанавливает",
+ "Package for another engine's install": "Пакет для установки другим движком"
 }

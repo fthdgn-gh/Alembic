@@ -8,6 +8,7 @@
 #include "games.hpp"
 #include "platform.hpp"
 #include "smp.hpp"
+#include "served_packages.hpp"
 #include "streamed_package.hpp"
 #include "update.hpp"
 
@@ -478,6 +479,9 @@ Status install_then_remove(const std::string& package, const EngineConfig& confi
                            bool keep);
 Result<JsonValue> run_streamed_install(const JobSpec& spec, const std::string& input, const EngineConfig& config,
                                        const ProgressFn& progress);
+Result<JsonValue> run_serve_package(const JobSpec& spec, const EngineConfig& config, const ProgressFn& progress);
+Result<JsonValue> run_remote_install(const JobSpec& spec, const std::string& input, const EngineConfig& config,
+                                     const ProgressFn& progress);
 }
 
 Result<JsonValue> run_conversion(const JobSpec& spec, const EngineConfig& config, const ProgressFn& progress) {
@@ -926,7 +930,8 @@ std::vector<std::string> missing_dependencies(const JobSpec& spec, const EngineC
         if (!is_regular_file(config.emulator_path(spec.emulator))) out.push_back(id);
     }
     // An image or game folder installed: built into a PS5 package as it is read.
-    if (spec.kind == "install") {
+    // (A game on another engine is built there, which checks its own keys.)
+    if (spec.kind == "install" && !(input.rfind("/peer/", 0) == 0 && platform::name() == std::string("ps5"))) {
         auto format = convert::detect(input);
         if (format.ok() && *format != convert::Format::fpkg)
             for (const char* id : {"fpkg_keys", "ps4_keys"}) {
@@ -1057,8 +1062,13 @@ Result<JsonValue> run_install(const JobSpec& spec, const EngineConfig& config, c
     std::string input = strip_slashes(spec.input);
     if (!path_allowed(input, config.available_roots())) return make_error(Errc::invalid_argument, "outside the allowed folders");
     ALEMBIC_ASSIGN(convert::Format format, convert::detect(input));
-    // An image or game folder: built into a package as the installer reads it.
-    if (format != convert::Format::fpkg) return run_streamed_install(spec, input, config, progress);
+    // An image or game folder: built into a package as the installer reads it,
+    // by the engine that has it when that is another (only the package crosses).
+    if (format != convert::Format::fpkg) {
+        if (input.rfind("/peer/", 0) == 0 && config.serve_elsewhere && platform::name() == std::string("ps5"))
+            return run_remote_install(spec, input, config, progress);
+        return run_streamed_install(spec, input, config, progress);
+    }
     // Only packages Alembic can read: a debug FPKG (the console refuses others anyway).
     if (progress) progress({"Checking the package", 0, 0});
     // Its name in Downloads; the installer reads the package itself either way.
@@ -1109,13 +1119,14 @@ Status wait_for_installer(const std::string& token, const ProgressFn& progress, 
     }
 }
 
-// An image or game folder installed as a package that is never a file: the
-// same package a conversion to FPKG would write (stored: the console does not
-// start Kraken ones yet), built twice for its header, SC and SI, then a third
-// time while the installer reads its PFS (streamed_package.hpp). Nothing is
-// written but what the installer writes: peak space is the installed game.
-Result<JsonValue> run_streamed_install(const JobSpec& spec, const std::string& input, const EngineConfig& config,
-                                       const ProgressFn& progress) {
+// A package built from a game while something reads it (streamed_package.hpp):
+// two runs for its header, SC and SI, then `serve` gets it while a third run
+// fills its PFS, and returns once its reader has had it all. `healthy` says
+// whether that third run failed meanwhile.
+using ServeFn = std::function<Status(std::shared_ptr<const RandomAccess> package, const fpkg::build::StreamedPackage& plan,
+                                     const std::function<Status()>& healthy)>;
+Result<convert::Report> build_streamed(const JobSpec& spec, const std::string& input, const EngineConfig& config,
+                                       const ProgressFn& progress, const ServeFn& serve, std::uint64_t& package_bytes) {
     convert::Options options;
     options.overwrite = true;
     options.keep_ampr_emulator = spec.keep_ampr_emu;
@@ -1123,11 +1134,6 @@ Result<JsonValue> run_streamed_install(const JobSpec& spec, const std::string& i
     options.fpkg.keys_folder = config.state_dir + "/keys"; // the fpkg_keys component
     options.fpkg_ps4.keys_file = config.state_dir + "/keys/ps4/Keys.cs";
     options.fpkg.license_keys_file = options.fpkg_ps4.keys_file;
-    std::string title;
-    {
-        GameMetaCache cache(config.state_dir);
-        if (auto m = cache.meta(input); m.ok()) title = m->title;
-    }
     // Each pass is a step of its own (job_steps.cpp: prepare, prepare2). The
     // count of files checked passes as it is (the Queue shows it as a count).
     auto stage = [&progress](const char* name) -> ProgressFn {
@@ -1137,7 +1143,6 @@ Result<JsonValue> run_streamed_install(const JobSpec& spec, const std::string& i
             return progress({name, e.done, e.total});
         };
     };
-    JsonValue r = JsonValue::object();
     options.package_writer = [&](const tree::Source& source, const tree::Node& root, const fpkg::build::PackageOptions& po,
                                  const ProgressFn&) -> Result<fpkg::build::PackageResult> {
         ALEMBIC_ASSIGN(fpkg::build::StreamedPackage planned,
@@ -1145,13 +1150,7 @@ Result<JsonValue> run_streamed_install(const JobSpec& spec, const std::string& i
                                                           stage("Preparing the package (second pass)")));
         auto plan = std::make_shared<const fpkg::build::StreamedPackage>(std::move(planned));
         auto window = std::make_shared<PfsWindow>(plan->pfs_length);
-        ALEMBIC_ASSIGN(std::string token,
-                       pkg_sources::add_stream(std::make_shared<StreamedPackageReader>(plan, window), input + " (built as it is read)"));
-        struct Forget {
-            std::string token;
-            ~Forget() { pkg_sources::remove(token); }
-        } forget{token};
-        // The third run, as far ahead of the installer as the window allows.
+        // The third run, as far ahead of the reader as the window allows.
         std::atomic<bool> built{false};
         Status build_status;
         std::thread builder([&] {
@@ -1167,25 +1166,23 @@ Result<JsonValue> run_streamed_install(const JobSpec& spec, const std::string& i
                 if (builder.joinable()) builder.join();
             }
         } stop{window, builder};
-        const std::string uri = "http://127.0.0.1:" + std::to_string(config.http_port) + "/pkg-source/" + token + ".pkg";
-        if (progress && !progress({"Handing it to the system installer", 0, 0})) return make_error(Errc::cancelled, "cancelled");
-        ALEMBIC_TRY(platform::install_package(uri, plan->result.content_id, title));
-        ALEMBIC_TRY(wait_for_installer(token, progress, "", [&]() -> Status {
+        ALEMBIC_TRY(serve(std::make_shared<StreamedPackageReader>(plan, window), *plan, [&]() -> Status {
             if (built && !build_status.ok()) return build_status;
             return {};
         }));
         builder.join();
         ALEMBIC_TRY(build_status);
-        r.set("installed", true);
-        r.set("package_bytes", static_cast<std::int64_t>(plan->length()));
+        package_bytes = plan->length();
         return plan->result;
     };
     // Reading the game's file tree (a compressed image's decompressed first) takes
     // minutes for a big game before the first pass reports anything.
     if (progress && !progress({"Opening the game", 0, 0})) return make_error(Errc::cancelled, "cancelled");
-    ALEMBIC_ASSIGN(convert::Report report,
-                   convert::run(input, config.state_dir + "/streamed-install.pkg", convert::Format::fpkg, options, progress));
-    r.set("method", "built a package from the game as the console's installer read it (no package file)");
+    return convert::run(input, config.state_dir + "/streamed-install.pkg", convert::Format::fpkg, options, progress);
+}
+
+void report_streamed(JsonValue& r, const convert::Report& report, std::uint64_t package_bytes) {
+    r.set("package_bytes", static_cast<std::int64_t>(package_bytes));
     r.set("title_id", report.detail.size() >= 16 ? report.detail.substr(7, 9) : std::string());
     r.set("content_id", report.detail);
     if (!report.ampr_removed.empty()) {
@@ -1193,6 +1190,117 @@ Result<JsonValue> run_streamed_install(const JobSpec& spec, const std::string& i
         for (const std::string& p : report.ampr_removed) removed.push(p);
         r.set("ampr_removed", std::move(removed));
     }
+}
+
+// An image or game folder installed as a package that is never a file: the
+// same package a conversion to FPKG would write (stored: the console does not
+// start Kraken ones yet), handed to the console's installer as it is built.
+// Nothing is written but what the installer writes: peak space is the installed game.
+Result<JsonValue> run_streamed_install(const JobSpec& spec, const std::string& input, const EngineConfig& config,
+                                       const ProgressFn& progress) {
+    std::string title;
+    {
+        GameMetaCache cache(config.state_dir);
+        if (auto m = cache.meta(input); m.ok()) title = m->title;
+    }
+    std::uint64_t package_bytes = 0;
+    ALEMBIC_ASSIGN(convert::Report report, build_streamed(spec, input, config, progress,
+        [&](std::shared_ptr<const RandomAccess> package, const fpkg::build::StreamedPackage& plan,
+            const std::function<Status()>& healthy) -> Status {
+            ALEMBIC_ASSIGN(std::string token, pkg_sources::add_stream(std::move(package), input + " (built as it is read)"));
+            struct Forget {
+                std::string token;
+                ~Forget() { pkg_sources::remove(token); }
+            } forget{token};
+            const std::string uri = "http://127.0.0.1:" + std::to_string(config.http_port) + "/pkg-source/" + token + ".pkg";
+            if (progress && !progress({"Handing it to the system installer", 0, 0})) return make_error(Errc::cancelled, "cancelled");
+            ALEMBIC_TRY(platform::install_package(uri, plan.result.content_id, title));
+            return wait_for_installer(token, progress, "", healthy);
+        }, package_bytes));
+    JsonValue r = JsonValue::object();
+    r.set("installed", true);
+    r.set("method", "built a package from the game as the console's installer read it (no package file)");
+    report_streamed(r, report, package_bytes);
+    return r;
+}
+
+// An image or game folder on another engine installed here: that engine builds
+// the package (run_serve_package there, as the passes of this job) and this
+// one reads it as that engine's file, for the console's installer. Only the
+// package crosses the network, once.
+Result<JsonValue> run_remote_install(const JobSpec& spec, const std::string& input, const EngineConfig& config,
+                                     const ProgressFn& progress) {
+    std::string content_id, title;
+    {
+        GameMetaCache cache(config.state_dir);
+        if (auto m = cache.meta(input); m.ok()) {
+            content_id = m->content_id;
+            title = m->title;
+        }
+    }
+    ALEMBIC_ASSIGN(EngineConfig::ServedElsewhere served, config.serve_elsewhere(input, spec, progress));
+    bool finished = false;
+    struct Stop {
+        const EngineConfig& config;
+        const EngineConfig::ServedElsewhere& served;
+        bool& finished;
+        ~Stop() {
+            if (!finished && config.stop_elsewhere) config.stop_elsewhere(served);
+        }
+    } stop{config, served, finished};
+    ALEMBIC_ASSIGN(std::string token, pkg_sources::add(served.path));
+    struct Forget {
+        std::string token;
+        ~Forget() { pkg_sources::remove(token); }
+    } forget{token};
+    const std::string uri = "http://127.0.0.1:" + std::to_string(config.http_port) + "/pkg-source/" + token + ".pkg";
+    if (progress && !progress({"Handing it to the system installer", 0, 0})) return make_error(Errc::cancelled, "cancelled");
+    ALEMBIC_TRY(platform::install_package(uri, content_id, title));
+    ALEMBIC_TRY(wait_for_installer(token, progress, ""));
+    finished = true;
+    JsonValue r = JsonValue::object();
+    r.set("installed", true);
+    r.set("method", "built a package from the game on another engine as the console's installer read it (no package file)");
+    r.set("built_on", served.engine_name);
+    r.set("content_id", content_id);
+    return r;
+}
+
+// For another engine's install (that engine's run_remote_install asked): the
+// package of a game here, built while that engine reads it as our file
+// served_packages::path_for(token), so its console's installer gets it with
+// only the package crossing the network, once.
+Result<JsonValue> run_serve_package(const JobSpec& spec, const EngineConfig& config, const ProgressFn& progress) {
+    if (spec.origin.empty()) return make_error(Errc::invalid_argument, "only another engine's install asks for a package to be served");
+    const std::string input = strip_slashes(spec.input);
+    if (!path_allowed(input, config.available_roots())) return make_error(Errc::invalid_argument, "outside the allowed folders");
+    constexpr std::int64_t kStartMs = 300000;  // the other engine starts its installer within minutes
+    constexpr std::int64_t kStallMs = 600000;  // a pause this long mid-way: it went away
+    constexpr std::int64_t kSettleMs = 20000;  // all read and quiet: done
+    std::uint64_t package_bytes = 0;
+    ALEMBIC_ASSIGN(convert::Report report, build_streamed(spec, input, config, progress,
+        [&](std::shared_ptr<const RandomAccess> package, const fpkg::build::StreamedPackage&,
+            const std::function<Status()>& healthy) -> Status {
+            served_packages::add(spec.token, spec.origin, std::move(package));
+            struct Forget {
+                std::string token;
+                ~Forget() { served_packages::remove(token); }
+            } forget{spec.token};
+            for (;;) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(500));
+                auto st = served_packages::reading(spec.token);
+                if (!st) return make_error(Errc::io, "lost track of the package");
+                if (progress && !progress({"Sending the package (the other engine installs it)", std::min(st->served, st->size), st->size}))
+                    return make_error(Errc::cancelled, "cancelled");
+                ALEMBIC_TRY(healthy());
+                if (st->reads == 0 && st->idle_ms > kStartMs) return make_error(Errc::io, "the other engine did not start reading the package");
+                if (st->served >= st->size && st->idle_ms > kSettleMs) return {};
+                if (st->reads > 0 && st->idle_ms > kStallMs) return make_error(Errc::io, "the other engine stopped reading the package part way");
+            }
+        }, package_bytes));
+    JsonValue r = JsonValue::object();
+    r.set("method", "built a package from the game while another engine installed it");
+    report_streamed(r, report, package_bytes);
     return r;
 }
 
@@ -1320,6 +1428,7 @@ JsonValue kraken_bench(std::uint64_t mask, int prio) {
 
 Result<JsonValue> run_job(const JobSpec& spec, const EngineConfig& config, const ProgressFn& progress) {
     if (spec.kind == "install") return run_install(spec, config, progress);
+    if (spec.kind == "serve_package") return run_serve_package(spec, config, progress);
     if (spec.kind == "ampr_emu") return run_ampr_emu(spec, config, progress);
     if (spec.kind == "copy" || spec.kind == "move") return run_transfer(spec, config, progress);
     if (spec.kind == "compare") {

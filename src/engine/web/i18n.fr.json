@@ -1049,5 +1049,17 @@
  "Installed {name}": "{name} installé",
  "Opening the game": "Ouverture du jeu",
  "Checking the game's files": "Vérification des fichiers du jeu",
- "{done} of {total} files": "{done} fichiers sur {total}"
+ "{done} of {total} files": "{done} fichiers sur {total}",
+ "Sending the package (the other engine installs it)": "Envoi du paquet (l'autre moteur l'installe)",
+ "Send the package": "Envoyer le paquet",
+ "built a package from the game while another engine installed it": "a construit un paquet à partir du jeu pendant qu'un autre moteur l'installait",
+ "Waiting for the other engine": "En attente de l'autre moteur",
+ "built a package from the game on another engine as the console's installer read it (no package file)": "a construit un paquet à partir du jeu sur un autre moteur pendant que l'installateur de la console le lisait (sans fichier de paquet)",
+ "This engine builds the package while {name}'s installer reads it over the network: no package file is written. It reads the game three times; keep both engines running until it has finished (the Queue here and on {name}, then Downloads there).": "Ce moteur construit le paquet pendant que l'installateur de {name} le lit par le réseau : aucun fichier de paquet n'est écrit. Il lit le jeu trois fois ; gardez les deux moteurs en marche jusqu'à la fin (la File ici et sur {name}, puis Téléchargements là-bas).",
+ "Install this game on {name}?": "Installer ce jeu sur {name} ?",
+ "Install {n} games on {name}?": "Installer {n} jeux sur {name} ?",
+ "Install on {name}…": "Installer sur {name}…",
+ "Builds the package here while the console installs it": "Construit le paquet ici pendant que la console l'installe",
+ "Builds the packages here while the console installs them": "Construit les paquets ici pendant que la console les installe",
+ "Package for another engine's install": "Paquet pour l'installation d'un autre moteur"
 }

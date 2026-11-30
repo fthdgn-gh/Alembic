@@ -2,7 +2,7 @@
 
 Chronological log below; **read "Where we are" and "Next session" first.**
 
-## Where we are (2026-11-27, release 0.7.2)
+## Where we are (2026-12-01, release 0.8.0)
 
 ### What works
 
@@ -87,6 +87,15 @@ Chronological log below; **read "Where we are" and "Next session" first.**
   made again or chmodded. With it, a decrypt_self dump of a running game
   starts (log entry "a dump of a running game starts"). For the release
   notes.
+- **In 0.8.0 (2026-12-01):** packages Alembic makes install and start on
+  a console with FPKG support (stored; one PlayGo chunk, an unencrypted
+  outer PFS, the NAPS layout and inode table the console checks; Kraken
+  ones install but do not start, and Convert starts at Stored and warns),
+  and **Install... on images and game folders installs them with no package
+  file**: the package is built while the console's installer reads it (log
+  2026-11-30 and 2026-12-01). Fixes: a hidden source gives a visible
+  output; a package rebuilt under the same name is no longer served to
+  another engine as its old build.
 - **In 0.7.1 (2026-11-22, issue #6):** Convert starts from the last
   conversion's choices ("Use the default choices" forgets them), a Files
   filter (Show: Packages, Images, Game folders, Other files), Select… and
@@ -4897,10 +4906,54 @@ From a user's issue: four changes, each in the page and the app.
   and queues `{kind: install, input}` jobs; not offered for PS4 games (their
   packages are only written as files). The Convert dialog's "opened as
   Install..." mode is gone; FPKG conversions keep "Install when done". The
-  job's steps: **Prepare the package** (both passes) then **Install**.
-  README and translations say so. App preview pictures checked (menu, the
-  dialog).
-- **Next:** a release (the console's engine needs this build).
+  job's steps: **Preparing the package (first pass)**, **(second pass)**,
+  **Install** (one step each, as the owner sees the job: one shared step
+  sat at 50% through the second pass). README and translations say so.
+  App preview pictures checked (menu, the dialog).
+- **A big FFPFSC (286,075 files, 125 GB) sat at "Starting" for minutes and
+  could not be cancelled.** On the Mac the same counts are quick (a
+  286,000-file folder packages in about a minute; opening an FFPFSC is
+  lazy); the inner build reads the first 4 bytes of every file for the
+  executable magic (as img_create does) before its first progress report:
+  286,000 reads through the PFSC decoder on the console. Now it reports
+  "Checking the game's files" with a count every 2,000 files and stops on
+  cancel; the Queue (page and app) shows it as "Checking the game's files:
+  N of M files" in that step; the streamed install says "Opening the game"
+  first; the engine log records each stage a job enters. The PFSC reader is
+  not thread-safe, so the reads stay serial for now.
+- **Install a PC's game on the console (kPeerProtocol 2).** The owner asked
+  whether another engine's image can be installed on the console the same
+  way. A plain streamed install of a `/peer/...` input would read the game
+  three times over the network; instead the engine that has the game builds
+  the package and only the package crosses, once:
+  - The console's install job (`run_remote_install`, PS5 only) queues a
+    `serve_package` job on that engine with a random token
+    (`EngineConfig::serve_elsewhere`, main.cpp), shows its passes as its own
+    steps ("Waiting for the other engine", then the passes as they come),
+    and once it says "Sending the package" opens
+    `/peer/<id>/.alembic-stream/<token>.pkg` as the installer's source
+    (pkg_sources, as a package file on a PC).
+  - The PC's `run_serve_package` is `run_streamed_install`'s build
+    (`build_streamed`, shared) with `served_packages` (new) in place of
+    pkg_sources: the peer file service answers `stat`, `open` (read only)
+    and `read` for that path, only to the engine that asked (`origin`).
+    It ends when everything was read and 20 s passed quietly; fails when
+    nothing read it in 5 minutes or reads stopped for 10.
+  - Keys: the PC's (fpkg_keys, ps4_keys), checked when it queues; the
+    console checks none for a `/peer/` install. The PC's page asks for its
+    own when "Install on <console>..." is chosen (its `/api/plan`).
+  - Stopping either side ends the other: the console cancels the PC's job;
+    the PC stopping fails the installer's reads.
+  - Tried on the Mac with two engines paired over 127.0.0.1: a 1.5 GB
+    FFPFSC served as a 2.79 GB package, read by the other engine through
+    `/peer/` (a copy job, the same reads the installer's source does) and
+    byte-identical to `alembic convert` of the same image. Not tried on the
+    console yet.
+  - Page: Files/Images on a PC offer "Install on <console>..." (one or the
+    ticked ones) for each paired PS5 engine; on the console, Install... on a
+    PC's game was already offered. The app (console only) needs no new
+    action; its Queue names the job as the page does.
+- **Next:** try a PC install on the console, then the release.
 - **Also:** a hidden source (".name") gave a hidden output, so the
   install after converting "did nothing" visibly; fixed (6390622). The
   install step after a conversion reported `installed` although nothing
