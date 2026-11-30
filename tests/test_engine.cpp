@@ -92,6 +92,14 @@ TEST_CASE(engine_names_outputs_next_to_the_input) {
     CHECK(*resolve_output(other) == "/data/homebrew/A/");
     other.output_dir = "/";
     CHECK(*resolve_output(other) == "/A/");
+    // A hidden source gives a visible output (ShadowMount+ skips ".name").
+    JobSpec hidden;
+    hidden.input = "/data/games/.A.exfat";
+    hidden.to = "fpkg";
+    CHECK(*resolve_output(hidden) == "/data/games/A.pkg");
+    hidden.input = "/data/games/.A.pkg";
+    hidden.to = "exfat";
+    CHECK(*resolve_output(hidden) == "/data/games/A.exfat");
     JsonValue bad = JsonValue::object();
     bad.set("input", "/data/x.pkg");
     bad.set("output_name", "../x");

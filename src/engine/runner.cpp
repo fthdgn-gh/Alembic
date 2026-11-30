@@ -158,6 +158,8 @@ Result<std::string> resolve_output(const JobSpec& spec) {
             std::size_t dot = name.rfind('.');
             if (dot != std::string::npos && dot > 0) name = name.substr(0, dot);
         }
+        // A hidden source (".name", which ShadowMount+ skips) gives a visible output.
+        if (std::size_t shown = name.find_first_not_of('.'); shown != std::string::npos) name = name.substr(shown);
         // Switching packs or unpacking: the old pack tag goes (game-lz4 -> game-zstd).
         // So does a clean package's, whose packs are unpacked.
         const bool clean_pkg = to == convert::Format::fpkg && !spec.keep_ampr_emu && !spec.lz4;
