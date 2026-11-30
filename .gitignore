@@ -12,4 +12,5 @@
 /.cache/
 /build-win/
 /build-app/
+/build-rel/
 __pycache__/
