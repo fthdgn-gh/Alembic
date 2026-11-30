@@ -4746,6 +4746,36 @@ From a user's issue: four changes, each in the page and the app.
   `installed` with nothing landing (jobs 211, 219). (4) Back to installing
   images like packages (`install_image`): the packages it writes now carry
   all of this. (5) A release, so the console's engine builds such packages.
+- **The big game (35,000 files, from an image), stored:** two more layout
+  fixes first (both in convert's console layout): chains of run-opening
+  blocks could still put a RUN last in a window (lookahead now counts their
+  two records), and img_create's null slots (a 256 KiB hole when a ublock
+  would hold more than 28/30 files; 775 of them here) were missing from
+  fidx, so without the stored mark nothing (our reader included) could
+  place them: now listed typed 0x40 as Sony's writer does. Then on the
+  console: `validate_layout n(0)`, both mounts finish (the inner one "NOT
+  SIGNED MODE", its flat path table read), `validate_bind: n(1) ... section
+  0xc index 0x18` (binding then goes on, "bind OK"), and every lookup in
+  the last inode block fails: `ppr_get_blkno_sino() no blocks ...
+  dino->di_blocks=1 blkcnt=97`, `path_lookup error=22` -> 0x80020016
+  (eboot.bin is inode 37,544, in block 96 of 97).
+- **Tried for it, no change on the console:** the superblock's inode-table
+  dinode with the whole table (0x58/0x60 size, 0xB0 block count; as
+  phantomptr/ps5upload v13.0.13's inner.rs writes it, whose comment names
+  this exact log line and this game), then `db[0..11]` and an indirect
+  block pointing at all 97 blocks (signed 64-bit dinode: block fields at
+  0xD8 + 40k, indirect at 0x2B8). Our superblock now equals ps5upload's
+  plus those pointers; the console still says `di_blocks=1`. Superblocks of
+  other tools' packages: a 2-block table carries 2 at 0xB0 and only db[0].
+  `naps_meta_300..308`: theirs end in 0x20000 (size field 0x20000 short of
+  the inner image), ours (img_create) in 0x10000; our small game runs with
+  ours.
+- **Installed for the owner to launch (2026-11-30):** (a) the big game,
+  this build; (b) the same build as a fresh title (ALEM00003, test content
+  ID) to tell a per-title cache on the console (the first install of the
+  title had 1 at 0xB0) from a format problem; (c) another tool's package
+  with a 1-block table (…682) and (d) one with a 2-block table (…766), the
+  latter showing whether multi-block tables from that tool mount at all.
 - **Also:** a hidden source (".name") gave a hidden output, so the
   install after converting "did nothing" visibly; fixed (6390622). The
   install step after a conversion reported `installed` although nothing
