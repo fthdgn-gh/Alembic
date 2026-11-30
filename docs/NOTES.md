@@ -4732,6 +4732,20 @@ From a user's issue: four changes, each in the page and the app.
   shape (even 5 / odd 4), so either our Kraken streams (owner: "might need
   the actual kraken encoding") or the bytes around them. Next: the stored
   build (metadata stored too) as the A/B.
+- **✓ The stored build launches** (owner: "Now we're talking!"): package
+  B's game rebuilt by `convert --to fpkg` (stored, clean, one PlayGo chunk,
+  PPRPLAIN outer, console NAPS), installed through the engine's install
+  job: `validate_layout: n(0)`, both PPR PFS mounts finish, `EXEC
+  /app0/eboot.bin ... category=native_game`. **First Alembic-built
+  package to run on a console.** So the Kraken build's failure is our
+  Kraken streams in the console's hardware decoder (ZCN), not the layout.
+- **Open after this:** (1) Kraken output for packages: our encoder's
+  streams fail the console's ZCN decoder (stored works; until fixed, Kraken
+  packages do not run). (2) The big game (built from an image, 2.4 GB)
+  with this build. (3) The install step after a conversion reported
+  `installed` with nothing landing (jobs 211, 219). (4) Back to installing
+  images like packages (`install_image`): the packages it writes now carry
+  all of this. (5) A release, so the console's engine builds such packages.
 - **Also:** a hidden source (".name") gave a hidden output, so the
   install after converting "did nothing" visibly; fixed (6390622). The
   install step after a conversion reported `installed` although nothing
