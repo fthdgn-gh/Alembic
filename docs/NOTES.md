@@ -4783,6 +4783,13 @@ From a user's issue: four changes, each in the page and the app.
   (whose superblock said 1 block) through uninstall and reinstall. Next:
   find it (snapshot of /user and /system_data, the title against the
   others) so users or the engine can clear it.
+- **Snapshot** (`.refs/snapshots/stale-221/listing.tsv`, the stuck title
+  installed): its files are the same set a working title has, all from
+  today's install; older ones are only save data, an httpcache folder,
+  ShadowMount+'s icon cache and an old image, none on the mount path. No
+  restart since the first faulty launch of that title, so most likely the
+  kernel keeps the inner PFS's inode-table data in memory per title or
+  content ID. Test: restart, then launch it.
 - **Also:** a hidden source (".name") gave a hidden output, so the
   install after converting "did nothing" visibly; fixed (6390622). The
   install step after a conversion reported `installed` although nothing
