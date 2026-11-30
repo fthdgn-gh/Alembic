@@ -506,8 +506,13 @@ private:
         }
         switch (job.state) {
         case JobState::done:
-            platform::notify(l10n::t(job.spec.kind == "copy" ? "Copied {name}" : job.spec.kind == "move" ? "Moved {name}"
-                                     : job.spec.kind == "install" ? "Installing {name}" : "Converted {name}",
+            // Installed: the installer has read it all (a streamed install, or Install when done);
+            // a package only handed over is still installing.
+            platform::notify(l10n::t(job.result["installed"].boolean() ? "Installed {name}"
+                                     : job.spec.kind == "copy"          ? "Copied {name}"
+                                     : job.spec.kind == "move"          ? "Moved {name}"
+                                     : job.spec.kind == "install"       ? "Installing {name}"
+                                                                        : "Converted {name}",
                                      {{"name", name}}));
             break;
         case JobState::failed:

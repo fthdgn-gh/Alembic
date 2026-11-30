@@ -1045,5 +1045,6 @@
  "Installing needs {name}, which isn't downloaded yet.": "L'installation a besoin de {name}, qui n'est pas encore téléchargé.",
  "Installs it as a package, without writing one": "L'installe comme un paquet, sans en écrire",
  "Installs them as packages, without writing any": "Les installe comme des paquets, sans en écrire",
- "Alembic builds the package while the console's installer reads it: no package file is written, so it takes only the installed game's space. It reads the game three times; keep the engine running until it has finished (Queue, then Downloads).": "Alembic construit le paquet pendant que l'installateur de la console le lit : aucun fichier de paquet n'est écrit, seul l'espace du jeu installé est utilisé. Le jeu est lu trois fois ; gardez le moteur en marche jusqu'à la fin (File, puis Téléchargements)."
+ "Alembic builds the package while the console's installer reads it: no package file is written, so it takes only the installed game's space. It reads the game three times; keep the engine running until it has finished (Queue, then Downloads).": "Alembic construit le paquet pendant que l'installateur de la console le lit : aucun fichier de paquet n'est écrit, seul l'espace du jeu installé est utilisé. Le jeu est lu trois fois ; gardez le moteur en marche jusqu'à la fin (File, puis Téléchargements).",
+ "Installed {name}": "{name} installé"
 }
