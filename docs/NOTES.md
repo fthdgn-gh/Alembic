@@ -4840,6 +4840,22 @@ From a user's issue: four changes, each in the page and the app.
   installer's url and name, every file `install-layout` writes is now
   byte-identical to the installer's. Next: install_image again on the
   console.
+- **Console, with the fix: the same failure** (`ppfs_read_outer_block()
+  error=9` after the outer superblock verifies). So the files were not it.
+  What remains: how app.pkg itself is made. The installer's PlayGo
+  (shellcore, `[PlayGoCore][DbgInstall]`) opens it and puts **BFS
+  containers** on it before copying: `BfsContainerCreate fd container_id=1
+  name=FIH/SC capacity_reserved=<FIH + SC>`, `BfsContainerBind id 1
+  length=0x10000 offset=0` and `length=<SC..end> offset=<SC offset>`,
+  `BfsContainerCreate id 2 name="PlayGo Chunk" capacity_reserved=<PFS>`,
+  `BfsContainerBind id 2 length=<PFS> offset=0x10000`. BFS is the internal
+  drive's file system (ShadowMount+'s sm_mount_defs.h: LVD, sdimg). A file
+  we write is plain, with no containers; the package mount evidently reads
+  through them (EBADF). Options: (a) find the BFS container calls
+  (shellcore's PlayGo uses them; not in the payload SDK) and make them on
+  our app.pkg; (b) let the system installer write app.pkg, served over HTTP
+  as a package built on the fly from the image (the installer reads ranges,
+  so the build needs a first pass for the digests).
 - **Also:** a hidden source (".name") gave a hidden output, so the
   install after converting "did nothing" visibly; fixed (6390622). The
   install step after a conversion reported `installed` although nothing
