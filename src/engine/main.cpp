@@ -1629,21 +1629,34 @@ private:
     }
 
     // Files other engines read and write, kept open between their requests.
+    // One opened for reading is checked against the path each time: a file
+    // replaced there since (a rebuilt package renamed over the old one) is
+    // opened again, or the other engine would go on reading the old one (an
+    // install got a package's previous build that way, NOTES 2026-11-30).
     class OpenFiles {
     public:
         Result<std::shared_ptr<File>> get(const std::string& path, bool writable) {
             std::lock_guard<std::mutex> lock(mutex_);
-            for (Entry& e : list_)
-                if (e.path == path && (e.writable || !writable)) {
-                    e.used = ++clock_;
-                    return e.file;
+            for (auto it = list_.begin(); it != list_.end(); ++it) {
+                Entry& e = *it;
+                if (e.path != path || (!e.writable && writable)) continue;
+                if (!e.writable) {
+                    const PathStat now = stat_path(path);
+                    if (!now.is_file() || now.size != e.size || now.mtime != e.mtime) {
+                        list_.erase(it);
+                        break;
+                    }
                 }
+                e.used = ++clock_;
+                return e.file;
+            }
+            const PathStat at_open = stat_path(path);
             ALEMBIC_ASSIGN(File f, File::open(path, writable ? File::Mode::read_write : File::Mode::read));
             if (list_.size() >= 16) {
                 auto oldest = std::min_element(list_.begin(), list_.end(), [](const Entry& a, const Entry& b) { return a.used < b.used; });
                 list_.erase(oldest);
             }
-            list_.push_back({path, writable, std::make_shared<File>(std::move(f)), ++clock_});
+            list_.push_back({path, writable, std::make_shared<File>(std::move(f)), ++clock_, at_open.size, at_open.mtime});
             return list_.back().file;
         }
         void forget(const std::string& path) {
@@ -1657,6 +1670,8 @@ private:
             bool writable;
             std::shared_ptr<File> file;
             std::uint64_t used;
+            std::uint64_t size = 0; // the path's, when opened (read-only entries)
+            std::int64_t mtime = 0;
         };
         std::mutex mutex_;
         std::vector<Entry> list_;

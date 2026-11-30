@@ -4790,6 +4790,15 @@ From a user's issue: four changes, each in the page and the app.
   restart since the first faulty launch of that title, so most likely the
   kernel keeps the inner PFS's inode-table data in memory per title or
   content ID. Test: restart, then launch it.
+- **Not the console (owner: same after a restart):** the console's log of
+  that title showed a NAPS layout of 0xd51f0 bytes, the size of a build
+  from before the last two fixes; the file on the Mac was 0xd5210. The Mac
+  engine keeps up to 16 files open for other engines (`OpenFiles` in
+  main.cpp) by path and never noticed the rebuilt package renamed over the
+  old one, so every later install of the same path got the old file (the
+  first one, with a single inode block). 003 came from a new path. **Fix:**
+  a read-only entry is reopened when the path's size or mtime changed.
+  Users rebuilding a package under the same name would have hit it too.
 - **Also:** a hidden source (".name") gave a hidden output, so the
   install after converting "did nothing" visibly; fixed (6390622). The
   install step after a conversion reported `installed` although nothing
