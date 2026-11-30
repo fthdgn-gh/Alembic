@@ -200,9 +200,27 @@ Result<Naps> build_naps(const InnerImage& inner, Compression compression, bool c
     }
 
     // 5. fidx: non-empty afid offsets, then data end, metadata base and mount size.
+    // console: every slot in afid order, the null slots (256 KiB holes no
+    // record covers, inner build's "sparse slots") typed 0x40, as Sony's
+    // writer lists them (fpkg_inner's sparse-fidx dialect).
     std::vector<std::uint64_t> fidx;
-    for (const Placement& p : inner.placements)
-        if (p.uncompressed_size > 0) fidx.push_back(p.logical_offset);
+    std::vector<bool> fidx_hole;
+    if (console) {
+        std::vector<std::uint64_t> payload;
+        for (const Placement& p : inner.placements)
+            if (p.uncompressed_size > 0) payload.push_back(p.logical_offset);
+        std::sort(payload.begin(), payload.end());
+        for (std::uint64_t off : inner.afid_logical_offsets) {
+            const bool hole = !std::binary_search(payload.begin(), payload.end(), off);
+            if (hole && !fidx.empty() && fidx.back() == off) continue; // an empty file's slot
+            fidx.push_back(off);
+            fidx_hole.push_back(hole);
+        }
+    } else {
+        for (const Placement& p : inner.placements)
+            if (p.uncompressed_size > 0) fidx.push_back(p.logical_offset);
+    }
+    fidx_hole.resize(fidx.size(), false);
     fidx.push_back(inner.data_end_logical);
     fidx.push_back(inner.meta_base_logical);
     fidx.push_back(mount_size);
@@ -212,12 +230,22 @@ Result<Naps> build_naps(const InnerImage& inner, Compression compression, bool c
     std::vector<std::pair<std::size_t, std::uint64_t>> std_logical;
     std::uint64_t cursor = 0;
     // console: whether a RUN must go in ahead of block `at` to keep the cursor,
-    // because the next one a block asks for would otherwise land last in a
-    // 16-record window and the window after it would open with a block.
+    // because a RUN that a later block opens would otherwise land last in a
+    // 16-record window and the window after it would open with a block. Such
+    // a block writes two records (RUN, block), so a chain of them keeps its
+    // parity: one RUN ahead of it moves every one of them off the last slot.
+    // The walk stops at the next window a plain block opens (that block asks
+    // again).
     auto needs_keeping_run = [&](std::size_t at) {
-        for (std::size_t counter = entries.size(), i = at; i < blocks.size(); ++counter, ++i) {
-            if (counter % 16 == 0) return false;
-            if (blocks[i].start_run && (counter + 1) % 16 == 0) return true;
+        std::size_t counter = entries.size();
+        for (std::size_t i = at; i < blocks.size(); ++i) {
+            if (blocks[i].start_run) {
+                if (counter % 16 == 15) return true;
+                counter += 2;
+            } else {
+                if (counter % 16 == 0) return false;
+                counter += 1;
+            }
         }
         return false;
     };
@@ -299,7 +327,7 @@ Result<Naps> build_naps(const InnerImage& inner, Compression compression, bool c
     for (std::uint64_t i = 0; i < num_files; ++i) {
         std::uint8_t* e = &out[fidx_off + i * 6];
         for (int b = 0; b < 5; ++b) e[b] = static_cast<std::uint8_t>(fidx[i] >> (8 * b));
-        e[5] = i == num_files - 1 ? 0x40 : 0;
+        e[5] = i == num_files - 1 || (i < fidx_hole.size() && fidx_hole[i]) ? 0x40 : 0;
     }
     for (std::uint64_t g = 0; g < groups; ++g) {
         std::uint64_t base_u = 8 * g;
