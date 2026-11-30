@@ -4812,6 +4812,34 @@ From a user's issue: four changes, each in the page and the app.
   packages install but do not start on the console yet. Choose Stored to
   play the game." README and its translations say so too, and that only
   `fpkg-build` matches img_create.
+
+### 2026-11-30: an image straight into an installed title, the A/B
+
+- **install_image on an image** (experiments payload, a 22.4 GB exFAT on
+  the extended drive, zstd packs, title …096): built straight into
+  `/user/app/<T>/app.pkg` (37.4 GB: the packs unpacked) and PlayGo's files,
+  AppInstallPkg rc 0, the tile shows; launching hangs at "Please wait":
+  `ppfs_read_outer_block() error=9` / `ppfs_get_dinode_naps_outer()` ->
+  0x80020009 (the outer superblock had verified).
+- **The A/B:** the same image converted to a .pkg on the console (37,423,627,998
+  bytes: install_image's app.pkg plus its SI exactly) and installed by the
+  system installer from the file: **it launches.** So the package is fine
+  and the generated install files were not. The image copied to the Mac,
+  the package rebuilt here (the same: app.pbm, which carries the package
+  digest, matches) and `install-layout` compared with the installer's files:
+  app.crc, app.pbm, app.si the same; **the language mask** (app.xml and the
+  .pdb record 0xF430E) ours 0x4000000000000000, the installer's all ones;
+  the task ID (0xF431B) ours "0000000000000000-<CID>", the installer's empty
+  (an install from a file); the title name (0xF424D) empty in ours. The
+  game's own playgo-chunk.dat tags all 100 chunks (and its header) with the
+  same single language bit; with that one bit PlayGo most likely counts
+  chunk 0 as not for the console's language and its data as absent.
+- **Fix:** every chunk with the same mask -> all ones (else the union of the
+  language-specific ones, as package A had it); the task ID empty; the
+  title name from param.json when install_image is given none. With the
+  installer's url and name, every file `install-layout` writes is now
+  byte-identical to the installer's. Next: install_image again on the
+  console.
 - **Also:** a hidden source (".name") gave a hidden output, so the
   install after converting "did nothing" visibly; fixed (6390622). The
   install step after a conversion reported `installed` although nothing

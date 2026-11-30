@@ -329,7 +329,14 @@ Result<Files> make_files(const Inputs& in, const std::string& url) {
     for (std::size_t s = 0; s < project.scenarios.size() && s < 64; ++s)
         for (int c : project.scenarios[s].chunks)
             if (c >= 0 && static_cast<std::size_t>(c) < scenario_mask.size()) scenario_mask[c] |= 1ull << s;
+    // Every chunk with the same mask (our single-chunk packages, or a game
+    // whose 100 chunks all name one language): the installer writes all ones
+    // (NOTES 2026-11-30: with the one bit, a title registered by us did not
+    // mount where the installer's own copy did).
+    bool uniform = true;
+    for (const auto& c : project.chunks) uniform = uniform && c.language_mask == project.chunks.front().language_mask;
     auto languages = [&](std::size_t from, std::size_t to) {
+        if (uniform) return ~0ull;
         std::uint64_t mask = 0;
         for (std::size_t i = from; i < to; ++i)
             if (project.chunks[i].language_mask != ~0ull) mask |= project.chunks[i].language_mask;
@@ -385,7 +392,7 @@ Result<Files> make_files(const Inputs& in, const std::string& url) {
                 }
                 break;
             case F::languages: v = u64(all_languages); break;
-            case F::task: v = "0000000000000000-" + in.content_id; break;
+            case F::task: break; // empty, as an install from a file leaves it (the console empties it at boot anyway)
             }
             std::uint8_t h[12];
             put_u32(h, records[r].id);

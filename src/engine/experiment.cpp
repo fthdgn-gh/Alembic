@@ -7,6 +7,7 @@
 #include "alembic/convert.hpp"
 #include "alembic/fpkg_install.hpp"
 #include "fs_ops.hpp"
+#include "game_meta.hpp"
 
 #include "sqlite3.h"
 
@@ -271,6 +272,10 @@ std::string run_install_image(const JsonValue& op, bool dry, JsonValue& result) 
     auto in = fpkg::install::read_inputs(staging + "/app.pkg", staging + "/app.si");
     if (!in.ok()) return "install_image: " + in.error().message;
     in->title_name = op["title_name"].str();
+    if (in->title_name.empty()) { // as the installer has it: the title from param.json
+        GameMetaCache cache(platform::default_state_dir());
+        if (auto m = cache.meta(input); m.ok()) in->title_name = m->title;
+    }
     const std::string app = root + "/user/app/" + in->title_id, cid = in->content_id;
     const std::string playgo = root + "/user/playgo/app/" + cid;
     auto files = fpkg::install::make_files(*in, op.has("url") ? op["url"].str() : "/user/app/" + in->title_id + "/app.pkg");
