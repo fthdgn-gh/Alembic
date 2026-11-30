@@ -4700,6 +4700,20 @@ From a user's issue: four changes, each in the page and the app.
   (ps5upload: a layout with no encoded payload carries 2). Untested: a
   Kraken build (compType 2) is ready; then stored with 2, or ps5upload's
   `sparse-fidx` layout.
+- **Kraken build (compType 2), console:** the layout header now passes
+  (`check_layout_header`: n_files 0x10, type 2, n_keys 1, n_ublocks 0x13d,
+  n_outer 0x4b3, n_elements 0x28d), then `validate_layout: n(47)`, every
+  one `m_eStatus 0x80000002, m_eSection 0xb` (elements 1, 3, 5, 6, 7, 8,
+  0xa, 0xb, ...), and `bread_naps_pfs_image_for_inner` fails (0x60): still
+  "Please wait", restart needed. Section 0xb is most likely the cblockinfo
+  records: img_create's `native-span-v1` schedule is not what the console
+  validates. **Next:** port phantomptr/ps5upload's NAPS/inner layout
+  (`vendor/ps5upload-fpkg/src/naps.rs`, `inner.rs` in
+  `.refs/ps5-dump-forge`; GPL-3.0-or-later; console-checked): a run base at
+  every file's start and every 16-record window, a terminator (bit 19), all
+  72 bits of each record; decode package B's layout and ours side by side
+  first, and match B's structure before the next console test. Stored
+  packages need compType 2 as well.
 - **Also:** a hidden source (".name") gave a hidden output, so the
   install after converting "did nothing" visibly; fixed (6390622). The
   install step after a conversion reported `installed` although nothing
