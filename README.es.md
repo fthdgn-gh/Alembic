@@ -25,9 +25,10 @@ FTP.
 volcados y de paquetes funcionan con ShadowMount+; los juegos que necesitan el
 emulador AMPR arrancan una vez añadido; la consola y un PC se emparejan y
 convierten el uno para el otro; **Instalar** pasa un paquete debug al
-instalador de la consola, incluidos los paquetes que Alembic crea a partir de
-un volcado (sin comprimir o con Kraken, con una licencia debug generada, así
-que el título no muestra candado); una conversión en pausa continúa después de
+instalador de la consola, incluidos los paquetes que Alembic crea a partir de un volcado o de una imagen (con una
+licencia debug generada, así que el título no muestra candado; los que van sin
+comprimir arrancan, también un juego de 35.000 archivos; los Kraken se
+instalan pero aún no arrancan); una conversión en pausa continúa después de
 actualizar el motor; el motor se actualiza solo a partir de una versión
 publicada (cargado con Payload Manager); la aplicación de la consola arranca
 desde ShadowMount+, inicia y reinicia el motor y maneja una conversión en un
@@ -87,10 +88,12 @@ cada juego con una etiqueta **PS5** (blanca) o **PS4** (negra).
 - **Idéntico byte a byte** a las herramientas de referencia: exFAT, FFPKG y
   FFPFSC coinciden con [PS5PKGTool](https://github.com/pearlxcore/PS5PKGTool);
   FFPFS coincide con [MkPFS](https://github.com/PSBrew/MkPFS) (`pack folder --raw
-  --no-compress`); la salida FPKG coincide con
+  --no-compress`); la salida FPKG de `fpkg-build` coincide con
   [ProsperoPkgTool](https://github.com/pearlxcore/ProsperoPkgTool)
   (`img_create`, sin comprimir o con `--compression kraken`, con la misma
-  semilla fija); los paquetes de PS4 coinciden con `pkg_build` de
+  semilla fija), mientras que `convert` se aparta de ella donde la consola lo
+  necesita (un solo chunk de PlayGo, un PFS exterior sin cifrar, el formato
+  NAPS y la tabla de inodos que lee la consola); los paquetes de PS4 coinciden con `pkg_build` de
   [LibOrbisPkg](https://github.com/maxton/LibOrbisPkg), también al recrear un
   paquete a partir del proyecto que extrae su `pkg_makegp4`.
 - **Paquetes de recursos LZ4** para el runtime PackedStdio de

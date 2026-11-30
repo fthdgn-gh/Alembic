@@ -232,7 +232,6 @@
  "Copying": "Copiando",
  "Copying image": "Copiando la imagen",
  "Create": "Crear",
- "Executables stay uncompressed; matches ProsperoPkgTool byte for byte": "Los ejecutables quedan sin comprimir; coincide con ProsperoPkgTool byte a byte",
  "Kraken · smaller": "Kraken · más pequeño",
  "Stored · fastest": "Sin comprimir · el más rápido",
  "Alembic {version} on {engine} cannot make compressed packages: update it, or convert on this engine": "Alembic {version} en {engine} no puede crear paquetes comprimidos: actualízalo o convierte en este motor",
@@ -1035,5 +1034,7 @@
  "AMPR emulator left out: {list}": "Emulador AMPR omitido: {list}",
  "Keep the AMPR emulator": "Conservar el emulador AMPR",
  "An installed package reads with the console's own APR, so an AMPR emulator the game carries is left out and its asset packs unpacked. Keep them only for a package that needs them.": "Un paquete instalado lee con el APR propio de la consola, así que se omite el emulador AMPR que lleve el juego y se desempaquetan sus paquetes de recursos. Consérvalos solo para un paquete que los necesite.",
- "left out the AMPR emulator and {rest}": "se omitió el emulador AMPR y {rest}"
+ "left out the AMPR emulator and {rest}": "se omitió el emulador AMPR y {rest}",
+ "Executables stay uncompressed": "Los ejecutables quedan sin comprimir",
+ "Kraken packages install but do not start on the console yet. Choose Stored to play the game.": "Los paquetes Kraken se instalan, pero todavía no arrancan en la consola. Elige Sin comprimir para jugar."
 }

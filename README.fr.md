@@ -24,9 +24,10 @@ peuvent aussi être lus et enregistrés via SMB, NFS, WebDAV ou FTP.
 et de paquets se lancent via ShadowMount+ ; les jeux qui ont besoin de
 l'émulateur AMPR démarrent une fois celui-ci ajouté ; la console et un PC
 s'associent et convertissent l'un pour l'autre ; **Installer** confie un paquet
-debug à l'installateur de la console, y compris les paquets qu'Alembic crée à
-partir d'un dump (stockés ou Kraken, avec une licence debug générée, donc sans
-verrou sur le titre) ; une conversion en pause reprend après une mise à jour du
+debug à l'installateur de la console, y compris les paquets qu'Alembic crée à partir d'un dump ou d'une image (avec une licence
+debug générée, donc sans verrou sur le titre ; les paquets stockés démarrent,
+y compris un jeu de 35 000 fichiers ; les paquets Kraken s'installent mais ne
+démarrent pas encore) ; une conversion en pause reprend après une mise à jour du
 moteur ; le moteur se met à jour lui-même à partir d'une version publiée (chargé
 via Payload Manager) ; l'application console démarre depuis ShadowMount+,
 démarre et redémarre le moteur, et pilote une conversion sur un PC associé ; un
@@ -87,9 +88,12 @@ ou **PS4** (noire).
 - **Identique à l'octet** aux outils de référence : exFAT, FFPKG et FFPFSC
   correspondent à [PS5PKGTool](https://github.com/pearlxcore/PS5PKGTool) ; FFPFS
   correspond à [MkPFS](https://github.com/PSBrew/MkPFS) (`pack folder --raw
-  --no-compress`) ; la sortie FPKG correspond à
+  --no-compress`) ; la sortie FPKG de `fpkg-build` correspond à
   [ProsperoPkgTool](https://github.com/pearlxcore/ProsperoPkgTool)
-  (`img_create`, stocké ou `--compression kraken`, avec la même graine fixe) ;
+  (`img_create`, stocké ou `--compression kraken`, avec la même graine fixe),
+  tandis que `convert` s'en écarte là où la console l'exige (un seul chunk
+  PlayGo, un PFS externe non chiffré, la structure NAPS et la table d'inodes
+  que lit la console) ;
   les paquets PS4 correspondent au `pkg_build` de
   [LibOrbisPkg](https://github.com/maxton/LibOrbisPkg), y compris quand on
   reconstruit un paquet à partir du projet qu'extrait son `pkg_makegp4`.

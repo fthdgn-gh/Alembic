@@ -232,7 +232,6 @@
  "Copying": "正在复制",
  "Copying image": "正在复制镜像",
  "Create": "创建",
- "Executables stay uncompressed; matches ProsperoPkgTool byte for byte": "可执行文件不压缩；与 ProsperoPkgTool 逐字节一致",
  "Kraken · smaller": "Kraken · 更小",
  "Stored · fastest": "不压缩 · 最快",
  "Alembic {version} on {engine} cannot make compressed packages: update it, or convert on this engine": "{engine} 上的 Alembic {version} 无法制作压缩安装包：请更新它，或在此引擎上转换",
@@ -1035,5 +1034,7 @@
  "AMPR emulator left out: {list}": "已去除 AMPR 模拟器：{list}",
  "Keep the AMPR emulator": "保留 AMPR 模拟器",
  "An installed package reads with the console's own APR, so an AMPR emulator the game carries is left out and its asset packs unpacked. Keep them only for a package that needs them.": "已安装的安装包使用主机自带的 APR 读取，因此会去除游戏自带的 AMPR 模拟器并解包其资源包。仅在安装包需要时才保留。",
- "left out the AMPR emulator and {rest}": "去除了 AMPR 模拟器，并{rest}"
+ "left out the AMPR emulator and {rest}": "去除了 AMPR 模拟器，并{rest}",
+ "Executables stay uncompressed": "可执行文件保持不压缩",
+ "Kraken packages install but do not start on the console yet. Choose Stored to play the game.": "Kraken 软件包可以安装，但暂时无法在主机上启动。要玩游戏，请选择“不压缩”。"
 }

@@ -22,8 +22,8 @@ Alembic は、PS5 と PS4 のゲームを homebrew ローダーが使う形式�
 **これまでに本体で試したこと:** ダンプやパッケージから作った FFPFSC イメージが
 ShadowMount+ で動作する。AMPR エミュレーターが必要なゲームは、それを追加すると
 起動する。本体と PC がペアリングして互いのために変換する。
-**インストール** でデバッグパッケージを本体のインストーラーに渡せる。Alembic がダンプから作った
-パッケージ（非圧縮または Kraken、デバッグライセンスを生成するのでタイトルにロックがかからない）も含む。一時停止した
+**インストール** でデバッグパッケージを本体のインストーラーに渡せる。Alembic がダンプやイメージから作った
+パッケージ（デバッグライセンスを生成するのでタイトルにロックがかからない。非圧縮のものは起動し、35,000 ファイルのゲームも動いた。Kraken のものはインストールできるがまだ起動しない）も含む。一時停止した
 変換が、エンジンのアップデート後に続きから再開する。エンジンがリリースから自身を
 アップデートする（Payload Manager から読み込んだ場合）。本体アプリが
 ShadowMount+ から起動し、エンジンの起動と再起動を行い、ペアリングした PC 上の
@@ -80,10 +80,12 @@ PS5 のデバッグ FPKG に、PS4 ゲーム（`sce_sys/param.sfo`）は PS4 の
 - **バイト単位で一致:** 参照ツールと同じ出力になります。exFAT、FFPKG、FFPFSC は
   [PS5PKGTool](https://github.com/pearlxcore/PS5PKGTool) と、FFPFS は
   [MkPFS](https://github.com/PSBrew/MkPFS)（`pack folder --raw
-  --no-compress`）と、FPKG の出力は
+  --no-compress`）と、`fpkg-build` の FPKG 出力は
   [ProsperoPkgTool](https://github.com/pearlxcore/ProsperoPkgTool)
   （`img_create`、非圧縮または `--compression kraken`、同じ固定
-  シード）と一致します。PS4 パッケージは
+  シード）と一致します。`convert` は本体が必要とする点でそこから外れます
+  （PlayGo チャンクを 1 つにし、外側 PFS を暗号化せず、本体が読む NAPS
+  レイアウトと inode テーブルにする）。PS4 パッケージは
   [LibOrbisPkg](https://github.com/maxton/LibOrbisPkg) の `pkg_build` と一致し、
   `pkg_makegp4` が取り出したプロジェクトからパッケージを作り直す場合も同じです。
 - **LZ4 アセットパック:** drakmor の [ampr_emu](https://github.com/drakmor/ampr_emu)

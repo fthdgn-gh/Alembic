@@ -153,7 +153,8 @@ function Convert(props: { entries: Entry[]; ctl: Control; install: boolean; dump
   const inspect = inspects ? inspects.ok[entry.path] || null : null;
   const problem = !inspects ? null : many ? (Object.keys(inspects.ok).length ? null : inspects.err[entry.path] || null) : inspects.err[entry.path] || null;
   const [level, setLevel] = useState(oneOf(L.level, [1, 6, 9], DEFAULTS.level));
-  const [pkgComp, setPkgComp] = useState(oneOf(L.pkgComp, ["stored", "kraken"], DEFAULTS.pkgComp));
+  // Not brought back from the last conversion: Kraken packages do not start on the console yet.
+  const [pkgComp, setPkgComp] = useState(DEFAULTS.pkgComp);
   const [profile, setProfile] = useState(() => oneOf(L.profile, ["auto", "scan"].concat((info.value ? info.value.lz4_profiles : []).map((p) => p.id)), DEFAULTS.profile));
   const [lz4Level, setLz4Level] = useState(oneOf(L.lz4Level, [1, 9, 12], DEFAULTS.lz4Level));
   const [packsWant, setPacks] = useState<Packs | "">(oneOf<Packs | "">(L.packs, ["lz4", "zstd"], "")); // "": as the game is
@@ -466,9 +467,10 @@ function Convert(props: { entries: Entry[]; ctl: Control; install: boolean; dump
       <ChoiceRow label={t("Compression")} hint={t("Level 9 matches PS5PKGTool byte for byte")} hidden={target !== "ffpfsc"} value={level} onChange={setLevel}
         options={[{ value: 1, label: t("1 · fastest") }, { value: 6, label: t("6 · balanced") }, { value: 9, label: t("9 · smallest") }]} />
       {/* PS4 packages are always written stored. */}
-      <ChoiceRow label={t("Compression")} hint={t("Executables stay uncompressed; matches ProsperoPkgTool byte for byte")}
+      <ChoiceRow label={t("Compression")} hint={t("Executables stay uncompressed")}
         hidden={target !== "fpkg" || anyPs4} value={pkgComp} onChange={setPkgComp}
         options={[{ value: "stored", label: t("Stored · fastest") }, { value: "kraken", label: t("Kraken · smaller") }]} />
+      <div class="note" hidden={target !== "fpkg" || anyPs4 || pkgComp !== "kraken"}>{t("Kraken packages install but do not start on the console yet. Choose Stored to play the game.")}</div>
       {/* The packs themselves are chosen on the Format step; here, how they are made. */}
       <div hidden={!lz4}>
         <ChoiceRow label={t("Profile")} hint={t("Automatic uses a console-tested profile when one matches")} options={profiles} value={profile} onChange={setProfile} />

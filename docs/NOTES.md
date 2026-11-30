@@ -4805,6 +4805,13 @@ From a user's issue: four changes, each in the page and the app.
   0xB0 count alone may be enough; the direct/indirect pointers are in too
   and do no harm (both 003 and this one carry them). **Two games, 120 MB
   and 1.6 GB / 35,000 files, run from stored Alembic packages.**
+- **Page and app (owner: no release until images install straight as
+  titles):** package compression starts at Stored every time (a Kraken
+  choice is no longer brought back from the last conversion), the hint no
+  longer claims ProsperoPkgTool parity, and choosing Kraken shows "Kraken
+  packages install but do not start on the console yet. Choose Stored to
+  play the game." README and its translations say so too, and that only
+  `fpkg-build` matches img_create.
 - **Also:** a hidden source (".name") gave a hidden output, so the
   install after converting "did nothing" visibly; fixed (6390622). The
   install step after a conversion reported `installed` although nothing

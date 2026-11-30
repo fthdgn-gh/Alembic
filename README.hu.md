@@ -24,9 +24,10 @@ WebDAV-on vagy FTP-n keresztül is olvashatók és oda menthetők.
 image-ek futnak a ShadowMount+-szal; az AMPR-emulátort igénylő játékok
 elindulnak, miután hozzáadtuk; a konzol és egy PC párosodnak, és egymásnak
 alakítanak át; a **Telepítés** átadja a debug csomagot a konzol
-telepítőjének, beleértve az Alembic által dumpból készített csomagokat is
-(tárolt vagy Kraken, generált debug licenccel, így a címre nem kerül
-zárolás); a szüneteltetett átalakítás a motor frissítése után folytatódik;
+telepítőjének, beleértve az Alembic által dumpból vagy image-ből készített csomagokat is (generált
+debug licenccel, így a címre nem kerül zárolás; a tárolt csomagok elindulnak,
+egy 35 000 fájlos játék is; a Kraken csomagok telepíthetők, de még nem
+indulnak el); a szüneteltetett átalakítás a motor frissítése után folytatódik;
 a motor egy kiadásból frissíti önmagát (Payload Manageren keresztül
 betöltve); a konzolos alkalmazás elindul a ShadowMount+-ból, elindítja és
 újraindítja a motort, és átalakítást vezérel egy párosított PC-n; egy
@@ -87,10 +88,12 @@ PS4 fake PKG. Az oldal és az alkalmazás minden játékot **PS5** (fehér) vagy
 - **Bájtra azonos** a referenciaeszközökkel: az exFAT, az FFPKG és az FFPFSC
   a [PS5PKGTool](https://github.com/pearlxcore/PS5PKGTool) kimenetével; az
   FFPFS a [MkPFS](https://github.com/PSBrew/MkPFS) kimenetével (`pack folder --raw
-  --no-compress`); az FPKG-kimenet a
+  --no-compress`); az `fpkg-build` FPKG-kimenete a
   [ProsperoPkgTool](https://github.com/pearlxcore/ProsperoPkgTool) kimenetével
   (`img_create`, tárolt vagy `--compression kraken`, ugyanazzal a rögzített
-  seeddel); a PS4-csomagok a
+  seeddel), a `convert` viszont eltér tőle ott, ahol a konzolnak erre van
+  szüksége (egyetlen PlayGo-chunk, titkosítatlan külső PFS, a konzol által
+  olvasott NAPS-elrendezés és inode-tábla); a PS4-csomagok a
   [LibOrbisPkg](https://github.com/maxton/LibOrbisPkg) `pkg_build` kimenetével,
   akkor is, ha a csomag abból a projektből épül újra, amelyet a `pkg_makegp4`
   kibont.

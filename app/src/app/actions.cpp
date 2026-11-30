@@ -953,9 +953,8 @@ public:
             picked = true;
         }
         static const std::int64_t levels[] = {1, 6, 9}, lz4_levels[] = {1, 9, 12}, zstd_levels[] = {1, 5, 19};
-        static const std::string comps[] = {"stored", "kraken"};
         if (l.has("level")) level = index_of(l["level"].integer(), levels, 1);
-        if (l.has("pkgComp")) pkg_comp = index_of(l["pkgComp"].str(), comps, 0);
+        // pkgComp is not brought back: Kraken packages do not start on the console yet.
         if (l.has("lz4Level")) lz4_level = index_of(l["lz4Level"].integer(), lz4_levels, 1);
         if (l.has("zstdLevel")) zstd_level = index_of(l["zstdLevel"].integer(), zstd_levels, 1);
         const auto ids = profile_ids(app);
@@ -1548,8 +1547,10 @@ public:
             // PS4 packages are always written stored.
             if (target == "fpkg" && !any_ps4(app))
                 y += choice_row(ui, "cv:pkgcomp", x, y, w, t("Compression"),
-                                t("Executables stay uncompressed; matches ProsperoPkgTool byte for byte"),
+                                t("Executables stay uncompressed"),
                                 {t("Stored \xC2\xB7 fastest"), t("Kraken \xC2\xB7 smaller")}, &pkg_comp);
+            if (target == "fpkg" && !any_ps4(app) && pkg_comp == 1)
+                y += note(ui, t("Kraken packages install but do not start on the console yet. Choose Stored to play the game."), x, y, w);
             // The packs themselves are chosen on the Format step; here, how they are made.
             const float ix = x, iw = w;
             if (lz4_on) {

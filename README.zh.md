@@ -20,8 +20,9 @@ Alembic 在自制加载器所用的各种格式之间转换 PS5 和 PS4 游戏�
 **目前已在主机上验证：** 用转储和安装包制作的 FFPFSC 镜像可以通过
 ShadowMount+ 运行；需要 AMPR 模拟器的游戏在添加模拟器后能够启动；
 主机和 PC 可以配对并为对方转换；**安装**会把 debug 安装包交给主机的安装程序，
-包括 Alembic 由转储构建的安装包（stored 或 Kraken，带有生成的 debug 许可证，
-因此游戏不会被锁定）；暂停的转换在引擎更新后会继续；引擎可以从发布版自我更新
+包括 Alembic 由转储或镜像构建的安装包（带有生成的 debug 许可证，
+因此游戏不会被锁定；stored 安装包可以启动，包括一个 35,000 个文件的游戏；Kraken
+安装包可以安装，但暂时无法启动）；暂停的转换在引擎更新后会继续；引擎可以从发布版自我更新
 （通过 Payload Manager 加载）；主机应用可以从 ShadowMount+ 启动，能启动和重启引擎，
 并能驱动已配对 PC 上的转换；从 SMB 共享转换安装包；以 zstd 包存放的游戏
 （一个 160 GB 的安装包由 PC 引擎以 5 级打包，生成 96 GB 的 exFAT 写入主机）
@@ -68,9 +69,11 @@ LZ4 资源包对部分游戏有效，对另一些无效。
 - **与参考工具逐字节相同：** exFAT、FFPKG 和 FFPFSC 与
   [PS5PKGTool](https://github.com/pearlxcore/PS5PKGTool) 一致；FFPFS 与
   [MkPFS](https://github.com/PSBrew/MkPFS)（`pack folder --raw
-  --no-compress`）一致；FPKG 输出与
+  --no-compress`）一致；`fpkg-build` 的 FPKG 输出与
   [ProsperoPkgTool](https://github.com/pearlxcore/ProsperoPkgTool)
-  （`img_create`，stored 或 `--compression kraken`，使用相同的固定种子）一致；
+  （`img_create`，stored 或 `--compression kraken`，使用相同的固定种子）一致，
+  而 `convert` 在主机需要的地方与之不同（单个 PlayGo 块、未加密的外层 PFS、
+  主机读取的 NAPS 布局和 inode 表）；
   PS4 安装包与 [LibOrbisPkg](https://github.com/maxton/LibOrbisPkg) 的 `pkg_build`
   一致，用其 `pkg_makegp4` 提取的项目重建安装包时也一致。
 - **LZ4 资源包**，用于 drakmor 的 [ampr_emu](https://github.com/drakmor/ampr_emu)

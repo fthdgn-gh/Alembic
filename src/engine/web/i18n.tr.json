@@ -232,7 +232,6 @@
  "Copying": "Kopyalanıyor",
  "Copying image": "İmaj kopyalanıyor",
  "Create": "Oluştur",
- "Executables stay uncompressed; matches ProsperoPkgTool byte for byte": "Çalıştırılabilir dosyalar sıkıştırılmaz; ProsperoPkgTool ile bayt bayt aynıdır",
  "Kraken · smaller": "Kraken · daha küçük",
  "Stored · fastest": "Sıkıştırmasız · en hızlı",
  "Alembic {version} on {engine} cannot make compressed packages: update it, or convert on this engine": "{engine} üzerindeki Alembic {version} sıkıştırılmış paket yapamaz: onu güncelleyin ya da bu motorda dönüştürün",
@@ -1035,5 +1034,7 @@
  "AMPR emulator left out: {list}": "AMPR öykünücüsü çıkarıldı: {list}",
  "Keep the AMPR emulator": "AMPR öykünücüsünü tut",
  "An installed package reads with the console's own APR, so an AMPR emulator the game carries is left out and its asset packs unpacked. Keep them only for a package that needs them.": "Kurulu bir paket konsolun kendi APR'siyle okur, bu yüzden oyunda bulunan AMPR öykünücüsü çıkarılır ve varlık paketleri açılır. Yalnızca onlara ihtiyaç duyan bir paket için tutun.",
- "left out the AMPR emulator and {rest}": "AMPR öykünücüsü çıkarıldı ve {rest}"
+ "left out the AMPR emulator and {rest}": "AMPR öykünücüsü çıkarıldı ve {rest}",
+ "Executables stay uncompressed": "Çalıştırılabilir dosyalar sıkıştırılmadan kalır",
+ "Kraken packages install but do not start on the console yet. Choose Stored to play the game.": "Kraken paketleri kurulur ama henüz konsolda açılmaz. Oyunu oynamak için Sıkıştırmasız'ı seç."
 }

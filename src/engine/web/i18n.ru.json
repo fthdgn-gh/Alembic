@@ -232,7 +232,6 @@
  "Copying": "Копирование",
  "Copying image": "Копирование образа",
  "Create": "Создать",
- "Executables stay uncompressed; matches ProsperoPkgTool byte for byte": "Исполняемые файлы остаются несжатыми; побайтно совпадает с ProsperoPkgTool",
  "Kraken · smaller": "Kraken · меньше",
  "Stored · fastest": "Без сжатия · быстрее всего",
  "Alembic {version} on {engine} cannot make compressed packages: update it, or convert on this engine": "Alembic {version} на {engine} не умеет создавать сжатые пакеты: обновите его или выполните преобразование на этом движке",
@@ -1035,5 +1034,7 @@
  "AMPR emulator left out: {list}": "Эмулятор AMPR убран: {list}",
  "Keep the AMPR emulator": "Оставить эмулятор AMPR",
  "An installed package reads with the console's own APR, so an AMPR emulator the game carries is left out and its asset packs unpacked. Keep them only for a package that needs them.": "Установленный пакет читает через собственный APR консоли, поэтому эмулятор AMPR из игры убирается, а её пакеты ресурсов распаковываются. Оставляйте их только для пакета, которому они нужны.",
- "left out the AMPR emulator and {rest}": "убран эмулятор AMPR и {rest}"
+ "left out the AMPR emulator and {rest}": "убран эмулятор AMPR и {rest}",
+ "Executables stay uncompressed": "Исполняемые файлы остаются несжатыми",
+ "Kraken packages install but do not start on the console yet. Choose Stored to play the game.": "Пакеты Kraken устанавливаются, но пока не запускаются на консоли. Чтобы играть, выберите «Без сжатия»."
 }

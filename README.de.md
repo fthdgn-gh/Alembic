@@ -25,8 +25,10 @@ WebDAV oder FTP lesen und dort speichern.
 Paketen laufen über ShadowMount+; Spiele, die den AMPR-Emulator brauchen,
 starten, sobald er hinzugefügt ist; Konsole und PC koppeln sich und wandeln
 füreinander um; **Installieren** übergibt ein Debug-Paket an den Installer der
-Konsole, auch Pakete, die Alembic aus einem Dump erstellt (unkomprimiert oder
-Kraken, mit einer erzeugten Debug-Lizenz, also ohne Schloss am Titel); eine
+Konsole, auch Pakete, die Alembic aus einem Dump oder Image erstellt (mit einer erzeugten
+Debug-Lizenz, also ohne Schloss am Titel; unkomprimierte starten, auch ein
+Spiel mit 35.000 Dateien; Kraken-Pakete lassen sich installieren, starten
+aber noch nicht); eine
 pausierte Umwandlung geht nach einem Update der Engine weiter; die Engine
 aktualisiert sich selbst aus einem Release (geladen über Payload Manager); die
 Konsolen-App startet aus ShadowMount+, startet die Engine und startet sie neu
@@ -88,10 +90,12 @@ mit einer Plakette **PS5** (weiß) oder **PS4** (schwarz).
 - **Byte-identisch** zu den Referenzwerkzeugen: exFAT, FFPKG und FFPFSC
   stimmen mit [PS5PKGTool](https://github.com/pearlxcore/PS5PKGTool) überein;
   FFPFS mit [MkPFS](https://github.com/PSBrew/MkPFS) (`pack folder --raw
-  --no-compress`); die FPKG-Ausgabe mit
+  --no-compress`); die FPKG-Ausgabe von `fpkg-build` mit
   [ProsperoPkgTool](https://github.com/pearlxcore/ProsperoPkgTool)
   (`img_create`, unkomprimiert oder `--compression kraken`, mit demselben
-  festen Seed); PS4-Pakete mit `pkg_build` von
+  festen Seed), während `convert` davon abweicht, wo die Konsole es braucht
+  (ein PlayGo-Chunk, ein unverschlüsseltes äußeres PFS, das NAPS-Layout und
+  die Inode-Tabelle, die die Konsole liest); PS4-Pakete mit `pkg_build` von
   [LibOrbisPkg](https://github.com/maxton/LibOrbisPkg), auch beim Neubau eines
   Pakets aus dem Projekt, das dessen `pkg_makegp4` extrahiert.
 - **LZ4-Asset-Pakete** für die PackedStdio-Laufzeit von drakmors

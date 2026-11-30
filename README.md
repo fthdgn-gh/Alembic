@@ -21,8 +21,9 @@ also be read from and saved to over SMB, NFS, WebDAV or FTP.
 packages run through ShadowMount+; games that need the AMPR emulator start
 once it is added; the console and a PC pair and convert for each other;
 **Install** hands a debug package to the console's installer, including
-packages Alembic builds from a dump (stored or Kraken, with a generated
-debug licence, so no lock on the title); a paused
+packages Alembic builds from a dump or an image (with a generated debug
+licence, so no lock on the title; stored ones start, a 35,000-file game
+included; Kraken ones install but do not start yet); a paused
 conversion carries on after the engine is updated; the engine updates
 itself from a release (loaded through Payload Manager); the console app
 starts from ShadowMount+, starts and restarts the engine, and drives a
@@ -79,10 +80,12 @@ and the app mark each game with a **PS5** (white) or **PS4** (black) pill.
 - **Byte-identical** to the reference tools: exFAT, FFPKG and FFPFSC match
   [PS5PKGTool](https://github.com/pearlxcore/PS5PKGTool); FFPFS matches
   [MkPFS](https://github.com/PSBrew/MkPFS) (`pack folder --raw
-  --no-compress`); FPKG output matches
+  --no-compress`); FPKG output of `fpkg-build` matches
   [ProsperoPkgTool](https://github.com/pearlxcore/ProsperoPkgTool)
   (`img_create`, stored or `--compression kraken`, with the same fixed
-  seed); PS4 packages match
+  seed), while `convert` departs from it where the console needs it (one
+  PlayGo chunk, an unencrypted outer PFS, the NAPS layout and inode table
+  the console reads); PS4 packages match
   [LibOrbisPkg](https://github.com/maxton/LibOrbisPkg)'s `pkg_build`, also
   when rebuilding a package from the project its `pkg_makegp4` extracts.
 - **LZ4 asset packs** for drakmor's [ampr_emu](https://github.com/drakmor/ampr_emu)

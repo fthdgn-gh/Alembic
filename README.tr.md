@@ -24,8 +24,10 @@ veya FTP üzerinden okunabilir ve oraya kaydedilebilir.
 FFPFSC imajları ShadowMount+ ile çalışıyor; AMPR öykünücüsü gereken oyunlar
 öykünücü eklenince açılıyor; konsol ve bir PC eşleşip birbiri için dönüştürme
 yapıyor; **Kur**, bir debug paketini konsolun yükleyicisine veriyor, buna
-Alembic'in bir dökümden oluşturduğu paketler de dahil (stored ya da Kraken,
-oluşturulan bir debug lisansıyla, yani oyunda kilit yok); duraklatılmış bir
+Alembic'in bir dökümden ya da imajdan oluşturduğu paketler de dahil
+(oluşturulan bir debug lisansıyla, yani oyunda kilit yok; stored paketler
+açılıyor, 35.000 dosyalı bir oyun da; Kraken paketleri kuruluyor ama henüz
+açılmıyor); duraklatılmış bir
 dönüştürme motor güncellendikten sonra devam ediyor; motor kendini bir
 sürümden güncelliyor (Payload Manager ile yüklenmiş hâlde); konsol uygulaması
 ShadowMount+'tan açılıyor, motoru başlatıp yeniden başlatıyor ve eşleştirilmiş
@@ -86,10 +88,12 @@ işaretler.
 - Referans araçlarla **bayt bayt aynı**: exFAT, FFPKG ve FFPFSC
   [PS5PKGTool](https://github.com/pearlxcore/PS5PKGTool) ile; FFPFS
   [MkPFS](https://github.com/PSBrew/MkPFS) (`pack folder --raw
-  --no-compress`) ile; FPKG çıktısı
+  --no-compress`) ile; `fpkg-build`'in FPKG çıktısı
   [ProsperoPkgTool](https://github.com/pearlxcore/ProsperoPkgTool)
   (`img_create`, stored ya da `--compression kraken`, aynı sabit seed ile)
-  ile; PS4 paketleri
+  ile, `convert` ise konsolun gerektirdiği yerlerde ondan ayrılır (tek bir
+  PlayGo parçası, şifrelenmemiş dış PFS, konsolun okuduğu NAPS düzeni ve
+  inode tablosu); PS4 paketleri
   [LibOrbisPkg](https://github.com/maxton/LibOrbisPkg)'nin `pkg_build`
   komutuyla aynıdır; bir paket, `pkg_makegp4` komutunun çıkardığı projeden
   yeniden oluşturulduğunda da.

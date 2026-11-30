@@ -232,7 +232,6 @@
  "Copying": "Másolás",
  "Copying image": "Image másolása",
  "Create": "Létrehozás",
- "Executables stay uncompressed; matches ProsperoPkgTool byte for byte": "A futtatható fájlok tömörítetlenek maradnak; bájtról bájtra megegyezik a ProsperoPkgTool működésével",
  "Kraken · smaller": "Kraken · kisebb",
  "Stored · fastest": "Tömörítetlen · leggyorsabb",
  "Alembic {version} on {engine} cannot make compressed packages: update it, or convert on this engine": "Az Alembic {version} ezen a motoron ({engine}) nem tud tömörített csomagokat készíteni: frissítsd, vagy végezd el az átalakítást ezen a motoron",
@@ -1035,5 +1034,7 @@
  "AMPR emulator left out: {list}": "AMPR-emulátor kihagyva: {list}",
  "Keep the AMPR emulator": "AMPR-emulátor megtartása",
  "An installed package reads with the console's own APR, so an AMPR emulator the game carries is left out and its asset packs unpacked. Keep them only for a package that needs them.": "A telepített csomag a konzol saját APR-jével olvas, ezért a játékban lévő AMPR-emulátor kimarad, az asset-csomagjai pedig kicsomagolódnak. Csak akkor tartsd meg őket, ha a csomagnak szüksége van rájuk.",
- "left out the AMPR emulator and {rest}": "az AMPR-emulátor kihagyva, valamint {rest}"
+ "left out the AMPR emulator and {rest}": "az AMPR-emulátor kihagyva, valamint {rest}",
+ "Executables stay uncompressed": "A futtatható fájlok tömörítetlenek maradnak",
+ "Kraken packages install but do not start on the console yet. Choose Stored to play the game.": "A Kraken csomagok telepíthetők, de a konzolon még nem indulnak el. A játékhoz válaszd a Tömörítetlen beállítást."
 }
