@@ -183,7 +183,7 @@ Result<std::vector<std::uint8_t>> http_get(const std::string& url, std::size_t m
 // the way the console's installer read one (2026-10-31, 2026-11-26): header
 // probes taking turns with one near the end, then everything in 18 MiB
 // ranges, two at once. Nothing installs.
-Status install_package(const std::string& uri, const std::string&, const std::string&) {
+Status install_package(const std::string& uri, const std::string&, const std::string&, const std::string&) {
     if (!std::getenv("ALEMBIC_FAKE_INSTALLER") || uri.rfind("http://127.0.0.1:", 0) != 0)
         return make_error(Errc::unsupported, "installing packages needs a PS5");
     const std::string rest = uri.substr(std::string("http://127.0.0.1:").size());

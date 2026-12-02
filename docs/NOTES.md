@@ -5090,6 +5090,21 @@ From a user's issue: four changes, each in the page and the app.
   before this with such folders (any game whose folder holds more than about
   900 long names) are missing files on the console.
 
+### 2026-12-02: the game's icon in the installer's download item
+
+- Owner: the download item showed no picture. `install_package` passed an
+  empty `icon_url`. Now every install (a package file, Install when done,
+  the streamed install, one built on another engine) serves the game's
+  icon0.png (`GameMetaCache::icon`) as `/pkg-source/<token>.png` beside
+  the package (`pkg_sources::add_icon`; a package the installer reads from
+  disk gets a token of its own; the last 16 kept) and passes
+  `http://127.0.0.1:<port>/pkg-source/<token>.png`, as ps5-web-file-manager
+  (src/pkg_installer.c) does. Test `pkg_sources_serve_icons`. Not tried on
+  the console yet.
+- The streamed install's steps are now "Planning the install" and "Hashing
+  for the installer" (owner: "Preparing the package" read as if a package
+  were written); earlier 0.8.0 builds' names map to the same steps.
+
 ## Next session
 
 **Settled (owner, 2026-10-22):**

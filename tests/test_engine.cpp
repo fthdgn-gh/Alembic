@@ -703,6 +703,31 @@ TEST_CASE(pkg_sources_serve_ranges) {
     CHECK(found);
 }
 
+// The game's icon for the installer's download item: beside a package's
+// token, or under one of its own; only to this console.
+TEST_CASE(pkg_sources_serve_icons) {
+    const std::vector<std::uint8_t> png = {0x89, 'P', 'N', 'G', 13, 10, 26, 10, 1, 2, 3};
+    std::string own = pkg_sources::add_icon(png);
+    CHECK_EQ(own.size(), std::size_t(32));
+    std::string beside = pkg_sources::add_icon(png, "feedfacefeedfacefeedfacefeedface");
+    CHECK(beside == "feedfacefeedfacefeedfacefeedface");
+    auto get = [](const std::string& name, const std::string& peer = "127.0.0.1") {
+        HttpRequest r;
+        r.method = "GET";
+        r.path = "/pkg-source/" + name + ".png";
+        r.peer = peer;
+        return pkg_sources::serve(r);
+    };
+    auto a = get(own);
+    CHECK(a.status == 200 && a.content_type == "image/png" && a.body == std::string(png.begin(), png.end()));
+    CHECK(get(beside).status == 200);
+    CHECK(get(own, "192.168.1.5").status == 403);
+    CHECK(get("0123").status == 404);
+    // Only the last 16 are kept.
+    for (int i = 0; i < 16; ++i) pkg_sources::add_icon(png);
+    CHECK(get(own).status == 404);
+}
+
 // The PFS window as the installer uses it: two ranges in flight, in order,
 // read while a slower build fills a window much smaller than the whole.
 TEST_CASE(engine_pfs_window_streams_in_order) {

@@ -475,6 +475,16 @@ Result<convert::Comparison> check_output(const std::string& input, const std::st
 }
 
 namespace {
+// The game's icon0.png for the installer's download item: its URL under the
+// package's token (or a token of its own), or "" when the game has none.
+std::string installer_icon(GameMetaCache& cache, const std::string& game, const std::string& token,
+                           const EngineConfig& config) {
+    auto png = cache.icon(game);
+    if (!png.ok() || png->empty()) return {};
+    return "http://127.0.0.1:" + std::to_string(config.http_port) + "/pkg-source/" +
+           pkg_sources::add_icon(std::move(*png), token) + ".png";
+}
+
 Status install_then_remove(const std::string& package, const EngineConfig& config, const ProgressFn& progress, JsonValue& r,
                            bool keep);
 Result<JsonValue> run_streamed_install(const JobSpec& spec, const std::string& input, const EngineConfig& config,
@@ -1078,13 +1088,14 @@ Result<JsonValue> run_install(const JobSpec& spec, const EngineConfig& config, c
     // The installer sees the console's own drives only: a package elsewhere
     // (a network server, a paired engine, a browser) goes over HTTP.
     const bool elsewhere = input.rfind("/peer/", 0) == 0 || netfs::Servers::handles(input) || convert::is_provided(input);
-    std::string uri = input;
+    std::string uri = input, token;
     if (spec.install_via == "http" || elsewhere) {
-        ALEMBIC_ASSIGN(std::string token, pkg_sources::add(input));
+        ALEMBIC_ASSIGN(token, pkg_sources::add(input));
         uri = "http://127.0.0.1:" + std::to_string(config.http_port) + "/pkg-source/" + token + ".pkg";
     }
+    const std::string icon = installer_icon(cache, input, token, config);
     if (progress) progress({"Handing it to the system installer", 0, 0});
-    ALEMBIC_TRY(platform::install_package(uri, content_id, title));
+    ALEMBIC_TRY(platform::install_package(uri, content_id, title, icon));
     JsonValue r = JsonValue::object();
     r.set("method", "handed to the system installer; it installs in the background (see Downloads)");
     if (uri != input) r.set("url", uri); // its requests: /api/pkg-sources
@@ -1212,10 +1223,8 @@ void report_streamed(JsonValue& r, const convert::Report& report, std::uint64_t 
 Result<JsonValue> run_streamed_install(const JobSpec& spec, const std::string& input, const EngineConfig& config,
                                        const ProgressFn& progress) {
     std::string title;
-    {
-        GameMetaCache cache(config.state_dir);
-        if (auto m = cache.meta(input); m.ok()) title = m->title;
-    }
+    GameMetaCache cache(config.state_dir);
+    if (auto m = cache.meta(input); m.ok()) title = m->title;
     std::uint64_t package_bytes = 0;
     ALEMBIC_ASSIGN(convert::Report report, build_streamed(spec, input, config, progress,
         [&](std::shared_ptr<const RandomAccess> package, const fpkg::build::StreamedPackage& plan,
@@ -1226,8 +1235,9 @@ Result<JsonValue> run_streamed_install(const JobSpec& spec, const std::string& i
                 ~Forget() { pkg_sources::remove(token); }
             } forget{token};
             const std::string uri = "http://127.0.0.1:" + std::to_string(config.http_port) + "/pkg-source/" + token + ".pkg";
+            const std::string icon = installer_icon(cache, input, token, config);
             if (progress && !progress({"Handing it to the system installer", 0, 0})) return make_error(Errc::cancelled, "cancelled");
-            ALEMBIC_TRY(platform::install_package(uri, plan.result.content_id, title));
+            ALEMBIC_TRY(platform::install_package(uri, plan.result.content_id, title, icon));
             return wait_for_installer(token, progress, "", healthy);
         }, package_bytes));
     JsonValue r = JsonValue::object();
@@ -1244,12 +1254,10 @@ Result<JsonValue> run_streamed_install(const JobSpec& spec, const std::string& i
 Result<JsonValue> run_remote_install(const JobSpec& spec, const std::string& input, const EngineConfig& config,
                                      const ProgressFn& progress) {
     std::string content_id, title;
-    {
-        GameMetaCache cache(config.state_dir);
-        if (auto m = cache.meta(input); m.ok()) {
-            content_id = m->content_id;
-            title = m->title;
-        }
+    GameMetaCache cache(config.state_dir);
+    if (auto m = cache.meta(input); m.ok()) {
+        content_id = m->content_id;
+        title = m->title;
     }
     ALEMBIC_ASSIGN(EngineConfig::ServedElsewhere served, config.serve_elsewhere(input, spec, progress));
     bool finished = false;
@@ -1267,8 +1275,9 @@ Result<JsonValue> run_remote_install(const JobSpec& spec, const std::string& inp
         ~Forget() { pkg_sources::remove(token); }
     } forget{token};
     const std::string uri = "http://127.0.0.1:" + std::to_string(config.http_port) + "/pkg-source/" + token + ".pkg";
+    const std::string icon = installer_icon(cache, input, token, config);
     if (progress && !progress({"Handing it to the system installer", 0, 0})) return make_error(Errc::cancelled, "cancelled");
-    ALEMBIC_TRY(platform::install_package(uri, content_id, title));
+    ALEMBIC_TRY(platform::install_package(uri, content_id, title, icon));
     ALEMBIC_TRY(wait_for_installer(token, progress, ""));
     finished = true;
     JsonValue r = JsonValue::object();
@@ -1331,8 +1340,9 @@ Status install_then_remove(const std::string& package, const EngineConfig& confi
         ~Forget() { pkg_sources::remove(token); }
     } forget{token};
     const std::string uri = "http://127.0.0.1:" + std::to_string(config.http_port) + "/pkg-source/" + token + ".pkg";
+    const std::string icon = installer_icon(cache, package, token, config);
     if (progress && !progress({"Handing it to the system installer", 0, 0})) return make_error(Errc::cancelled, "cancelled");
-    ALEMBIC_TRY(platform::install_package(uri, content_id, title));
+    ALEMBIC_TRY(platform::install_package(uri, content_id, title, icon));
     ALEMBIC_TRY(wait_for_installer(token, progress, " (the package stays: " + package + ")"));
     r.set("installed", true);
     if (keep) {

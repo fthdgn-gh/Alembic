@@ -364,7 +364,8 @@ int appinst_init() {
 
 } // namespace
 
-Status install_package(const std::string& path, const std::string& content_id, const std::string& title) {
+Status install_package(const std::string& path, const std::string& content_id, const std::string& title,
+                       const std::string& icon_url) {
     if (!appinst().initialize || !appinst().install_by_package)
         return make_error(Errc::unsupported, "the system installer is not available");
     int init = appinst_init();
@@ -381,7 +382,11 @@ Status install_package(const std::string& path, const std::string& content_id, c
     // package with 0x80b2150f (tried on a console, 2026-10-24).
     std::string uri = path.rfind("/data/", 0) == 0 ? "/user" + path : path;
     meta.uri = uri.c_str();
-    meta.ex_uri = meta.playgo_scenario_id = meta.icon_url = "";
+    meta.ex_uri = meta.playgo_scenario_id = "";
+    // The download item's picture: an http:// URL the installer fetches, as
+    // ps5-web-file-manager's src/pkg_installer.c (GPL-3.0-or-later) passes
+    // the package's icon from its own server; "" leaves it blank.
+    meta.icon_url = icon_url.c_str();
     meta.content_id = content_id.c_str();
     meta.content_name = name.c_str();
     PkgInfo info{};

@@ -17,6 +17,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace alembic::engine::pkg_sources {
 
@@ -28,8 +29,14 @@ Result<std::string> add(const std::string& path);
 // path in the report.
 Result<std::string> add_stream(std::shared_ptr<const RandomAccess> package, const std::string& label);
 
-// GET or HEAD /pkg-source/<token>.pkg, with Range. Only from this console
-// (127.0.0.1): the token is the only other guard.
+// A game's icon0.png for the installer's download item, served as
+// /pkg-source/<token>.png: under a package's token, or a new one (a package
+// the installer reads from disk has none). The last 16 are kept, apart from
+// the packages (the download list may ask again after an install).
+std::string add_icon(std::vector<std::uint8_t> png, const std::string& token = "");
+
+// GET or HEAD /pkg-source/<token>.pkg, with Range, or <token>.png. Only from
+// this console (127.0.0.1): the token is the only other guard.
 HttpResponse serve(const HttpRequest& request);
 
 // The last `n` requests for a source, in words (for an install's error and the log).

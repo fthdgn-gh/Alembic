@@ -38,6 +38,8 @@ constexpr std::size_t kSources = 16; // the oldest go beyond this
 
 std::mutex mutex;
 std::deque<std::shared_ptr<Source>> sources;
+constexpr std::size_t kIcons = 16;
+std::deque<std::pair<std::string, std::shared_ptr<const std::vector<std::uint8_t>>>> icons; // token, PNG
 
 std::string new_token() {
     std::uint8_t raw[16];
@@ -117,10 +119,34 @@ Result<std::string> add_stream(std::shared_ptr<const RandomAccess> package, cons
     return s->token;
 }
 
+std::string add_icon(std::vector<std::uint8_t> png, const std::string& token) {
+    const std::string t = token.empty() ? new_token() : token;
+    auto data = std::make_shared<const std::vector<std::uint8_t>>(std::move(png));
+    std::lock_guard<std::mutex> lock(mutex);
+    std::erase_if(icons, [&](const auto& e) { return e.first == t; });
+    icons.emplace_back(t, std::move(data));
+    while (icons.size() > kIcons) icons.pop_front();
+    return t;
+}
+
 HttpResponse serve(const HttpRequest& request) {
     if (request.peer != "127.0.0.1") return plain(403, "only for this console's installer");
     if (request.method != "GET" && request.method != "HEAD") return plain(405, "GET or HEAD");
     std::string name = request.path.substr(std::string("/pkg-source/").size());
+    if (name.size() > 4 && name.compare(name.size() - 4, 4, ".png") == 0) {
+        name.resize(name.size() - 4);
+        std::shared_ptr<const std::vector<std::uint8_t>> png;
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            for (const auto& [t, data] : icons)
+                if (t == name) png = data;
+        }
+        if (!png) return plain(404, "not found");
+        HttpResponse r;
+        r.content_type = "image/png";
+        r.body.assign(png->begin(), png->end()); // the server sends only the headers for HEAD
+        return r;
+    }
     if (name.size() < 4 || name.compare(name.size() - 4, 4, ".pkg") != 0) return plain(404, "not found");
     name.resize(name.size() - 4);
     std::shared_ptr<Source> s;
