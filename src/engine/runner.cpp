@@ -1444,6 +1444,28 @@ Result<JsonValue> run_job(const JobSpec& spec, const EngineConfig& config, const
     if (spec.kind == "serve_package") return run_serve_package(spec, config, progress);
     if (spec.kind == "ampr_emu") return run_ampr_emu(spec, config, progress);
     if (spec.kind == "copy" || spec.kind == "move") return run_transfer(spec, config, progress);
+    if (spec.kind == "case_scan") {
+        ALEMBIC_ASSIGN(convert::CaseScan scan,
+                       convert::case_scan(spec.input, spec.passcode.empty() ? std::string(32, '0') : spec.passcode, progress));
+        JsonValue r = JsonValue::object();
+        r.set("files_read", scan.files_read);
+        r.set("bytes_read", scan.bytes_read);
+        r.set("paths_checked", scan.paths_checked);
+        r.set("exact", scan.exact);
+        r.set("mismatches", static_cast<std::uint64_t>(scan.mismatches.size()));
+        JsonValue list = JsonValue::array();
+        for (std::size_t i = 0; i < scan.mismatches.size() && i < 2000; ++i) {
+            const convert::CaseMismatch& m = scan.mismatches[i];
+            JsonValue e = JsonValue::object();
+            e.set("wanted", m.wanted);
+            e.set("found", m.found);
+            e.set("source", m.source);
+            e.set("sources", static_cast<std::uint64_t>(m.sources));
+            list.push(std::move(e));
+        }
+        r.set("list", std::move(list));
+        return r;
+    }
     if (spec.kind == "compare") {
         ALEMBIC_ASSIGN(convert::Comparison cmp, check_output(spec.input, spec.output, spec.passcode.empty() ? std::string(32, '0') : spec.passcode,
                                                              config, progress));

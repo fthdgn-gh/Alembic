@@ -16,7 +16,7 @@ namespace {
 // Every step, in the order a job takes them.
 const std::vector<std::string>& catalogue() {
     static const std::vector<std::string> ids = {"wait",  "check",    "decrypt", "pictures", "pack",   "write", "compress",
-                                                 "packs", "compare",  "prepare", "prepare2", "send", "install", "delete", "hide"};
+                                                 "packs", "compare",  "case_scan", "prepare", "prepare2", "send", "install", "delete", "hide"};
     return ids;
 }
 
@@ -42,6 +42,7 @@ std::vector<std::string> plan_steps(const JobSpec& spec) {
     if (spec.kind == "install")
         return streamed_install(spec) ? std::vector<std::string>{"prepare", "prepare2", "install"} : std::vector<std::string>{"install"};
     if (spec.kind == "compare") return {"compare"};
+    if (spec.kind == "case_scan") return {"case_scan"};
     if (!spec.game.empty()) plan.push_back("wait");
     if (spec.decrypt_self) plan.push_back("decrypt");
     if (spec.bc1_pictures) plan.push_back("pictures");
@@ -69,6 +70,7 @@ std::string step_label(const std::string& id, const JobSpec& spec) {
     if (id == "send") return "Send the package";
     if (id == "hide") return "Hide the source";
     if (id == "compare") return spec.kind == "compare" ? "Compare" : "Compare with the source";
+    if (id == "case_scan") return "Check the names' letter case";
     if (id == "delete") return spec.install_after && !spec.delete_source ? "Delete the package" : "Delete the source";
     // write
     if (spec.kind == "copy") return "Copy";
@@ -110,6 +112,7 @@ std::optional<std::string> step_for_stage(const std::string& stage) {
         {"Verifying LZ4 packs", "packs"},
         {"Verifying zstd packs", "packs"},
         {"Comparing", "compare"},
+        {"Reading the game's strings", "case_scan"},
         {"Opening the game", "prepare"},
         {"Waiting for the other engine", "prepare"},
         {"Preparing the package (first pass)", "prepare"},

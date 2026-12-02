@@ -508,6 +508,10 @@ private:
             }
             return ampr_run_over();
         }
+        if (job.spec.kind == "case_scan" && job.state == JobState::done) {
+            const std::string n = std::to_string(job.result["mismatches"].integer());
+            return platform::notify(l10n::t("Checked {name}: {n} names differ only in case", {{"name", name}, {"n", n}}));
+        }
         if (job.spec.kind == "compare" && job.state == JobState::done) {
             const std::string differences = std::to_string(job.result["differences"].integer());
             return platform::notify(job.result["same"].boolean()
@@ -2863,6 +2867,14 @@ private:
             auto job = queue_.add(std::move(*spec));
             if (!job.ok()) return error(500, job.error().message);
             log_line("job " + std::to_string(job->id) + " (install) queued by " + r.peer + ": " + job->spec.input);
+            return json(201, job->to_json());
+        }
+        // Which paths the game names exist only with other letter case (convert::case_scan).
+        if (spec->kind == "case_scan") {
+            if (!queue) return json(200, spec->to_json());
+            auto job = queue_.add(std::move(*spec));
+            if (!job.ok()) return error(500, job.error().message);
+            log_line("job " + std::to_string(job->id) + " (case_scan) queued by " + r.peer + ": " + job->spec.input);
             return json(201, job->to_json());
         }
         if (spec->kind == "compare") {

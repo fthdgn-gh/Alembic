@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <map>
 #include <memory>
 #include <string>
 
@@ -210,4 +211,44 @@ TEST_CASE(convert_running_game_tree_is_read_briefly) {
     CHECK(!convert::run(game, tmp + "/out.exfat", convert::Format::exfat, options).ok());
     closing->store(false);
     REQUIRE_OK(convert::run(game, tmp + "/out.exfat", convert::Format::exfat, options));
+}
+
+// Paths the executables name that exist only with other letter case.
+TEST_CASE(convert_case_scan) {
+    std::string tmp = test::make_temp_dir();
+    std::string root = tmp + "/game";
+    for (const char* d : {"", "/sce_sys", "/data", "/data/textures", "/movies", "/Audio"}) test::make_dir(root + d);
+    test::write_file(root + "/sce_sys/param.json", {'{', '}'});
+    for (const char* f : {"/data/Foo.pak", "/data/textures/bar.dds", "/movies/intro.mp4", "/Audio/music.bnk"})
+        test::write_file(root + f, {1, 2, 3});
+    std::string ascii;
+    for (const char* s : {"/app0/Data/Foo.pak",       // folder differs
+                          "data/Foo.pak",             // exact
+                          "Textures\\BAR.dds",        // relative to a folder, file differs
+                          "app0:/sce_sys/param.json", // exact
+                          "audio/%s.bnk",             // a folder of a path made at run time
+                          "Audio/music.bnk",          // exact
+                          "nothing/here.dat"})        // not in the game at all
+        ascii += std::string(s) + '\0';
+    std::vector<std::uint8_t> eboot(ascii.begin(), ascii.end());
+    for (char c : std::string("Movies/Intro.mp4")) { // UTF-16
+        eboot.push_back(static_cast<std::uint8_t>(c));
+        eboot.push_back(0);
+    }
+    eboot.insert(eboot.end(), {0, 0});
+    test::write_file(root + "/eboot.bin", eboot);
+    test::write_file(root + "/data/levels.json", {'"', 'D', 'A', 'T', 'A', '/', 'f', 'o', 'o', '.', 'p', 'a', 'k', '"'});
+
+    auto scan = convert::case_scan(root);
+    REQUIRE_OK(scan);
+    std::map<std::string, std::string> got;
+    for (const auto& m : scan->mismatches) got[m.wanted] = m.found;
+    CHECK_EQ(got.size(), std::size_t(5));
+    CHECK(got["Data/Foo.pak"] == "data/Foo.pak");
+    CHECK(got["Textures/BAR.dds"] == "data/textures/bar.dds");
+    CHECK(got["audio/"] == "Audio/");
+    CHECK(got["Movies/Intro.mp4"] == "movies/intro.mp4");
+    CHECK(got["DATA/foo.pak"] == "data/Foo.pak");
+    CHECK_EQ(scan->files_read, std::uint64_t(3)); // eboot.bin and the two .json
+    CHECK(scan->exact >= 3);
 }

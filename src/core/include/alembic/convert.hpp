@@ -221,4 +221,28 @@ Comparison compare_digests(const std::vector<FileDigest>& a, const std::vector<F
 std::string digests_to_text(const std::vector<FileDigest>& list);
 Result<std::vector<FileDigest>> digests_from_text(const std::string& text);
 
+// Paths a game names that exist in it only with other letter case. An image
+// (exFAT) finds them whatever their case; a file system that compares names
+// exactly does not. Strings are taken from the executables (eboot.bin,
+// .prx, .sprx, .elf) and small text files (.json, .xml, .ini, ...), ASCII
+// and UTF-16; '\\' is read as '/', and "/app0/", "app0:/" and the like are
+// dropped. A string is looked up whole and by its last one to three parts
+// (a path relative to some folder), and its folders one by one (a path put
+// together at run time). Paths built from pieces elsewhere are not found.
+struct CaseMismatch {
+    std::string wanted; // as the game names it
+    std::string found;  // a path of the game that matches it ignoring case
+    std::string source; // the file it was named in (the first)
+    std::uint32_t sources = 0;
+};
+struct CaseScan {
+    std::uint64_t files_read = 0;
+    std::uint64_t bytes_read = 0;
+    std::uint64_t paths_checked = 0; // strings that looked like paths
+    std::uint64_t exact = 0;         // of those, found with the same case
+    std::vector<CaseMismatch> mismatches;
+};
+Result<CaseScan> case_scan(const std::string& path, const std::string& passcode = std::string(32, '0'),
+                           const ProgressFn& progress = {});
+
 } // namespace alembic::convert

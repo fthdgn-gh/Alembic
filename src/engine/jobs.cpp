@@ -105,8 +105,9 @@ Result<JobSpec> JobSpec::from_json(const JsonValue& j) {
     JobSpec s;
     s.kind = j["kind"].str("convert");
     if (s.kind != "convert" && s.kind != "copy" && s.kind != "move" && s.kind != "install" && s.kind != "ampr_emu" && s.kind != "compare" &&
-        s.kind != "serve_package")
-        return make_error(Errc::invalid_argument, "kind must be convert, copy, move, install, ampr_emu, compare or serve_package");
+        s.kind != "case_scan" && s.kind != "serve_package")
+        return make_error(Errc::invalid_argument,
+                          "kind must be convert, copy, move, install, ampr_emu, compare, case_scan or serve_package");
     s.input = j["input"].str();
     s.output = j["output"].str();
     s.output_dir = j["output_dir"].str();

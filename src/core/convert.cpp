@@ -15,6 +15,9 @@
 #include "alembic/thread_pool.hpp"
 
 #include <algorithm>
+#include <cctype>
+#include <map>
+#include <set>
 #include <atomic>
 #include <chrono>
 #include <mutex>
@@ -988,6 +991,191 @@ Result<std::vector<FileDigest>> digests_from_text(const std::string& text) {
         out.push_back(std::move(f));
     }
     std::sort(out.begin(), out.end(), [](const FileDigest& x, const FileDigest& y) { return x.path < y.path; });
+    return out;
+}
+
+} // namespace alembic::convert
+
+namespace alembic::convert {
+
+namespace {
+
+std::string ascii_lower(std::string s) {
+    for (char& c : s)
+        if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+    return s;
+}
+
+bool ends_with_icase(const std::string& name, std::string_view ext) {
+    return name.size() >= ext.size() && ascii_lower(name.substr(name.size() - ext.size())) == ext;
+}
+
+// Which files' strings are read: executables whatever their size, text
+// files up to 8 MiB.
+bool case_scan_source(const std::string& path, std::uint64_t size) {
+    const std::string name = path.substr(path.rfind('/') + 1);
+    if (ascii_lower(name) == "eboot.bin") return true;
+    for (std::string_view ext : {".prx", ".sprx", ".elf", ".self"})
+        if (ends_with_icase(name, ext)) return true;
+    if (size > (8u << 20)) return false;
+    for (std::string_view ext : {".json", ".xml", ".ini", ".cfg", ".conf", ".config", ".txt", ".lua", ".csv",
+                                 ".yaml", ".yml", ".toml", ".lst", ".list", ".manifest", ".js", ".html", ".plist"})
+        if (ends_with_icase(name, ext)) return true;
+    return false;
+}
+
+// Printable runs of at least 4 characters, ASCII and UTF-16LE.
+template <typename F>
+void each_string(const std::vector<std::uint8_t>& data, F&& f) {
+    auto printable = [](std::uint8_t c) { return c >= 0x20 && c < 0x7F; };
+    std::string run;
+    for (std::uint8_t c : data) {
+        if (printable(c)) {
+            run += static_cast<char>(c);
+            continue;
+        }
+        if (run.size() >= 4) f(run);
+        run.clear();
+    }
+    if (run.size() >= 4) f(run);
+    // UTF-16: the last letter of an ASCII string before it and that
+    // string's 0 look like one more character, so each run is also tried
+    // without its first.
+    auto wide = [&](const std::string& r) {
+        if (r.size() < 4) return;
+        f(r);
+        if (r.size() > 4) f(r.substr(1));
+    };
+    for (std::size_t start : {std::size_t(0), std::size_t(1)}) {
+        run.clear();
+        for (std::size_t i = start; i + 1 < data.size(); i += 2) {
+            if (printable(data[i]) && data[i + 1] == 0) {
+                run += static_cast<char>(data[i]);
+                continue;
+            }
+            wide(run);
+            run.clear();
+        }
+        wide(run);
+    }
+}
+
+// The path-like pieces of a string, cleaned: '\\' as '/', no app0 prefix,
+// no "./", nothing from a '%' (a format) on.
+template <typename F>
+void each_path(const std::string& s, F&& f) {
+    std::string token;
+    auto flush = [&] {
+        std::string t = token;
+        token.clear();
+        if (auto pct = t.find('%'); pct != std::string::npos) t.resize(pct);
+        for (char& c : t)
+            if (c == '\\') c = '/';
+        for (std::string_view prefix : {"/app0/", "app0:/", "app0/", "/hostapp/", "hostapp/", "/data/", "./"})
+            if (t.rfind(prefix, 0) == 0) t = t.substr(prefix.size());
+        while (!t.empty() && t.front() == '/') t.erase(t.begin());
+        std::string clean;
+        for (char c : t)
+            if (!(c == '/' && !clean.empty() && clean.back() == '/')) clean += c;
+        t = clean;
+        if (t.size() < 3) return;
+        bool letter = false;
+        for (char c : t) letter |= (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+        if (!letter) return;
+        const std::string last = t.substr(t.rfind('/') + 1);
+        const std::size_t dot = last.rfind('.');
+        bool ext = dot != std::string::npos && dot > 0 && last.size() - dot - 1 >= 1 && last.size() - dot - 1 <= 5;
+        if (ext)
+            for (std::size_t i = dot + 1; i < last.size(); ++i) ext &= std::isalnum(static_cast<unsigned char>(last[i])) != 0;
+        if (t.find('/') == std::string::npos && !ext) return;
+        f(t);
+    };
+    for (char c : s) {
+        if (std::string_view(" \t\"',;=<>()[]{}|*?:!").find(c) != std::string_view::npos && !(c == ':' && token == "app0")) {
+            flush();
+            continue;
+        }
+        token += c;
+    }
+    flush();
+}
+
+} // namespace
+
+Result<CaseScan> case_scan(const std::string& path, const std::string& passcode, const ProgressFn& progress) {
+    GameFiles g;
+    ALEMBIC_TRY(open_game_files(path, passcode, g));
+    // Every file and folder, by their last 1-3 parts and whole: the exact
+    // names, and lower-cased with one real path each.
+    std::set<std::string> exact;
+    std::map<std::string, std::string> lower;
+    std::set<std::string> folders_exact;
+    std::map<std::string, std::string> folders_lower;
+    auto add = [&](const std::string& p) {
+        std::vector<std::size_t> slashes;
+        for (std::size_t i = 0; i < p.size(); ++i)
+            if (p[i] == '/') slashes.push_back(i);
+        exact.insert(p);
+        lower.emplace(ascii_lower(p), p);
+        for (std::size_t k = 0; k < std::min<std::size_t>(3, slashes.size()); ++k) {
+            std::string tail = p.substr(slashes[slashes.size() - 1 - k] + 1);
+            exact.insert(tail);
+            lower.emplace(ascii_lower(tail), p);
+        }
+        for (std::size_t s : slashes) {
+            std::string folder = p.substr(0, s);
+            if (folders_exact.insert(folder).second) folders_lower.emplace(ascii_lower(folder), folder);
+        }
+    };
+    std::uint64_t total = 0;
+    for (auto& [p, node] : g.files) {
+        add(p);
+        if (case_scan_source(p, node->size)) total += node->size;
+    }
+
+    CaseScan out;
+    std::map<std::string, std::size_t> reported; // wanted -> index in out.mismatches
+    auto report = [&](const std::string& wanted, const std::string& found, const std::string& source) {
+        auto [it, fresh] = reported.emplace(wanted, out.mismatches.size());
+        if (fresh) out.mismatches.push_back({wanted, found, source, 1});
+        else if (out.mismatches[it->second].source != source) ++out.mismatches[it->second].sources;
+    };
+    std::uint64_t done = 0;
+    for (auto& [p, node] : g.files) {
+        if (!case_scan_source(p, node->size)) continue;
+        if (progress && !progress({"Reading the game's strings", done, total})) return make_error(Errc::cancelled, "cancelled");
+        ALEMBIC_ASSIGN(auto file, g.tree->open(*node));
+        std::vector<std::uint8_t> data(static_cast<std::size_t>(node->size));
+        ALEMBIC_TRY(file->read_at(0, data));
+        done += node->size;
+        ++out.files_read;
+        out.bytes_read += node->size;
+        std::set<std::string> seen; // each path once per file
+        each_string(data, [&](const std::string& s) {
+            each_path(s, [&](const std::string& t) {
+                if (!seen.insert(t).second) return;
+                ++out.paths_checked;
+                if (exact.count(t) || folders_exact.count(t)) {
+                    ++out.exact;
+                    return;
+                }
+                const std::string key = ascii_lower(t);
+                if (auto it = lower.find(key); it != lower.end()) return report(t, it->second, p);
+                if (auto it = folders_lower.find(key); it != folders_lower.end()) return report(t, it->second + "/", p);
+                // Its folders, from the top: the first that differs only in case.
+                for (std::size_t s = t.find('/'); s != std::string::npos; s = t.find('/', s + 1)) {
+                    const std::string folder = t.substr(0, s);
+                    if (folders_exact.count(folder)) continue;
+                    if (auto it = folders_lower.find(ascii_lower(folder)); it != folders_lower.end())
+                        report(folder + "/", it->second + "/", p);
+                    break;
+                }
+            });
+        });
+    }
+    if (progress) progress({"Reading the game's strings", done, total});
+    std::sort(out.mismatches.begin(), out.mismatches.end(),
+              [](const CaseMismatch& a, const CaseMismatch& b) { return a.wanted < b.wanted; });
     return out;
 }
 

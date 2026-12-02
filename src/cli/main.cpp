@@ -124,6 +124,9 @@ void usage() {
         "        write one file of any input to <out> (default: standard output)\n"
         "  lz4-info <input>\n"
         "        summarise the LZ4 pack set of a folder or image\n"
+        "  case-scan <input> [--passcode P]\n"
+        "        list the paths a game's executables and text files name that exist in it only\n"
+        "        with other letter case (an image finds them; an exact file system does not)\n"
         "  same <a> <b> [--passcode P]\n"
         "        compare the files of two inputs byte for byte (LZ4- and zstd-packed inputs are\n"
         "        unpacked first; ampr_emu.index is ignored)\n"
@@ -789,6 +792,23 @@ int cmd_same(const Args& args) {
     return differences == 0 ? 0 : 1;
 }
 
+int cmd_case_scan(const Args& args) {
+    if (args.positional.size() != 1) return usage(), 2;
+    ProgressPrinter printer;
+    auto result = convert::case_scan(args.positional[0], args.get("--passcode").value_or(std::string(32, '0')),
+                                     printer.callback());
+    printer.done();
+    if (!result.ok()) return fail(result.error());
+    for (const convert::CaseMismatch& m : result->mismatches)
+        std::printf("%s\t-> %s\t(in %s%s)\n", m.wanted.c_str(), m.found.c_str(), m.source.c_str(),
+                    m.sources > 1 ? (" and " + std::to_string(m.sources - 1) + " more").c_str() : "");
+    std::printf("%llu files read (%llu bytes), %llu paths named, %llu found as named, %zu only with other case\n",
+                static_cast<unsigned long long>(result->files_read), static_cast<unsigned long long>(result->bytes_read),
+                static_cast<unsigned long long>(result->paths_checked), static_cast<unsigned long long>(result->exact),
+                result->mismatches.size());
+    return result->mismatches.empty() ? 0 : 1;
+}
+
 int cmd_lz4_info(const Args& args) {
     if (args.positional.size() != 1) return usage(), 2;
     auto input = convert::open(args.positional[0], args.get("--passcode").value_or(std::string(32, '0')));
@@ -1190,6 +1210,7 @@ int main(int argc, char** argv) {
     if (command == "zstd-verify") return cmd_zstd_verify(parse(argc, argv, {}));
     if (command == "zstd-info") return cmd_zstd_info(parse(argc, argv, {}));
     if (command == "same") return cmd_same(parse(argc, argv, {}));
+    if (command == "case-scan") return cmd_case_scan(parse(argc, argv, {}));
     if (command == "ls") return cmd_ls(parse(argc, argv, {}));
     if (command == "fpkg-build") return cmd_fpkg_build(parse(argc, argv, {"--overwrite", "--no-fake-sign"}));
     if (command == "cat") return cmd_cat(parse(argc, argv, {}));
