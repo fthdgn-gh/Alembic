@@ -21,6 +21,7 @@ Ported files say where they come from in their header comment.
 | [ps5-payload-dev/ftpsrv](https://github.com/ps5-payload-dev/ftpsrv) | GPL-3.0 | turning an encrypted SELF back into its ELF: the SELF layout parsing and ELF assembly (`src/core/self_extract.cpp`, from `self.c`), and the PS5 self-pager segment decryptor with its per-firmware pager-table offsets (`src/engine/selfdump_ps5.cpp`, from `self-prospero.c`, itself derived from idlesauce/ps5-self-pager) |
 | [EchoStretch/ps5-app-dumper](https://github.com/EchoStretch/ps5-app-dumper) | GPL-3.0-or-later (per-file notices) | the SELF layout a dumped game's executables get (`fself::Style::elf2fself` in `src/core/fself.cpp`, from `source/elf2fself.c`); checked against it by `tools/fself-oracle` |
 | [SadykovIV/PS4pkg_to_ffpfsc](https://github.com/SadykovIV/PS4pkg_to_ffpfsc) at `e9713b5` | GPL-3.0 | the `sce_sys/param.json` a PS4 game's images get (`sfo::ps4_param_json` in `src/core/sfo.cpp`), ported from `tools/ps4ffpsc/ps4ffpsc/sfo.py` (`build_param_json`, `choose_title`, the TITLE_NN locale order) |
+| [SvenGDK/LibProsperoPKG](https://github.com/SvenGDK/LibProsperoPKG) at `748eabf` | GPL-3.0 | a PS5 game's `sce_sys/keystone` made from the passcode (`fpkg::ps4::create_keystone_ps5` in `src/core/fpkg_ps4_keys.cpp`), from `Util/Crypto.cs` `CreateKeystone`; its two keys are read from that commit's `Util/Keys.cs`, downloaded and checked by SHA-256, never part of Alembic |
 | [TweetNaCl](https://tweetnacl.cr.yp.to) (Bernstein, Janssen, Lange, Schwabe et al.) | public domain | X25519 for pairing engines (`src/engine/keys.cpp`): the field arithmetic and ladder of `crypto_scalarmult` |
 | .NET runtime (`string.ToLowerInvariant`) | MIT | the lower-case mapping in `src/core/data/lowercase_table.inc`, generated from .NET 10 |
 
@@ -97,7 +98,7 @@ or in Alembic's binaries.
 
 | Project | License | Use |
 | --- | --- | --- |
-| [SvenGDK/LibProsperoPKG](https://github.com/SvenGDK/LibProsperoPKG) | GPL-3.0 | `tools/pkg-oracle` builds and extracts test packages with it |
+| [SvenGDK/LibProsperoPKG](https://github.com/SvenGDK/LibProsperoPKG) | GPL-3.0 | `tools/pkg-oracle` builds and extracts test packages with it; the release build downloads its `Util/Keys.cs` (pinned) for the app package's keystone |
 | pearlxcore/PS5PKGTool, pearlxcore/ProsperoPkgTool, drakmor/ampr_emu | as above | `tools/oracle/compare.sh` compares Alembic's output with theirs |
 | [zlib](https://zlib.net) | zlib | linked for PFSC compression and CRC-32 |
 | drakmor/ampr_emu `tools/ampr_pack.py` | GPL-3.0 | `tools/lz4-oracle/compare.sh` packs and verifies with it |

@@ -46,6 +46,16 @@ struct Keys {
 };
 // Reads Keys.cs, checking it is the pinned file (SHA-256 above).
 Result<Keys> load_keys(const std::string& keys_cs_path);
+
+// A PS5 game's sce_sys/keystone from the package passcode, for a game that
+// has none (an app of our own): LibProsperoPKG's Crypto.CreateKeystone,
+// version 3 of the PS4 one below, with the two keys of its Util/Keys.cs
+// (keystone_hmac_key_ps5, keystone_mac_data_ps5) at commit
+// 748eabf1b7d17819528cabf367d8e27109d8fce3, checked by this SHA-256. That
+// file derives from LibOrbisPkg's; the PS5 values came in LibProsperoPKG's
+// first commit with no source named. Downloaded, never committed.
+inline constexpr const char* kKeystoneKeysFileSha256 = "b22c0e64bf2269371c0e867145bd0103ca46b36102717c61789b95680991db10";
+Result<std::vector<std::uint8_t>> create_keystone_ps5(const std::string& keys_cs_path, const std::string& passcode);
 // Parses the text of Keys.cs (no hash check).
 Result<Keys> parse_keys(std::string_view text);
 

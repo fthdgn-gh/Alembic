@@ -154,6 +154,10 @@ ve aynı şekilde çalışır.
    kopyalayın (ya da `alembic-app-<version>.zip` dosyasını oraya açın:
    `PPSA99594` klasörü). Simgesi, ShadowMount+'ın bir sonraki taramasından
    sonra ana ekranda görünür.
+3. **Paket olarak** (deneysel), sahte paketleri kurabilen bir konsolda:
+   sürümlerden `alembic-app-<version>.pkg` dosyasını herhangi bir oyun gibi
+   kurun (örneğin Alembic'in kendi **Kur** komutuyla). Güncellemeleri kurulu
+   paketi değil imajı değiştirir: yeni paketi elle kurun.
 
 Uygulamayı açın. Yanıt veren bir motor yoksa kendi motorunu 9021 numaralı
 porttaki ELF yükleyicisine gönderir (motoru olmayan bir uygulama, önce kendi

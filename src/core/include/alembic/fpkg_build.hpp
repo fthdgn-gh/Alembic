@@ -399,6 +399,10 @@ struct PackageOptions {
     // DRM 0x10, content type 0x20, as PS5 fake packages carry); without it the
     // package has none and its title shows a lock on the console.
     std::string license_keys_file;
+    // LibProsperoPKG's Util/Keys.cs (fpkg_ps4.hpp, create_keystone_ps5): a game
+    // without sce_sys/keystone gets one made from the passcode; without it,
+    // such a game is refused.
+    std::string keystone_keys_file;
     // Raw ELF modules packed as fake-SELFs, as img_create does unless --no_fself.
     bool fake_sign = true;
     // When set, the SI segment (the last, a small ZIP) goes into this file and
@@ -432,6 +436,7 @@ struct PackageOptions {
 };
 struct PackageResult {
     bool generated_license = false; // the game had none: a debug licence was made
+    bool generated_keystone = false; // the game had none: one was made from the passcode
     std::string content_id;
     std::uint64_t package_length = 0; // with the SI, also when it went into si_path
     std::uint64_t si_offset = 0;       // where the SI starts (the split app.pkg's size)

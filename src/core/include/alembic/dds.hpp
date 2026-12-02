@@ -43,6 +43,11 @@ std::vector<std::uint8_t> encode_bc1(const png::Image& image, unsigned threads =
 // header with BC1's format (sRGB kept) and linear size.
 Result<std::vector<std::uint8_t>> bc1_like(Bytes bc7_header, const png::Image& image, unsigned threads = 0);
 
+// A single-level BC1 DDS of `image` with a header of its own (DX10,
+// BC1_UNORM): for a PNG with no DDS beside it (an app of our own); sides
+// must be multiples of 4.
+Result<std::vector<std::uint8_t>> bc1_dds(const png::Image& image, unsigned threads = 0);
+
 // Whether a tree path is one of the pictures this changes: sce_sys/pic<N>.dds
 // (any case), not icon0.dds or any other.
 bool is_picture_path(std::string_view game_relative_path);

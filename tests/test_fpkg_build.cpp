@@ -209,6 +209,7 @@ TEST_CASE(fpkg_resume_matches_uninterrupted) {
 #include "alembic/crypto.hpp"
 #include "alembic/fpkg.hpp"
 #include "alembic/fpkg_inner.hpp"
+#include "alembic/fpkg_ps4.hpp"
 #include "alembic/fpkg_install.hpp"
 #include "alembic/bytes.hpp"
 
@@ -731,4 +732,49 @@ TEST_CASE(fpkg_keeps_trophy_and_uds_inside) {
     auto plain = inner_paths(tmp + "/img_create.pkg");
     CHECK(!plain.empty());
     CHECK(!has(plain, "/sce_sys/trophy2/trophy00.ucp"));
+}
+
+// An app of our own: no keystone (made from the passcode with LibProsperoPKG's
+// keys) and only icon0.png (icon0.dds made from it).
+TEST_CASE(fpkg_app_without_keystone_or_dds) {
+    std::string keys = keys_folder();
+    const std::string keystone_keys = test::source_dir() + "/.refs/LibProsperoPKG-sven/src/LibProsperoPkg/Util/Keys.cs";
+    if (keys.empty() || !is_regular_file(keystone_keys)) {
+        std::puts("  (skipped: no ProsperoPkgTool keys or LibProsperoPKG Keys.cs in .refs)");
+        return;
+    }
+    // The keystone: "keystone", version 3, then two HMACs; the same every time.
+    auto ks = fpkg::ps4::create_keystone_ps5(keystone_keys, std::string(32, '0'));
+    REQUIRE_OK(ks);
+    CHECK_EQ(ks->size(), std::size_t(96));
+    CHECK(std::memcmp(ks->data(), "keystone\x03\x00\x01", 11) == 0);
+    auto again = fpkg::ps4::create_keystone_ps5(keystone_keys, std::string(32, '0'));
+    REQUIRE_OK(again);
+    CHECK(*ks == *again);
+    auto other = fpkg::ps4::create_keystone_ps5(keystone_keys, std::string(32, '1'));
+    REQUIRE_OK(other);
+    CHECK(*ks != *other);
+    // Another file than the pinned one is refused.
+    CHECK(!fpkg::ps4::create_keystone_ps5(keys + "/passcode.bin", std::string(32, '0')).ok());
+
+    std::string tmp = test::make_temp_dir();
+    std::string game = make_package_game(tmp);
+    std::remove((game + "/sce_sys/keystone").c_str());
+    // A 4x4 PNG (RGB, no filter): the smallest the DDS encoder takes.
+    const std::vector<std::uint8_t> png = {
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x04,
+        0x00, 0x00, 0x00, 0x04, 0x08, 0x02, 0x00, 0x00, 0x00, 0x26, 0x93, 0x09, 0x29, 0x00, 0x00, 0x00, 0x10, 0x49, 0x44, 0x41,
+        0x54, 0x78, 0x9C, 0x63, 0x38, 0xA1, 0xA1, 0x01, 0x47, 0x0C, 0xC4, 0x71, 0x00, 0xD1, 0x43, 0x11, 0x81, 0x48, 0xD2, 0xC1,
+        0xEB, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82};
+    test::write_file(game + "/sce_sys/icon0.png", png);
+    convert::Options o = package_options(keys, 2);
+    // Without the keystone keys: refused, saying how to get one.
+    CHECK(!convert::run(game, tmp + "/app.pkg", convert::Format::fpkg, o).ok());
+    o.fpkg.keystone_keys_file = keystone_keys;
+    auto report = convert::run(game, tmp + "/app.pkg", convert::Format::fpkg, o);
+    REQUIRE_OK(report);
+    auto in = convert::open(tmp + "/app.pkg");
+    REQUIRE_OK(in);
+    CHECK(tree::find(in->tree->root(), "sce_sys/keystone") != nullptr);
+    CHECK(tree::find(in->tree->root(), "sce_sys/icon0.dds") != nullptr);
 }

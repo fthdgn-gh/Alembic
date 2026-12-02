@@ -113,6 +113,30 @@ Result<Keys> load_keys(const std::string& keys_cs_path) {
     return parse_keys(std::string_view(reinterpret_cast<const char*>(data.data()), data.size()));
 }
 
+Result<std::vector<std::uint8_t>> create_keystone_ps5(const std::string& keys_cs_path, const std::string& passcode) {
+    auto file = File::open(keys_cs_path, File::Mode::read);
+    if (!file.ok()) return make_error(Errc::invalid_argument, "missing LibProsperoPKG's key file " + keys_cs_path);
+    ALEMBIC_ASSIGN(std::uint64_t size, file->size());
+    if (size > 1024 * 1024) return invalid("the file is too large");
+    std::vector<std::uint8_t> data(static_cast<std::size_t>(size));
+    ALEMBIC_TRY(file->read_at(0, data));
+    if (alembic::Sha256::hex(crypto::sha256(Bytes(data.data(), data.size()))) != kKeystoneKeysFileSha256)
+        return make_error(Errc::invalid_data, "the keystone key file " + keys_cs_path + " is not the expected one (SHA-256 differs)");
+    const std::string_view text(reinterpret_cast<const char*>(data.data()), data.size());
+    ALEMBIC_ASSIGN(auto hmac, named_array(text, "keystone_hmac_key_ps5", 32));
+    ALEMBIC_ASSIGN(auto mac, named_array(text, "keystone_mac_data_ps5", 32));
+    // "keystone", version 3 (u16), then 0x01, zero to 0x20; the passcode's
+    // HMAC at 0x20; the HMAC of those 0x40 bytes at 0x40.
+    std::vector<std::uint8_t> out = {'k', 'e', 'y', 's', 't', 'o', 'n', 'e', 0x03, 0x00, 0x01};
+    out.resize(32, 0);
+    crypto::Digest fingerprint = crypto::hmac_sha256(Bytes(hmac.data(), hmac.size()),
+                                                     Bytes(reinterpret_cast<const std::uint8_t*>(passcode.data()), passcode.size()));
+    out.insert(out.end(), fingerprint.begin(), fingerprint.end());
+    crypto::Digest final_mac = crypto::hmac_sha256(Bytes(mac.data(), mac.size()), Bytes(out.data(), out.size()));
+    out.insert(out.end(), final_mac.begin(), final_mac.end());
+    return out;
+}
+
 std::vector<std::uint8_t> create_keystone(const Keys& keys, const std::string& passcode) {
     static const std::uint8_t kHeader[32] = {'k', 'e', 'y', 's', 't', 'o', 'n', 'e', 0x02, 0x00, 0x01};
     crypto::Digest fingerprint = crypto::hmac_sha256(

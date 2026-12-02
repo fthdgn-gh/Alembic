@@ -763,6 +763,7 @@ Result<Report> run(const std::string& input_path, const std::string& output, For
                         "built a debug package from the file tree";
         report.detail = r.content_id;
         report.warnings.insert(report.warnings.end(), r.warnings.begin(), r.warnings.end());
+        if (r.generated_keystone) report.warnings.push_back("the game had no sce_sys/keystone; one was made from the passcode");
         report.fake_signed = std::move(r.fake_signed);
         return report;
     }

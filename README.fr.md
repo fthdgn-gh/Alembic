@@ -156,6 +156,11 @@ page affichent les mêmes choses et fonctionnent de la même façon.
    `/data/homebrew/` (ou décompressez-y `alembic-app-<version>.zip` : le
    dossier `PPSA99594`). Sa vignette apparaît sur l'écran d'accueil après le
    prochain scan de ShadowMount+.
+3. **Comme paquet** (expérimental), sur une console qui installe les
+   paquets factices : installez `alembic-app-<version>.pkg` depuis les versions
+   publiées comme n'importe quel jeu (par exemple avec **Installer** d'Alembic
+   lui-même). Ses mises à jour remplacent l'image, pas un paquet installé :
+   installez le nouveau paquet à la main.
 
 Lancez-la. Si aucun moteur ne répond, elle envoie le sien au chargeur ELF sur
 le port 9021 (une application qui n'en contient pas télécharge d'abord le

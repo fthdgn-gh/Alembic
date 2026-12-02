@@ -141,6 +141,10 @@ The app and the page show the same things and work the same way.
    `alembic-app-<version>.ffpkg` from the releases to `/data/homebrew/` (or
    unzip `alembic-app-<version>.zip` there: the `PPSA99594` folder). Its tile
    shows up on the home screen after ShadowMount+'s next scan.
+3. **As a package** (experimental), on a console that installs fake
+   packages: install `alembic-app-<version>.pkg` from the releases like any
+   game (with Alembic's own **Install**, for example). Its updates replace the
+   image, not an installed package: install the new package by hand.
 
 Start it. When no engine answers, it sends its own to the ELF loader on port
 9021 (an app without one downloads the engine of its own version from the

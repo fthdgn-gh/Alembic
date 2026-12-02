@@ -157,6 +157,11 @@ dasselbe und funktionieren gleich.
    entpacke `alembic-app-<version>.zip` dorthin: den Ordner `PPSA99594`). Ihre
    Kachel erscheint nach dem nächsten Scan von ShadowMount+ auf dem
    Startbildschirm.
+3. **Als Paket** (experimentell), auf einer Konsole, die Fake-Pakete
+   installiert: Installiere `alembic-app-<version>.pkg` aus den Releases wie
+   jedes Spiel (zum Beispiel mit **Installieren** in Alembic selbst). Seine
+   Updates ersetzen das Image, nicht ein installiertes Paket: Installiere das
+   neue Paket von Hand.
 
 Starte sie. Wenn keine Engine antwortet, sendet sie ihre eigene an den
 ELF-Loader auf Port 9021 (eine App ohne eigene Engine lädt zuerst die Engine

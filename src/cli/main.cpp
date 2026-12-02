@@ -110,6 +110,8 @@ void usage() {
         "        Kraken, as ProsperoPkgTool img_create --compression kraken (default stored).\n"
         "        --ps4-keys FILE (LibOrbisPkg's Keys.cs) also gives a PS5 game without\n"
         "        sce_sys/license.dat a debug licence; without one its title shows a lock\n"
+        "        --keystone-keys FILE (LibProsperoPKG's Util/Keys.cs, pinned by SHA-256)\n"
+        "        gives a PS5 game without sce_sys/keystone one, made from the passcode\n"
         "        A PS4 game (sce_sys/param.sfo) becomes a PS4 fake package, as LibOrbisPkg's\n"
         "        pkg_build makes it: --ps4-keys FILE (LibOrbisPkg's Util/Keys.cs, pinned by\n"
         "        SHA-256), --package-passcode, --timestamp UNIX, and --creation-date YYYYMMDD\n"
@@ -404,6 +406,8 @@ bool parse_package_options(const Args& args, fpkg::build::PackageOptions& o) {
     if (auto p = args.get("--package-passcode")) o.passcode = *p;
     // The same Keys.cs: a PS5 game without a licence gets a debug one.
     o.license_keys_file = args.get("--ps4-keys").value_or("");
+    // LibProsperoPKG's Keys.cs: a PS5 game without a keystone gets one (our app).
+    o.keystone_keys_file = args.get("--keystone-keys").value_or("");
     if (auto c = args.get("--compression")) {
         if (*c == "stored") o.compression = fpkg::build::Compression::stored;
         else if (*c == "kraken") o.compression = fpkg::build::Compression::kraken;

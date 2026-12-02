@@ -340,3 +340,23 @@ TEST_CASE(sce_sys_files_added_to_a_conversion) {
     CHECK(read(*image->tree, "sce_sys/icon0.png") == icon);
     CHECK(read(*image->tree, "sce_sys/param.json") == newparam); // replaced, not the original
 }
+
+// A BC1 DDS with a header of its own, for a PNG with no DDS beside it.
+TEST_CASE(bc1_dds_has_a_header_of_its_own) {
+    png::Image image;
+    image.width = 8;
+    image.height = 12;
+    image.rgba.assign(8 * 12 * 4, 0);
+    for (std::size_t i = 0; i < image.rgba.size(); i += 4) image.rgba[i] = static_cast<std::uint8_t>(i), image.rgba[i + 3] = 255;
+    auto file = dds::bc1_dds(image);
+    REQUIRE_OK(file);
+    CHECK_EQ(file->size(), dds::kHeaderSize + (8 / 4) * (12 / 4) * 8);
+    auto info = dds::read_info(Bytes(file->data(), dds::kHeaderSize));
+    REQUIRE_OK(info);
+    CHECK_EQ(info->width, 8u);
+    CHECK_EQ(info->height, 12u);
+    CHECK_EQ(info->dxgi_format, dds::kBc1Unorm);
+    CHECK_EQ(info->mips, 1u);
+    image.width = 6; // not a multiple of 4
+    CHECK(!dds::bc1_dds(image).ok());
+}

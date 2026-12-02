@@ -238,19 +238,48 @@ jobs:
         with:
           name: alembic-linux-x64.tar.gz
           path: cli
+      # The key files a package of the app is built with: never in this
+      # repository, fetched at the commits the engine's Components page pins
+      # (src/engine/deps.cpp) and checked by their SHA-256; LibProsperoPKG's
+      # makes the app's keystone (fpkg_ps4.hpp, create_keystone_ps5).
+      - name: Fetch the package keys (pinned)
+        run: |
+          keys="$RUNNER_TEMP/keys"; mkdir -p "$keys/fpkg"
+          fetch() { # url, file, sha256
+            curl -sfL --retry 3 -o "$2" "$1"
+            echo "$3  $2" | sha256sum -c -
+          }
+          ppt=https://raw.githubusercontent.com/pearlxcore/ProsperoPkgTool/f2c91cd7a5d8440b7b9ae5e0b1154334093bf613/ProsperoPkgTool/Keys
+          fetch "$ppt/passcode.bin" "$keys/fpkg/passcode.bin" 81e8283d582f522d8da34565ecd6ab39a38b3d3c0cacef078df97d2b285ec24e
+          fetch "$ppt/mount_image.bin" "$keys/fpkg/mount_image.bin" 4510462812321cea26b4c0155e363955b16e31b89252b92510accad02eca5cd0
+          fetch "$ppt/metadata_modulus.bin" "$keys/fpkg/metadata_modulus.bin" 4a585ee47fea88d6b121d5e8afc9829438a27ee325cebec56a2ff537129a37c5
+          fetch https://raw.githubusercontent.com/maxton/LibOrbisPkg/643477263b2644e0803e0f58b8726ea4e3f3b7d4/LibOrbisPkg/Util/Keys.cs \
+            "$keys/LibOrbisPkg-Keys.cs" 48b44dd03e653a5c0991b0a2975477802ea2639c4e6ea3270b2ff20a1856f8a7
+          fetch https://raw.githubusercontent.com/SvenGDK/LibProsperoPKG/748eabf1b7d17819528cabf367d8e27109d8fce3/src/LibProsperoPkg/Util/Keys.cs \
+            "$keys/LibProsperoPKG-Keys.cs" b22c0e64bf2269371c0e867145bd0103ca46b36102717c61789b95680991db10
+          { echo "ALEMBIC_FPKG_KEYS=$keys/fpkg"; echo "ALEMBIC_PS4_KEYS=$keys/LibOrbisPkg-Keys.cs"
+            echo "ALEMBIC_KEYSTONE_KEYS=$keys/LibProsperoPKG-Keys.cs"; } >> "$GITHUB_ENV"
       - name: Build the app
         run: |
           tar -xzf cli/alembic-linux-x64.tar.gz -C cli
           USE_CCACHE=1 ALEMBIC_CLI="$PWD/cli/alembic" ALEMBIC_ENGINE_ELF="$PWD/payload/alembic-$VERSION.elf" app/build.sh
-      - name: Name them alembic-app-<version>.ffpkg and .zip
+      - name: Name them alembic-app-<version>.ffpkg, .pkg and .zip
         run: |
           mkdir -p dist
           cp build-app/dist/PPSA99594.ffpkg "dist/alembic-app-$VERSION.ffpkg"
+          cp build-app/dist/PPSA99594.pkg "dist/alembic-app-$VERSION.pkg"
           cp build-app/dist/PPSA99594.zip "dist/alembic-app-$VERSION.zip"
       - name: Upload the app image
         uses: actions/upload-artifact@v7
         with:
           path: dist/alembic-app-${{ env.VERSION }}.ffpkg
+          archive: false
+          if-no-files-found: error
+      # The same app as a package, installed like any game.
+      - name: Upload the app package
+        uses: actions/upload-artifact@v7
+        with:
+          path: dist/alembic-app-${{ env.VERSION }}.pkg
           archive: false
           if-no-files-found: error
       # The same app as a folder (zipped, entries 0777), for stores and
@@ -296,6 +325,10 @@ jobs:
         with:
           name: alembic-app-${{ env.VERSION }}.ffpkg
           path: artifacts
+      - uses: actions/download-artifact@v8
+        with:
+          name: alembic-app-${{ env.VERSION }}.pkg
+          path: artifacts
       # A .zip artifact is unpacked: the app folder (PPSA99594) lands here.
       - uses: actions/download-artifact@v8
         with:
@@ -328,6 +361,11 @@ jobs:
           cp "artifacts/$app" "dist/$name/ps5/"
           cp "artifacts/$app" dist/
           echo "APP=$app" >> "$GITHUB_ENV"
+          # And as a package, installed like any game.
+          app_pkg="alembic-app-$VERSION.pkg"
+          cp "artifacts/$app_pkg" "dist/$name/ps5/"
+          cp "artifacts/$app_pkg" dist/
+          echo "APP_PKG=$app_pkg" >> "$GITHUB_ENV"
           # And as a folder, zipped again with every entry stored 0777 (the
           # console starts an app only when its files are open to all).
           app_zip="alembic-app-$VERSION.zip"
@@ -350,7 +388,7 @@ jobs:
             fi
           done
           echo "PACKAGES=${packages[*]}" >> "$GITHUB_ENV"
-          (cd dist && sha256sum "$name.zip" "$elf" "$app" "$app_zip" "${packages[@]}" > SHA256SUMS)
+          (cd dist && sha256sum "$name.zip" "$elf" "$app" "$app_pkg" "$app_zip" "${packages[@]}" > SHA256SUMS)
           (cd dist && find "$name" -type f | sort && ls -la "${packages[@]}" && cat SHA256SUMS)
       # A signed statement that this workflow run, at this commit, built exactly
       # these files: `gh attestation verify FILE --repo fthdgn-gh/Alembic`
@@ -362,6 +400,7 @@ jobs:
             dist/${{ env.BUNDLE }}.zip
             dist/alembic-${{ env.VERSION }}.elf
             dist/${{ env.APP }}
+            dist/${{ env.APP_PKG }}
             dist/${{ env.APP_ZIP }}
             dist/SHA256SUMS
             dist/alembic-${{ env.VERSION }}-*.tar.gz
@@ -383,7 +422,7 @@ jobs:
         run: |
           git fetch --force origin "$GITHUB_REF:$GITHUB_REF"
           git tag -l --format='%(contents:body)' "$GITHUB_REF_NAME" > dist/notes.md
-          assets=("dist/$BUNDLE.zip" "dist/alembic-$VERSION.elf" "dist/$APP" "dist/$APP_ZIP" dist/SHA256SUMS)
+          assets=("dist/$BUNDLE.zip" "dist/alembic-$VERSION.elf" "dist/$APP" "dist/$APP_PKG" "dist/$APP_ZIP" dist/SHA256SUMS)
           for p in $PACKAGES; do assets+=("dist/$p"); done
           gh release create "$GITHUB_REF_NAME" "${assets[@]}" \
             --repo "$GITHUB_REPOSITORY" --title "Alembic $GITHUB_REF_NAME" --notes-file dist/notes.md

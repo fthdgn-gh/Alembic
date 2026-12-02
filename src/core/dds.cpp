@@ -295,6 +295,30 @@ Result<std::vector<std::uint8_t>> bc1_like(Bytes bc7_header, const png::Image& i
     return out;
 }
 
+Result<std::vector<std::uint8_t>> bc1_dds(const png::Image& image, unsigned threads) {
+    if (image.width == 0 || image.height == 0 || image.width % 4 || image.height % 4)
+        return make_error(Errc::unsupported, "a side is not a multiple of 4");
+    std::vector<std::uint8_t> blocks = encode_bc1(image, threads);
+    std::vector<std::uint8_t> out(kHeaderSize + blocks.size(), 0);
+    std::uint8_t* h = out.data();
+    put_u32(h, kMagic);
+    put_u32(h + 4, 124);                                     // DDS_HEADER size
+    put_u32(h + 8, 0x1 | 0x2 | 0x4 | 0x1000 | kFlagLinearSize); // caps, height, width, pixel format, linear size
+    put_u32(h + 12, image.height);
+    put_u32(h + 16, image.width);
+    put_u32(h + 20, static_cast<std::uint32_t>(blocks.size()));
+    put_u32(h + 28, 1);                                      // one level, as games' pictures
+    put_u32(h + 76, 32);                                     // DDS_PIXELFORMAT size
+    put_u32(h + 80, 0x4);                                    // DDPF_FOURCC
+    std::memcpy(h + 84, "DX10", 4);
+    put_u32(h + 108, 0x1000);                                // DDSCAPS_TEXTURE
+    put_u32(h + 128, kBc1Unorm);                             // DDS_HEADER_DXT10
+    put_u32(h + 132, kTexture2D);
+    put_u32(h + 140, 1);                                     // array size
+    std::memcpy(out.data() + kHeaderSize, blocks.data(), blocks.size());
+    return out;
+}
+
 bool is_picture_path(std::string_view path) {
     if (path.size() < 8 || !unicode::ascii_iequals(path.substr(0, 8), "sce_sys/")) return false;
     std::string_view name = path.substr(8);

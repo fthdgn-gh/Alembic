@@ -5178,6 +5178,32 @@ From a user's issue: four changes, each in the page and the app.
   response (the installer gives up at ~30 s). Mac times: check 20 s, first
   pass 155 s, second 145 s, reading ~380 MB/s.
 
+### 2026-12-03: the console app as a package (`alembic-app-<version>.pkg`)
+
+- Owner: the app needs a .pkg too. Two things the app lacks that games have:
+  - **sce_sys/keystone:** made from the passcode as LibProsperoPKG's
+    `Crypto.CreateKeystone` does (version 3 of LibOrbisPkg's: "keystone",
+    u16 3, 0x01; HMAC-SHA256(key1, passcode) at 0x20; HMAC-SHA256(key2,
+    the first 0x40 bytes) at 0x40) with `keystone_hmac_key_ps5` and
+    `keystone_mac_data_ps5` from its `Util/Keys.cs` at `748eabf` (SHA-256
+    `b22c0e64...`). Origin: that file derives from LibOrbisPkg's (its
+    NOTICE); the PS5 values came in its first commit, no source named. Owner
+    chose to fetch it pinned like the other keys, never committed
+    (`--keystone-keys FILE`, `PackageOptions::keystone_keys_file`).
+  - **icon0.dds:** a PNG without its DDS now gets a BC1 DDS with a header of
+    our own (`dds::bc1_dds`, DX10 BC1_UNORM; games have BC7, and BC1 works
+    for the pictures per issue #1).
+  - `--no-fake-sign`: the payload in `assets/` must stay a plain ELF (the
+    app sends it to the ELF loader); eboot.bin is signed by the app build.
+- `app/build.sh` writes `PPSA99594.pkg` when ALEMBIC_FPKG_KEYS,
+  ALEMBIC_PS4_KEYS and ALEMBIC_KEYSTONE_KEYS are set; CI fetches all five
+  files pinned (sha256sum -c), uploads it and the release carries it (bundle,
+  SHA256SUMS, attestation). Two builds of the same app: the same bytes.
+- **Not tried on the console:** whether it installs and starts, with no
+  `about/right.sprx` (which games bring; we may not copy one). The app's
+  updates replace its image, not an installed package. README: "As a package
+  (experimental)" in every language.
+
 ## Next session
 
 **Settled (owner, 2026-10-22):**

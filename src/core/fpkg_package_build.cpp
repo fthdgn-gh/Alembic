@@ -11,6 +11,8 @@
 // and the header are written, and one read-back pass over the package gives
 // the SI's whole-image digest and per-block CRC32Cs.
 #include "alembic/fpkg_build.hpp"
+#include "alembic/png.hpp"
+#include "alembic/dds.hpp"
 #include "alembic/fpkg_ps4.hpp"
 
 #include "alembic/bytes.hpp"
@@ -583,8 +585,17 @@ Result<PackageResult> build_package(const tree::Source& source, const tree::Node
         f.data.assign(v.begin(), v.end());
         files.push_back(std::move(f));
     }
-    if (!has_file("/sce_sys/keystone"))
-        return make_error(Errc::unsupported, "the game has no sce_sys/keystone (generating one is not supported)");
+    if (!has_file("/sce_sys/keystone")) {
+        if (options.keystone_keys_file.empty())
+            return make_error(Errc::unsupported,
+                              "the game has no sce_sys/keystone (one is made from the passcode with LibProsperoPKG's Keys.cs: --keystone-keys FILE)");
+        ALEMBIC_ASSIGN(std::vector<std::uint8_t> keystone, ps4::create_keystone_ps5(options.keystone_keys_file, options.passcode));
+        InnerFile f;
+        f.path = "/sce_sys/keystone";
+        f.data = std::move(keystone);
+        files.push_back(std::move(f));
+        result.generated_keystone = true;
+    }
     std::uint32_t empty_files = 0;
     for (const InnerFile& f : files)
         if (f.length() == 0) ++empty_files;
@@ -622,9 +633,17 @@ Result<PackageResult> build_package(const tree::Source& source, const tree::Node
             if (const tree::Node* n = sce_sys_file(dds)) {
                 ALEMBIC_ASSIGN(std::vector<std::uint8_t> data, read_node(source, *n));
                 add(id, dds, std::move(data));
-            } else if (sce_sys_file(png)) {
-                return make_error(Errc::unsupported, std::string("sce_sys/") + png + " has no " + dds +
-                                                         " next to it; generating DDS pictures is not supported yet");
+            } else if (const tree::Node* p = sce_sys_file(png)) {
+                // Made from the PNG (BC1): games have both; an app of ours has the PNG only.
+                ALEMBIC_ASSIGN(std::vector<std::uint8_t> file, read_node(source, *p));
+                auto image = png::decode(Bytes(file.data(), file.size()));
+                if (!image.ok()) return make_error(Errc::invalid_data, std::string("sce_sys/") + png + ": " + image.error().message);
+                auto made = dds::bc1_dds(*image, options.threads);
+                if (!made.ok())
+                    return make_error(Errc::unsupported, std::string("sce_sys/") + png + " has no " + dds + " next to it, and one cannot be made: " +
+                                                             made.error().message);
+                add(id, dds, std::move(*made));
+                result.warnings.push_back(std::string("sce_sys/") + dds + " was made from " + png + " (BC1)");
             }
         }
         // A game without a licence (a dump never has one) gets a debug one,

@@ -158,6 +158,11 @@ amelyet a Média lapra tesz) vagy bármely böngészőben a hálózatodon a
    `/data/homebrew/` mappába (vagy csomagold ki oda az
    `alembic-app-<version>.zip` fájlt: a `PPSA99594` mappát). A csempéje a
    ShadowMount+ következő keresése után megjelenik a kezdőképernyőn.
+3. **Csomagként** (kísérleti), olyan konzolon, amely telepít fake
+   csomagokat: telepítsd az `alembic-app-<version>.pkg` fájlt a kiadások közül,
+   mint bármely játékot (például magának az Alembicnek a **Telepítés**
+   parancsával). A frissítései az image-et cserélik, nem a telepített
+   csomagot: az új csomagot kézzel telepítsd.
 
 Indítsd el. Ha egyik motor sem válaszol, elküldi a sajátját az ELF-betöltőnek
 a 9021-es porton (a motor nélküli alkalmazás előbb letölti a saját

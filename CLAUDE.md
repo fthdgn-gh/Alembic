@@ -65,9 +65,10 @@ environment in `.refs/mkpfs-venv`).
   (`app/`, title PPSA99594) built on ps5-homebrew-ui that draws the same
   page and talks to the engine on 127.0.0.1:5940. Releases ship it as
   `alembic-app-<version>.ffpkg` (written by Alembic itself; what updates
-  replace) and as `alembic-app-<version>.zip` (the folder, entries 0777, for
-  stores that take no images); engine and app share one version and one
-  release.
+  replace), as `alembic-app-<version>.zip` (the folder, entries 0777, for
+  stores that take no images) and, from 0.8.0, as `alembic-app-<version>.pkg`
+  (installed like a game; experimental; updates do not replace it); engine
+  and app share one version and one release.
 - **End goal: a PS5 homebrew.** The CLI is the test bed. Like
   PS5-LZ4-Compression, the engine runs as a payload ELF (which can reach
   `/data` and USB); the app is only a front end and sends its bundled
@@ -155,6 +156,10 @@ environment in `.refs/mkpfs-venv`).
   automatically" is on; one of them is "in use". ProsperoPkgTool's FPKG key
   moduli (PKG output) and LibOrbisPkg's `Util/Keys.cs` (PS4 package output)
   stay pinned to a commit and SHA-256: they are constants. Never commit them.
+  The release build fetches the same files pinned for the app's `.pkg`, and
+  LibProsperoPKG's `Util/Keys.cs` (owner, 2026-12-03) for its keystone (the
+  app has none; `create_keystone_ps5`): its PS5 keystone keys came in that
+  project's first commit with no source named.
 - **PS4 packages** (owner, 2026-10-26): read like PS5 ones; written as
   LibOrbisPkg's `pkg_makegp4` + `pkg_build` would. Keys from LibOrbisPkg's
   `Keys.cs` (downloaded, above), including the debug RIF key: a game's own

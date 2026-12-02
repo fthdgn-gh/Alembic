@@ -228,6 +228,26 @@ if [[ -x $cli ]]; then
 else
     echo "note: no Alembic command-line tool ($cli); no .ffpkg (build it with cmake, or set ALEMBIC_CLI)" >&2
 fi
+# The same app as a package, installed like any game: only with the key
+# files, which are never in this repository (fetched pinned, see
+# .github/workflows/build.yml): ALEMBIC_FPKG_KEYS (ProsperoPkgTool's Keys/
+# folder), ALEMBIC_PS4_KEYS (LibOrbisPkg's Util/Keys.cs: a debug licence) and
+# ALEMBIC_KEYSTONE_KEYS (LibProsperoPKG's Util/Keys.cs: a keystone, which the
+# app has none of). The payload in assets/ stays a plain ELF (--no-fake-sign:
+# the app sends it to the ELF loader); eboot.bin is signed already.
+package="$dist/$title_id.pkg"
+rm -f "$package"
+if [[ -x $cli && -n ${ALEMBIC_FPKG_KEYS:-} && -n ${ALEMBIC_PS4_KEYS:-} && -n ${ALEMBIC_KEYSTONE_KEYS:-} ]]; then
+    log=$("$cli" convert "$out" "$package" --overwrite --no-fake-sign --keys "$ALEMBIC_FPKG_KEYS" \
+        --ps4-keys "$ALEMBIC_PS4_KEYS" --keystone-keys "$ALEMBIC_KEYSTONE_KEYS" 2>&1) || {
+        echo "$log" >&2
+        exit 1
+    }
+    printf '%s\n' "$log" | grep -v "console's APR" >&2 || true
+else
+    echo "note: no .pkg (set ALEMBIC_FPKG_KEYS, ALEMBIC_PS4_KEYS and ALEMBIC_KEYSTONE_KEYS)" >&2
+fi
 echo "App folder: $out (Alembic $version)"
 echo "ZIP: $dist/$title_id.zip"
 [[ ! -f $image ]] || echo "Image: $image"
+[[ ! -f $package ]] || echo "Package: $package"
