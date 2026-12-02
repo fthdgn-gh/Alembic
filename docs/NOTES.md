@@ -5121,6 +5121,12 @@ were deleted (2026-11-27); the snapshots stay in `.refs/snapshots/` here.
   works only with fake-signed update packages, and we have none.
 
 **Open:**
+- **Issue #8 (0x80B21103 on install, packages built with 0.7.2):** the
+  user's kernel log is the multi-chunk PlayGo refusal of 2026-11-30, fixed
+  after 0.7.2 (`2412c4c`). Owner, 2026-12-02: after the next release,
+  comment there naming it and ask them to rebuild and try again; nothing
+  before. (Their log also has `unaligned reclen ... BUG: 22 corruption?
+  lookup` after the refusal: possibly the folder-block fix, b6a5efb.)
 - **The big game again with the folder fix (2026-12-02, log entry "a big
   game installs but hangs").** Also check where the install's time goes on
   the console: 1,964 s against 2,228 s, less gain than on the Mac.
