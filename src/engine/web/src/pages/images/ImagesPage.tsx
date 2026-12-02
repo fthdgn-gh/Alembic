@@ -22,8 +22,7 @@ import { EntryIco } from "../../components/Icons";
 import { PlatformPill } from "../../components/PlatformPill";
 import { useMeta } from "../../hooks/useMeta";
 import { focusFirst, zoneOf } from "../../input/focus";
-import { openConvert } from "../../dialogs/ConvertDialog";
-import { openActions } from "../files/actions";
+import { openActions, openGame } from "../files/actions";
 import { amprPending, amprUpdatable, targetName, updateAll } from "./ampr";
 import { Games } from "./Games";
 
@@ -49,7 +48,7 @@ function amprText(i: ImageItem): string {
 
 export function openImage(i: ImageItem) {
   if (selecting.value) return toggleSelected(i);
-  openConvert(i);
+  openGame(i);
 }
 
 function Row(props: { i: ImageItem }) {

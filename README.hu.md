@@ -466,7 +466,9 @@ számítógépre akarod korlátozni; ekkor más motorok sem érik el.
   motor): az Alembic akkor készíti el a csomagot, amikor a konzol telepítője
   olvassa, így nem ír csomagfájlt, és csak a telepített játék helyét
   foglalja (a játékot háromszor olvassa végig). PS5-ös játékok; egy PS4-es
-  játék előbb csomaggá alakul.
+  játék előbb csomaggá alakul. Ha a Fájlok vagy az Image-ek lapon kiválasztasz
+  egy játékot, a **Telepítés…** az **Átalakítás…** mellett jelenik meg
+  (csomagnál a **Telepítés** átadja a konzol telepítőjének).
 - **A PC-n lévő játék telepítése a konzolra:** párosítsd a motorokat, majd a
   PC oldalán használd a **Telepítés ide: <konzol>…** parancsot a játék
   képfájlján vagy mappáján (vagy a konzolon a **Telepítés…** parancsot a PC

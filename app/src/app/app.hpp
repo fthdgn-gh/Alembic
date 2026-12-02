@@ -253,6 +253,11 @@ public:
     // In Images (`lib`, the tab's item): the same, less what moves or renames
     // files, plus the update of the game's AMPR emulator.
     void open_actions(const Entry& e, const JsonValue* lib = nullptr);
+    // Selecting a game: Install or Convert when it can be installed here, else
+    // Convert at once (the page's openGame).
+    void open_game(const Entry& e);
+    // A package handed to the console's installer (the page's installPkg).
+    void install_pkg(const Entry& e);
     void open_convert(const Entry& e);
     void open_convert(const std::vector<Entry>& list); // several games, a job each
     void open_dest(const Entry* e, const std::string& kind, const std::string& start,

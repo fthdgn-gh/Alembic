@@ -464,7 +464,7 @@ void FilesPage::list(Ui& ui, App& app, const Rect& area) {
                 else if (e.kind == "folder" && !e.game)
                     app.browse(e.path);
                 else if (is_convertible(e))
-                    app.open_convert(e);
+                    app.open_game(e);
                 else
                     app.open_actions(e);
             }
@@ -579,7 +579,7 @@ void FilesPage::list(Ui& ui, App& app, const Rect& area) {
             else if (top || (e.kind == "folder" && !e.game))
                 app.browse(e.path);
             else if (is_convertible(e))
-                app.open_convert(e);
+                app.open_game(e);
             else
                 app.open_actions(e);
         }

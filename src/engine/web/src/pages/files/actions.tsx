@@ -34,16 +34,7 @@ export async function openActions(e: Entry, lib?: ImageItem) {
   const items: { label: string; sub?: string; danger?: boolean; value: () => void }[] = [];
   if (!lib && e.kind === "folder" && e.path !== cwd.value) items.push({ label: t("Open"), value: () => browse(e.path) });
   if (conv) items.push({ label: t("Convert…"), sub: t("To FFPFSC, FFPKG, exFAT or a folder"), value: () => openConvert(e) });
-  // An image or folder installed like a package, with no package file (install.tsx);
-  // not a PS4 game (its packages are only written as files).
-  const ps4 = (cachedMeta(e) || { platform: "" }).platform === "ps4";
-  if (conv && e.kind !== "fpkg" && !ps4 && info.value && info.value.platform === "ps5")
-    items.push({ label: t("Install…"), sub: t("Installs it as a package, without writing one"), value: () => installGames([e]) });
-  // On a PC: built here while a paired console installs it (its own files only).
-  if (conv && e.kind !== "fpkg" && !ps4 && !e.path.startsWith("/peer/"))
-    for (const c of installConsoles())
-      items.push({ label: t("Install on {name}…", { name: c.name }), sub: t("Builds the package here while the console installs it"), value: () => installGames([e], c) });
-  if (e.kind === "fpkg") items.push({ label: t("Install"), sub: t("Hand it to the console's installer"), value: () => installPkg(e) });
+  items.push(...installChoices(e));
   const amprUpdate = lib && lib.ampr && (lib.ampr.status === "update" || lib.ampr.status === "not_downloaded") ? lib : null;
   if (amprUpdate) items.push({ label: t("Update the AMPR emulator"), sub: t("{old} → the newest build of its kind", { old: amprUpdate.ampr!.emulator ? amprUpdate.ampr!.emulator.name : "" }), value: () => updateAmpr([amprUpdate]) });
   // In Images, only where the engine reads games for it (a PS5's own ones).
@@ -81,6 +72,37 @@ export async function openActions(e: Entry, lib?: ImageItem) {
   if (fn) fn();
 }
 
+
+// How a game can be installed from here: an image or folder as a package
+// that is never written (install.tsx; not a PS4 game, whose packages are only
+// written as files), on this console or, from a PC, on a paired one; a
+// package handed to the console's installer.
+function installChoices(e: Entry): { label: string; sub?: string; value: () => void }[] {
+  const out: { label: string; sub?: string; value: () => void }[] = [];
+  if (!isConvertible(e)) return out;
+  const ps5 = !!info.value && info.value.platform === "ps5";
+  const ps4 = (cachedMeta(e) || { platform: "" }).platform === "ps4";
+  if (e.kind === "fpkg") {
+    if (ps5) out.push({ label: t("Install"), sub: t("Hand it to the console's installer"), value: () => installPkg(e) });
+    return out;
+  }
+  if (ps4) return out;
+  if (ps5) out.push({ label: t("Install…"), sub: t("Installs it as a package, without writing one"), value: () => installGames([e]) });
+  if (!e.path.startsWith("/peer/"))
+    for (const c of installConsoles())
+      out.push({ label: t("Install on {name}…", { name: c.name }), sub: t("Builds the package here while the console installs it"), value: () => installGames([e], c) });
+  return out;
+}
+
+// Selecting a game: Install or Convert when it can be installed from here,
+// else Convert at once.
+export async function openGame(e: Entry) {
+  const items = installChoices(e);
+  if (!items.length) return openConvert(e);
+  items.push({ label: t("Convert…"), sub: t("To FFPFSC, FFPKG, exFAT or a folder"), value: () => openConvert(e) });
+  const fn = await choose(e.name, items);
+  if (fn) fn();
+}
 
 export async function setPlace(path: string, add: boolean) {
   try {

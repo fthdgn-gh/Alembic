@@ -457,7 +457,10 @@ beschränken; andere Engines erreichen sie dann nicht.
   darauf (PS5-Engine): Alembic erstellt das Paket, während der Installer der
   Konsole es liest, es wird also keine Paketdatei geschrieben und es braucht
   nur den Platz des installierten Spiels (das Spiel wird dreimal gelesen).
-  PS5-Spiele; ein PS4-Spiel wird zuerst in ein Paket umgewandelt.
+  PS5-Spiele; ein PS4-Spiel wird zuerst in ein Paket umgewandelt. Ein Spiel
+  in Dateien oder Images auszuwählen bietet **Installieren…** neben
+  **Umwandeln…** an (bei einem Paket übergibt **Installieren** es dem
+  Installer der Konsole).
 - **Ein Spiel vom PC auf der Konsole installieren:** Kopple die Engines und
   nutze dann auf der Seite des PCs **Auf <Konsole> installieren…** beim Image
   oder Ordner des Spiels (oder auf der Konsole **Installieren…** beim Spiel

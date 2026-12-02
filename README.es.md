@@ -451,7 +451,9 @@ entonces los demás motores no pueden contactar con él.
   (motor de PS5): Alembic crea el paquete mientras el instalador de la
   consola lo lee, así que no se escribe ningún archivo de paquete y solo
   ocupa el espacio del juego instalado (el juego se lee tres veces). Juegos
-  de PS5; un juego de PS4 se convierte antes en paquete.
+  de PS5; un juego de PS4 se convierte antes en paquete. Al elegir un juego
+  en Archivos o Imágenes aparece **Instalar…** junto a **Convertir…** (con un
+  paquete, **Instalar** lo pasa al instalador de la consola).
 - **Instalar en la consola un juego del PC:** empareja los motores y usa
   **Instalar en <consola>…** en la imagen o carpeta del juego en la página
   del PC (o **Instalar…** en el juego del PC en Imágenes o Archivos de la

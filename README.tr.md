@@ -438,7 +438,9 @@ başlatın; o zaman diğer motorlar ona ulaşamaz.
 - **Bir imajı ya da klasörü paket olarak kurmak:** üzerinde **Kur…** (PS5
   motoru): Alembic, konsolun yükleyicisi okurken paketi oluşturur; paket
   dosyası yazılmaz ve yalnızca kurulu oyunun alanını kaplar (oyun üç kez
-  okunur). PS5 oyunları; bir PS4 oyunu önce pakete dönüştürülür.
+  okunur). PS5 oyunları; bir PS4 oyunu önce pakete dönüştürülür. Dosyalar'da
+  ya da İmajlar'da bir oyun seçildiğinde **Dönüştür…** yanında **Kur…** çıkar
+  (bir pakette **Kur**, onu konsolun yükleyicisine verir).
 - **PC'deki bir oyunu konsola kurmak:** motorları eşleştirin, ardından PC'nin
   sayfasında oyunun imajında ya da klasöründe **<konsol> cihazına kur…**
   komutunu kullanın (ya da konsolda, İmajlar veya Dosyalar'da PC'nin oyununda

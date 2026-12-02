@@ -11,14 +11,13 @@ import { t } from "../../lib/i18n";
 import { ICONS, EntryIco } from "../../components/Icons";
 import { useMeta } from "../../hooks/useMeta";
 import { PlatformPill } from "../../components/PlatformPill";
-import { openConvert } from "../../dialogs/ConvertDialog";
 import { browse } from "./browse";
-import { openActions } from "./actions";
+import { openActions, openGame } from "./actions";
 import { selecting, isSelected, toggleSelected } from "../../state/selection";
 
 function openEntry(e: Entry) {
   if (cwd.value === TOP || (e.kind === "folder" && !e.game)) return browse(e.path);
-  if (isConvertible(e)) return openConvert(e);
+  if (isConvertible(e)) return openGame(e);
   openActions(e);
 }
 

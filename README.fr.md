@@ -460,7 +460,9 @@ cet ordinateur ; les autres moteurs ne peuvent alors plus l'atteindre.
   (moteur PS5) : Alembic construit le paquet pendant que l'installateur de
   la console le lit, donc aucun fichier de paquet n'est écrit et seul
   l'espace du jeu installé est utilisé (le jeu est lu trois fois). Jeux PS5 ;
-  un jeu PS4 est d'abord converti en paquet.
+  un jeu PS4 est d'abord converti en paquet. Choisir un jeu dans Fichiers ou
+  Images propose **Installer…** à côté de **Convertir…** (pour un paquet,
+  **Installer** le confie à l'installateur de la console).
 - **Installer sur la console un jeu de votre PC :** associez les moteurs,
   puis utilisez **Installer sur <console>…** sur l'image ou le dossier du jeu
   dans la page du PC (ou **Installer…** sur le jeu du PC dans Images ou

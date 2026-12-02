@@ -615,7 +615,7 @@ void ImagesPage::build(Ui& ui, App& app, const Rect& area) {
                     }
                     if (tile(ui, app, id, r, info)) {
                         if (app.selecting) app.toggle_selected(info.entry.path);
-                        else app.open_convert(info.entry);
+                        else app.open_game(info.entry);
                     }
                     if (ui.focused(id)) {
                         focused_ = info.entry.path;
@@ -639,7 +639,7 @@ void ImagesPage::build(Ui& ui, App& app, const Rect& area) {
             const Id id = Id("img") / e.path;
             if (ui.item(id, r, 0, 0.7f * R)) {
                 if (app.selecting) app.toggle_selected(e.path);
-                else app.open_convert(e);
+                else app.open_game(e);
             }
             const bool f = ui.focused(id);
             if (f) {

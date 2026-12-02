@@ -84,6 +84,71 @@ void switch_ampr(App& app, const Entry& e, const JsonValue& plan) {
 
 // ---------------------------------------------------------------- Options
 
+namespace {
+
+// How a game can be installed from here (the page's installChoices): an image
+// or folder as a package that is never written (install_games; not a PS4
+// game, whose packages are only written as files), a package handed to the
+// console's installer.
+std::vector<Choice> install_choices(App& app, const Entry& e) {
+    std::vector<Choice> out;
+    if (!is_convertible(e) || !app.is_ps5()) return out;
+    auto add = [&](std::string label, std::string sub, std::function<void()> act) {
+        Choice c;
+        c.label = std::move(label);
+        c.sub = std::move(sub);
+        c.act = std::move(act);
+        out.push_back(std::move(c));
+    };
+    if (e.kind == "fpkg") {
+        add(t("Install"), t("Hand it to the console's installer"), [&app, e] { app.install_pkg(e); });
+        return out;
+    }
+    const Meta* about = app.meta(e.path, e.mtime, e.size);
+    if (about && about->platform == "ps4") return out;
+    add(t("Install\xE2\x80\xA6"), t("Installs it as a package, without writing one"), [&app, e] { app.install_games({e}); });
+    return out;
+}
+
+} // namespace
+
+void App::open_game(const Entry& e) {
+    std::vector<Choice> items = install_choices(*this, e);
+    if (items.empty()) return open_convert(e);
+    Choice c;
+    c.label = t("Convert\xE2\x80\xA6");
+    c.sub = t("To FFPFSC, FFPKG, exFAT or a folder");
+    c.act = [this, e] { open_convert(e); };
+    items.push_back(std::move(c));
+    choose(*this, e.name, std::move(items));
+}
+
+void App::install_pkg(const Entry& e) {
+    // The installer cannot see packages elsewhere: the engine serves them over HTTP
+    // (Files actions.tsx installPkg).
+    const bool streamed = e.ftp || !e.peer.empty() || e.shared || e.path.rfind("/peer/", 0) == 0;
+    if (!is_ps5()) {
+        toast(t("Installing needs the engine running on a PS5"), Toast::bad);
+        return;
+    }
+    ask(*this, t("Install this package?"),
+        text_body("@" + shown_path(e.path) + "\n\n~" +
+                  (streamed ? t("The console installs it in the background; follow it in Downloads. The engine "
+                                "serves it to the installer: keep the engine running and the file in place until "
+                                "the install has finished.")
+                            : t("The console installs it in the background; follow it in Downloads. Keep the file "
+                                "until the install has finished."))),
+        t("Install"), false, [this, e] {
+            JsonValue body = JsonValue::object();
+            body.set("kind", "install");
+            body.set("input", e.path);
+            post("/api/jobs", body, or_toast([this](const Reply&) {
+                toast(t("Install queued"), Toast::ok);
+                refresh_jobs();
+            }));
+        });
+}
+
 void App::open_actions(const Entry& e, const JsonValue* lib) {
     if (!lib && cwd.empty()) return;
     const bool conv = is_convertible(e);
@@ -98,40 +163,7 @@ void App::open_actions(const Entry& e, const JsonValue* lib) {
     };
     if (!lib && e.kind == "folder" && e.path != cwd) add(t("Open"), "", false, [this, e] { browse(e.path); });
     if (conv) add(t("Convert\xE2\x80\xA6"), t("To FFPFSC, FFPKG, exFAT or a folder"), false, [this, e] { open_convert(e); });
-    // An image or folder installed like a package, with no package file (install_games);
-    // not a PS4 game (its packages are only written as files).
-    const Meta* about = conv ? meta(e.path, e.mtime, e.size) : nullptr;
-    if (conv && e.kind != "fpkg" && is_ps5() && !(about && about->platform == "ps4"))
-        add(t("Install\xE2\x80\xA6"), t("Installs it as a package, without writing one"), false, [this, e] { install_games({e}); });
-    if (e.kind == "fpkg") {
-        // The installer cannot see packages elsewhere: the engine serves them over HTTP
-        // (Files actions.tsx installPkg).
-        const bool elsewhere = e.ftp || !e.peer.empty() || e.shared || e.path.rfind("/peer/", 0) == 0;
-        auto install = [this, e, elsewhere]() {
-            if (!is_ps5()) {
-                toast(t("Installing needs the engine running on a PS5"), Toast::bad);
-                return;
-            }
-            const bool streamed = elsewhere;
-            ask(*this, t("Install this package?"),
-                text_body("@" + shown_path(e.path) + "\n\n~" +
-                          (streamed ? t("The console installs it in the background; follow it in Downloads. The engine "
-                                        "serves it to the installer: keep the engine running and the file in place until "
-                                        "the install has finished.")
-                                    : t("The console installs it in the background; follow it in Downloads. Keep the file "
-                                        "until the install has finished."))),
-                t("Install"), false, [this, e] {
-                    JsonValue body = JsonValue::object();
-                    body.set("kind", "install");
-                    body.set("input", e.path);
-                    post("/api/jobs", body, or_toast([this](const Reply&) {
-                        toast(t("Install queued"), Toast::ok);
-                        refresh_jobs();
-                    }));
-                });
-        };
-        add(t("Install"), t("Hand it to the console's installer"), false, [install] { install(); });
-    }
+    for (Choice& c : install_choices(*this, e)) items.push_back(std::move(c));
     if (lib && ((*lib)["ampr"]["status"].str() == "update" || (*lib)["ampr"]["status"].str() == "not_downloaded")) {
         const JsonValue item = *lib;
         add(t("Update the AMPR emulator"),

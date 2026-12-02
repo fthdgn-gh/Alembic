@@ -12,11 +12,10 @@ import { ask, choose } from "../../components/Dialogs";
 import { toast } from "../../components/Toasts";
 import { Crumbs } from "../../components/Crumbs";
 import { ViewSwitch } from "../../components/ViewSwitch";
-import { openConvert } from "../../dialogs/ConvertDialog";
 import { browse, refresh, refocusList } from "./browse";
 import { Rail } from "./Rail";
 import { FileList } from "./FileList";
-import { openActions } from "./actions";
+import { openActions, openGame } from "./actions";
 import { shares, shareFile, kindOfName } from "./shares";
 import { selecting, selectedEntries, selectableCount, stopSelecting } from "../../state/selection";
 
@@ -118,6 +117,6 @@ async function onPick(ev: Event) {
   if (!file) return;
   try {
     const path = await shareFile(file);
-    openConvert({ name: file.name, path, kind: kindOfName(file.name), size: file.size, shared: true });
+    openGame({ name: file.name, path, kind: kindOfName(file.name), size: file.size, shared: true });
   } catch (err: any) { toast(tMsg(err.message), "bad"); }
 }

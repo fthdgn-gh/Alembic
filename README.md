@@ -407,7 +407,9 @@ engines can't reach it then.
   engine): Alembic builds the package while the console's installer reads
   it, so no package file is written and it takes only the installed game's
   space (the game is read three times). PS5 games; a PS4 game is converted
-  to a package first.
+  to a package first. Choosing a game in Files or Images offers **Install…**
+  next to **Convert…** (for a package, **Install** hands it to the console's
+  installer).
 - **Install a game on your PC on the console:** pair the engines, then use
   **Install on <console>…** on the game's image or folder in the PC's page
   (or **Install…** on the PC's game in Images or Files on the console). The
