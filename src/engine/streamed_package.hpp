@@ -32,9 +32,14 @@ public:
     // off and come back for the rest (a 125 GB install failed so, NOTES
     // 2026-12-02). A cursor stops counting once another has read past its end
     // (the next range took over) or after `pin` without a read. While one
-    // holds the window, the build waits for room.
+    // holds the window, the build waits for room. `pin` must stay well under
+    // how long the installer waits for a range (about 30 s): the installer
+    // skips some parts, so a finished range's cursor can go on counting
+    // until `pin` runs out, and with 30 s the installer gave up first and
+    // rewrote what it had (job 284, NOTES 2026-12-03). Its retries of a
+    // broken range come within a second.
     PfsWindow(std::uint64_t length, std::size_t ahead = 64u << 20, std::size_t behind = 48u << 20,
-              std::chrono::milliseconds pin = std::chrono::seconds(30));
+              std::chrono::milliseconds pin = std::chrono::seconds(5));
 
     // The build's side.
     Status write(Bytes data) override;

@@ -5144,6 +5144,24 @@ From a user's issue: four changes, each in the page and the app.
   fpkg-build unchanged. Test `fpkg_keeps_trophy_and_uds_inside`.
 - **To try (owner):** a small game with trophies first, then the big one.
 
+### 2026-12-03: job 284, the window's pin was as long as the installer's patience
+
+- The big game with trophy2/uds inside: the installer failed near 128.56 GB
+  of the container: `sceKernelPwrite ... 0x8002002d` after the kernel's
+  `bug: must need new block if atom_blocks=1 error=45`, the same on every
+  retry and resume (three times, owner): it was writing a part of its
+  container a second time. The installer's requests (`/api/pkg-sources`):
+  13 ranges of 18 MiB within 0.9 s, then nothing for **31 s**, then parts of
+  ranges it had already been sent. Free space 658 GB; the tail of the
+  build (metadata after the data) takes only ~0.6 s on the Mac even for
+  250,000 files, so not that.
+- 31 s = the window's 30 s pin plus its 1 s recheck. The installer skips
+  some parts of the package (128.8 of 129.4 GB read), so a finished range's
+  cursor could hold the window for the whole pin, and the installer (which
+  waits about 30 s) gave up first. Job 281, before the cursors, had no gap.
+- **Fix:** pin 5 s (retries of a broken range came within a second in job
+  280). Wanted later: the longest hold of the window in the job's result.
+
 ## Next session
 
 **Settled (owner, 2026-10-22):**
