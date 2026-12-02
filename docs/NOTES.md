@@ -4976,6 +4976,58 @@ From a user's issue: four changes, each in the page and the app.
   `fpkg_makes_one_playgo_chunk` (same bytes as a game without the file).
   `write_samples.sh`, `compare.sh`: fpkg-build still byte for byte.
 
+### 2026-12-02: reading images on several threads
+
+- **Why:** the big FFPFSC's "Checking the game's files" (above). Measured
+  on the Mac with a counting, optionally slowed source (200 µs a read,
+  150 MB/s, as a console drive might be): the check read **the whole
+  stored image** (4.62 of 4.62 GB for a made-up 120,000-file game, 721 of
+  836 MB for a real 35,000-file one), because neighbouring small files
+  looked like a sequential read and started the read-ahead. On a slow
+  drive that alone is minutes for 125 GB. Hashing (`digest_tree`) was
+  bound by one thread's SHA-256.
+- **`pfsc::Reader` is thread-safe now.** Reads of its source one at a time
+  (the source need not be thread-safe), decoding on the calling threads
+  outside any lock, a shared 32-block cache. Read-ahead follows up to 8
+  sequential readers ("streams"), starts after 4 blocks in a row (was 2)
+  and stops at a forward skip. Runs are 8 aligned blocks in one table any
+  thread takes blocks from; the least recently used are dropped, runs not
+  read yet only after a grace period (dropping them first cost 2x reads).
+  `blocks_decoded()` for tests.
+- **`concurrent_reads()`** on `RandomAccess` (local `File`, `Slice`,
+  `pfsc::Reader`, memory files) and `tree::Source` (local folders but not a
+  running game's, exFAT images on a concurrent image, and the wrappers
+  that forward to their base, overlays included). Everything else says no
+  and is read as before: UFS2, PFS, FPKG, LZ4/zstd trees, network files.
+- **The check** (`write_inner_image`) runs on up to 8 threads when every
+  input tree allows it; this thread alone reports progress and cancels.
+  Its answers (`ExecutableFlags`, matched by a hash of paths and sizes)
+  are kept from the first run of a streamed package for the other two,
+  which no longer check at all.
+- **`digest_tree`** hashes on up to 8 threads, each a stretch of files in
+  tree order with an equal share of the bytes, so each reads its own part
+  of the image in order. (Threads taking the next file from a shared
+  counter read 30% more: read-ahead running past one file into blocks
+  other threads had already read.) Same digests as before.
+- **Numbers** (Mac, old -> new): `digest_tree` of the real game as an
+  FFPFSC 1.3 -> 0.4 s, of the made-up one 5.0 -> 2.3 s (same digests); the
+  check on the real game with the slowed source 7.3 s / 721 MB -> 3.2 s /
+  264 MB; `alembic convert` of that FFPFSC to a .pkg 5.7 -> 4.4 s, the same
+  bytes; one thread reading front to back unchanged. The made-up game's
+  check stays about the same (its tiny files fill nearly every block).
+  Hashing with the slowed source: 9.6 -> 8.8 s (the drive is the limit).
+- Checked: unit tests (new: 8 threads on one Reader against the bytes,
+  with the source never read twice at once; probes of every third block
+  decode only those; the streamed runs 2 and 3 do not check), the whole
+  suite under ThreadSanitizer, and under it too the real conversion (same
+  package) and `digest_tree` (same digests) on the real game; Windows and
+  PS5 builds; the oracles. `tools/lz4-oracle/compare.sh` shows 21
+  differences from byte 25 on (index and packs) with this change and
+  without it (the committed code, same day): older than this, to look at.
+- **Not tried on the console yet.** Open: the reader's memory there (up to
+  4 runs of 512 KiB per worker per open image); whether UFS2/PFS/FPKG
+  sources should say `concurrent_reads` too.
+
 ## Next session
 
 **Settled (owner, 2026-10-22):**
@@ -5007,6 +5059,10 @@ were deleted (2026-11-27); the snapshots stay in `.refs/snapshots/` here.
   works only with fake-signed update packages, and we have none.
 
 **Open:**
+- **Faster image reading (2026-12-02, log entry of that day), on the
+  console:** the big FFPFSC's install again ("Checking the game's files"
+  should be much shorter, and only in the first pass), a digest check
+  between engines, and the engine's memory while it runs.
 - **Open for dumping, after 0.7.0 (owner, 2026-11-15: next sessions):**
   1. zstd pass-1 checkpoints: a zstd dump starts over after the game closes
      or the engine restarts while packing (the dialog says so). Pass 1's

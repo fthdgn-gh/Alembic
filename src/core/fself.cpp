@@ -241,6 +241,7 @@ public:
     explicit MemoryFile(std::shared_ptr<const std::vector<std::uint8_t>> owned)
         : owned_(std::move(owned)), data_(owned_->data(), owned_->size()) {}
     Result<std::uint64_t> size() const override { return static_cast<std::uint64_t>(data_.size()); }
+    bool concurrent_reads() const override { return true; }
     Status read_at(std::uint64_t offset, MutableBytes out) const override {
         if (offset > data_.size() || out.size() > data_.size() - offset) return make_error(Errc::invalid_argument, "read past the end");
         if (!out.empty()) std::memcpy(out.data(), data_.data() + offset, out.size());
@@ -273,6 +274,7 @@ public:
     }
     const tree::Node& root() const override { return root_; }
     const std::string& label() const override { return base_.label(); }
+    bool concurrent_reads() const override { return base_.concurrent_reads(); }
     Result<std::shared_ptr<const RandomAccess>> open(const tree::Node& file) const override {
         if (file.is_directory || file.id >= entries_.size()) return make_error(Errc::invalid_argument, "not a file of this tree");
         const Entry& e = entries_[file.id];

@@ -12,8 +12,13 @@
 #include "alembic/pfs.hpp"
 #include "alembic/ufs2.hpp"
 #include "alembic/unicode.hpp"
+#include "alembic/thread_pool.hpp"
 
 #include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <mutex>
+#include <thread>
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
@@ -56,6 +61,10 @@ public:
     }
     const tree::Node& root() const override { return root_; }
     const std::string& label() const override { return base_.label(); }
+    bool concurrent_reads() const override {
+        return base_.concurrent_reads() &&
+               std::all_of(overlays_.begin(), overlays_.end(), [](const auto& f) { return f->concurrent_reads(); });
+    }
     Result<std::shared_ptr<const RandomAccess>> open(const tree::Node& file) const override {
         if (file.is_directory) return make_error(Errc::invalid_argument, "not a file");
         if (file.id >= kOverlayBase) return overlays_[static_cast<std::size_t>(file.id - kOverlayBase)];
@@ -845,25 +854,79 @@ Result<Comparison> compare(const std::string& a, const std::string& b, const std
 Result<std::vector<FileDigest>> digest_tree(const std::string& path, const std::string& passcode, const ProgressFn& progress) {
     GameFiles g;
     ALEMBIC_TRY(open_game_files(path, passcode, g));
-    std::uint64_t total = 0, done = 0;
+    std::uint64_t total = 0;
     for (auto& f : g.files) total += f.second->size;
-    std::vector<FileDigest> out;
-    out.reserve(g.files.size());
-    std::vector<std::uint8_t> buffer(4 << 20);
-    for (auto& [p, node] : g.files) {
-        ALEMBIC_ASSIGN(auto f, g.tree->open(*node));
-        Sha256 h;
-        for (std::uint64_t at = 0; at < node->size;) {
-            auto n = static_cast<std::size_t>(std::min<std::uint64_t>(buffer.size(), node->size - at));
-            ALEMBIC_TRY(f->read_at(at, MutableBytes(buffer.data(), n)));
-            h.update(Bytes(buffer.data(), n));
-            at += n;
-            done += n;
-            if (progress && !progress({"Hashing", done, total})) return make_error(Errc::cancelled, "cancelled");
-        }
-        out.push_back({p, node->size, h.finish()});
+    const std::size_t count = g.files.size();
+    std::vector<FileDigest> out(count);
+
+    // Files are hashed on several threads when the tree allows it (SHA-256
+    // is slower than reading an image). Each thread takes a stretch of files
+    // in tree order with an equal share of the bytes: an image keeps files
+    // in about that order, so each thread reads its own part of it in order
+    // and its read-ahead runs on from one file into the next. This thread
+    // takes the first stretch and alone reports progress.
+    unsigned threads = g.tree->concurrent_reads() ? std::min(worker_count(0), 8u) : 1u;
+    if (count < threads) threads = 1;
+    std::vector<std::size_t> cut{0};
+    for (std::size_t i = 0, bytes = 0; i < count && cut.size() < threads; ++i) {
+        bytes += g.files[i].second->size;
+        if (bytes >= total / threads * cut.size()) cut.push_back(i + 1);
     }
-    if (progress) progress({"Hashing", done, total});
+    cut.resize(threads, count);
+    cut.push_back(count);
+
+    std::atomic<std::uint64_t> done{0};
+    std::atomic<bool> stop{false};
+    std::mutex error_mutex;
+    Status error;
+    auto hash_range = [&](std::size_t from, std::size_t to, bool report) {
+        std::vector<std::uint8_t> buffer(threads > 1 ? 1 << 20 : 4 << 20);
+        auto hash_one = [&](std::size_t i) -> Status {
+            const auto& [p, node] = g.files[i];
+            ALEMBIC_ASSIGN(auto f, g.tree->open(*node));
+            Sha256 h;
+            for (std::uint64_t at = 0; at < node->size;) {
+                if (stop.load(std::memory_order_relaxed)) return {};
+                auto n = static_cast<std::size_t>(std::min<std::uint64_t>(buffer.size(), node->size - at));
+                ALEMBIC_TRY(f->read_at(at, MutableBytes(buffer.data(), n)));
+                h.update(Bytes(buffer.data(), n));
+                at += n;
+                std::uint64_t now = done.fetch_add(n, std::memory_order_relaxed) + n;
+                if (report && progress && !progress({"Hashing", now, total})) return make_error(Errc::cancelled, "cancelled");
+            }
+            out[i] = {p, node->size, h.finish()};
+            return {};
+        };
+        for (std::size_t i = from; i < to && !stop.load(std::memory_order_relaxed); ++i) {
+            Status status = hash_one(i);
+            if (status.ok()) continue;
+            std::lock_guard<std::mutex> lock(error_mutex);
+            if (error.ok()) error = std::move(status);
+            stop = true;
+        }
+    };
+    std::vector<std::thread> helpers;
+    for (unsigned t = 1; t < threads; ++t) helpers.emplace_back(hash_range, cut[t], cut[t + 1], false);
+    if (progress && !progress({"Hashing", 0, total})) {
+        error = make_error(Errc::cancelled, "cancelled");
+        stop = true;
+    }
+    hash_range(cut[0], cut[1], true);
+    // Progress while the other threads finish their stretches.
+    for (std::thread& t : helpers) {
+        while (progress && !stop.load() && done.load() < total) {
+            if (!progress({"Hashing", done.load(), total})) {
+                std::lock_guard<std::mutex> lock(error_mutex);
+                if (error.ok()) error = make_error(Errc::cancelled, "cancelled");
+                stop = true;
+                break;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        }
+        t.join();
+    }
+    if (!error.ok()) return Error(error.error());
+    if (progress) progress({"Hashing", done.load(), total});
     return out;
 }
 

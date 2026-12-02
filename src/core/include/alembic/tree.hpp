@@ -43,6 +43,9 @@ public:
     // only where a step needs a real file descriptor (self_extract.hpp, which
     // maps a SELF through the console kernel).
     virtual std::string real_path(const Node&) const { return {}; }
+    // True when open() and reads of the files it returns may run on several
+    // threads at once (each thread its own files, or the same ones).
+    virtual bool concurrent_reads() const { return false; }
 };
 
 // A folder on disk. Skips symlinks and OS junk files (.DS_Store, ._*,

@@ -17,12 +17,14 @@
 #include "alembic/kraken.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <condition_variable>
 #include <cstring>
 #include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <thread>
 
 namespace alembic::fpkg::build {
 
@@ -256,6 +258,7 @@ Result<std::shared_ptr<const RandomAccess>> open_input(const InnerFile& f) {
     struct Memory final : RandomAccess {
         const std::vector<std::uint8_t>* data;
         Result<std::uint64_t> size() const override { return data->size(); }
+        bool concurrent_reads() const override { return true; }
         Status read_at(std::uint64_t offset, MutableBytes out) const override {
             if (offset > data->size() || out.size() > data->size() - offset)
                 return make_error(Errc::invalid_argument, "read past the end");
@@ -450,21 +453,81 @@ Result<InnerImage> write_inner_image(const std::vector<InnerFile>& files, const 
     }
     // Executable modules (by magic) are stored raw on whole blocks. One read
     // per file: minutes for a game of 286,000 files in a compressed image on
-    // the console, so it says how far it is and can be stopped.
-    {
+    // the console, so it says how far it is and can be stopped, and reads on
+    // several threads when the trees allow it (each read decodes a block).
+    // A later build of the same files takes the first one's answers.
+    std::uint64_t files_hash = 1469598103934665603ull; // FNV-1a over paths and sizes
+    for (const auto& f : all_files) {
+        for (unsigned char c : f->full_path) files_hash = (files_hash ^ c) * 1099511628211ull;
+        files_hash = (files_hash ^ f->length) * 1099511628211ull;
+    }
+    const ExecutableFlags* known = options.executables.get();
+    if (known && known->files_hash == files_hash && known->flags.size() == all_files.size()) {
+        for (std::size_t i = 0; i < all_files.size(); ++i) all_files[i]->exec = known->flags[i] != 0;
+    } else {
         const std::uint64_t count = all_files.size();
-        std::uint64_t checked = 0;
-        for (auto& f : all_files) {
-            if (progress && checked % 2000 == 0 && !progress({"Checking the game's files", checked, count}))
-                return make_error(Errc::cancelled, "cancelled");
-            ++checked;
-            if (f->length < 4) continue;
-            ALEMBIC_ASSIGN(std::shared_ptr<const RandomAccess> in, open_input(*f->in));
+        bool parallel = true;
+        for (const auto& f : all_files)
+            if (f->in->node && !f->in->source->concurrent_reads()) parallel = false;
+        unsigned threads = parallel ? std::min(worker_count(0), 8u) : 1u;
+        if (count < 64) threads = 1;
+
+        std::atomic<std::uint64_t> next{0}, checked{0};
+        std::atomic<bool> stop{false};
+        std::mutex error_mutex;
+        Status error;
+        auto check_one = [&](FileNode& f) -> Status {
+            if (f.length < 4) return {};
+            ALEMBIC_ASSIGN(std::shared_ptr<const RandomAccess> in, open_input(*f.in));
             std::uint8_t magic[4];
             ALEMBIC_TRY(in->read_at(0, MutableBytes(magic, 4)));
-            f->exec = is_executable_magic(magic);
+            f.exec = is_executable_magic(magic);
+            return {};
+        };
+        auto work = [&] {
+            while (!stop.load(std::memory_order_relaxed)) {
+                std::uint64_t i = next.fetch_add(1);
+                if (i >= count) return;
+                Status status = check_one(*all_files[static_cast<std::size_t>(i)]);
+                if (!status.ok()) {
+                    std::lock_guard<std::mutex> lock(error_mutex);
+                    if (error.ok()) error = std::move(status);
+                    stop = true;
+                    return;
+                }
+                checked.fetch_add(1, std::memory_order_relaxed);
+            }
+        };
+        std::vector<std::thread> helpers;
+        for (unsigned t = 1; t < threads; ++t) helpers.emplace_back(work);
+        // This thread checks files too, and alone reports progress.
+        std::uint64_t reported = 0;
+        if (progress && !progress({"Checking the game's files", 0, count})) stop = true;
+        while (!stop.load(std::memory_order_relaxed)) {
+            std::uint64_t i = next.fetch_add(1);
+            if (i >= count) break;
+            Status status = check_one(*all_files[static_cast<std::size_t>(i)]);
+            if (!status.ok()) {
+                std::lock_guard<std::mutex> lock(error_mutex);
+                if (error.ok()) error = std::move(status);
+                stop = true;
+                break;
+            }
+            std::uint64_t done = checked.fetch_add(1, std::memory_order_relaxed) + 1;
+            if (progress && done - reported >= 2000) {
+                reported = done;
+                if (!progress({"Checking the game's files", done, count})) stop = true;
+            }
         }
+        for (std::thread& t : helpers) t.join();
+        if (!error.ok()) return Error(error.error());
+        if (stop) return make_error(Errc::cancelled, "cancelled");
         if (progress && !progress({"Checking the game's files", count, count})) return make_error(Errc::cancelled, "cancelled");
+        if (options.executables) {
+            options.executables->files_hash = files_hash;
+            options.executables->flags.resize(all_files.size());
+            for (std::size_t i = 0; i < all_files.size(); ++i) options.executables->flags[i] = all_files[i]->exec ? 1 : 0;
+        }
     }
 
     std::vector<Dir*> pre;

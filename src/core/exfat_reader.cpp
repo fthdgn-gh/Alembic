@@ -100,6 +100,7 @@ class ImageSource final : public tree::Source {
 public:
     const tree::Node& root() const override { return root_; }
     const std::string& label() const override { return label_; }
+    bool concurrent_reads() const override { return image_->concurrent_reads(); }
 
     Result<std::shared_ptr<const RandomAccess>> open(const tree::Node& file) const override {
         if (file.is_directory || file.id >= extents_.size())

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "alembic/tree.hpp"
+#include "io_mounts.hpp"
 #include "alembic/resume.hpp"
 
 #include "alembic/unicode.hpp"
@@ -44,6 +45,9 @@ public:
     std::string real_path(const Node& file) const override {
         return !file.is_directory && file.id < paths_.size() ? paths_[file.id] : std::string();
     }
+    // Files on this machine, unless they belong to a running game (opened
+    // briefly, one at a time, so its unmount never meets an open file).
+    bool concurrent_reads() const override { return local_ && !closing_; }
 
     Result<std::shared_ptr<const RandomAccess>> open(const Node& file) const override {
         if (file.is_directory || file.id >= paths_.size())
@@ -60,6 +64,7 @@ public:
     }
 
     std::shared_ptr<const std::atomic<bool>> closing_;
+    bool local_ = false;
 
     Status scan(const std::string& path, Node& parent) {
         // Names and their details in one listing (one request for another engine's folder).
@@ -216,6 +221,7 @@ Result<std::unique_ptr<Source>> open_folder(const std::string& path, std::shared
     while (root.size() > 1 && root.back() == '/') root.pop_back();
     source->root_.is_directory = true;
     source->label_ = base_name(root);
+    source->local_ = detail::mounted(root) == nullptr;
     ALEMBIC_TRY(source->scan(root, source->root_));
     return std::unique_ptr<Source>(std::move(source));
 }

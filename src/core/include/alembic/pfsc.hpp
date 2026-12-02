@@ -14,10 +14,13 @@
 
 #include "alembic/io.hpp"
 
+#include <atomic>
 #include <cstdint>
 #include <deque>
 #include <functional>
+#include <map>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <vector>
 
@@ -141,10 +144,16 @@ Status decode(const RandomAccess& source, ByteSink& destination, std::optional<s
               const ProgressFn& progress = {});
 
 // Random access to a PFSC payload, decoding 64 KiB blocks on demand with a
-// small LRU cache. Once reads move forward block by block, the next blocks
-// are decoded ahead on a shared pool of worker threads (their stored bytes
-// are still read on the calling thread, so `source` need not be
-// thread-safe). Not thread-safe itself.
+// small cache shared by every caller. Safe to read from several threads at
+// once: blocks are decoded on the calling threads in parallel, while reads of
+// `source` stay one at a time (it need not be thread-safe).
+//
+// Read-ahead follows up to 8 sequential readers ("streams") at once, so
+// threads reading different files each keep theirs. A stream starts reading
+// ahead only after a few blocks in a row, and stops once its reads skip
+// blocks: reading the first bytes of many files must not decode the whole
+// payload. Blocks read ahead are decoded on a shared pool of worker threads,
+// in runs of 8 aligned blocks that any caller can take blocks from.
 class Reader final : public RandomAccess {
 public:
     // `content_length` trims the padded final block (default: padded length).
@@ -154,34 +163,44 @@ public:
     ~Reader() override;
     Result<std::uint64_t> size() const override { return length_; }
     Status read_at(std::uint64_t offset, MutableBytes out) const override;
+    bool concurrent_reads() const override { return true; } // reads of source_ are serialised
     const Info& info() const { return info_; }
-    // Read-ahead on (default) or off.
+    // Read-ahead on (default) or off. Set before reading.
     void set_read_ahead(bool on) { read_ahead_ = on; }
 
+    // How many blocks this reader has decoded (on any thread), for tests and
+    // measurements.
+    std::uint64_t blocks_decoded() const { return decoded_.load(std::memory_order_relaxed); }
+
 private:
-    struct CachedBlock {
-        std::uint32_t index;
-        std::uint64_t last_used;
-        std::vector<std::uint8_t> data;
+    struct Run;    // a few consecutive blocks read ahead, decoded on a worker
+    struct Cached; // one block decoded on demand
+    struct Stream; // one sequential reader
+    struct Pinned {
+        std::shared_ptr<const void> owner; // keeps `data` alive while it is copied
+        const std::uint8_t* data = nullptr;
     };
-    struct Run; // a few consecutive blocks decoded on a worker
-    Reader() = default;
-    Result<const std::uint8_t*> block(std::uint32_t index) const;
-    Result<const std::uint8_t*> from_run(const Run& run, std::uint32_t index) const;
-    void fill_ahead(std::uint32_t from) const;
+    Reader();
+    Result<Pinned> block(std::uint32_t index) const;
+    Result<Pinned> from_run(const std::shared_ptr<Run>& run, std::uint32_t index) const;
+    Result<Pinned> decode_alone(std::uint32_t index) const;
+    Status decode_into(std::uint32_t index, MutableBytes out) const;
+    void plan_ahead(Stream& stream, std::uint32_t from, std::vector<std::shared_ptr<Run>>& out) const;
+    void start_runs(const std::vector<std::shared_ptr<Run>>& runs) const;
 
     std::shared_ptr<const RandomAccess> source_;
     std::uint64_t base_offset_ = 0;
     std::uint64_t length_ = 0;
     Info info_;
-    mutable std::vector<CachedBlock> cache_;
-    mutable std::uint64_t clock_ = 0;
-
     bool read_ahead_ = true;
-    mutable std::uint32_t last_ = UINT32_MAX;   // the block read last
-    mutable std::uint32_t queued_up_to_ = 0;    // blocks below this are queued
-    mutable std::shared_ptr<Run> current_;      // the run being read from
-    mutable std::deque<std::shared_ptr<Run>> ahead_;
+
+    mutable std::mutex mutex_;        // the cache and the streams
+    mutable std::mutex source_mutex_; // reads of source_, one at a time
+    mutable std::vector<std::shared_ptr<Cached>> cache_;
+    mutable std::vector<std::unique_ptr<Stream>> streams_;
+    mutable std::map<std::uint32_t, std::shared_ptr<Run>> runs_; // by first block / 8
+    mutable std::uint64_t clock_ = 0;
+    mutable std::atomic<std::uint64_t> decoded_{0};
 };
 
 } // namespace alembic::pfsc

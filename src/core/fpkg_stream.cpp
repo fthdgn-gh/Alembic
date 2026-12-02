@@ -143,6 +143,10 @@ bool same(Bytes a, const std::vector<std::uint8_t>& b) { return a.size() == b.si
 Result<StreamedPackage> plan_streamed_package(const tree::Source& source, const tree::Node& root, const PackageOptions& options,
                                               const ProgressFn& progress, const ProgressFn& second_progress) {
     StreamedPackage plan;
+    // The first run checks which files are executables; the others reuse it.
+    PackageOptions shared = options;
+    if (!shared.executables) shared.executables = std::make_shared<ExecutableFlags>();
+    plan.executables = shared.executables;
 
     // Run 1: the header and SC (and the CRCs, which need nothing else).
     std::vector<std::uint8_t> crc;
@@ -167,7 +171,7 @@ Result<StreamedPackage> plan_streamed_package(const tree::Source& source, const 
             plan.pfs_length = sink.length();
             return {};
         };
-        ALEMBIC_ASSIGN(plan.result, stream_package(source, root, options, s, progress));
+        ALEMBIC_ASSIGN(plan.result, stream_package(source, root, shared, s, progress));
     }
 
     // Run 2: SHA3 of header + PFS + SC, which the SI carries.
@@ -187,7 +191,7 @@ Result<StreamedPackage> plan_streamed_package(const tree::Source& source, const 
             plan.si = std::move(si);
             return {};
         };
-        ALEMBIC_ASSIGN(PackageResult second, stream_package(source, root, options, s, second_progress ? second_progress : progress));
+        ALEMBIC_ASSIGN(PackageResult second, stream_package(source, root, shared, s, second_progress ? second_progress : progress));
         if (second.package_length != plan.length()) return changed("length");
     }
     return plan;
@@ -208,7 +212,9 @@ Status stream_package_pfs(const tree::Source& source, const tree::Node& root, co
                               crypto::Digest{});
     };
     s.finish = [](std::vector<std::uint8_t>, std::vector<std::uint8_t>, std::vector<std::uint8_t>) -> Status { return {}; };
-    ALEMBIC_ASSIGN(PackageResult r, stream_package(source, root, options, s, progress));
+    PackageOptions shared = options;
+    if (!shared.executables) shared.executables = plan.executables;
+    ALEMBIC_ASSIGN(PackageResult r, stream_package(source, root, shared, s, progress));
     (void)r;
     return {};
 }

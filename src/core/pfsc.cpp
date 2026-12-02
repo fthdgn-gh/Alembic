@@ -486,12 +486,20 @@ Result<std::shared_ptr<Reader>> Reader::open(std::shared_ptr<const RandomAccess>
 
 namespace {
 
-// Blocks per worker job (512 KiB) and jobs queued per worker.
+// Blocks per run (512 KiB, aligned) and runs queued per worker (shared by
+// the streams reading ahead at the time); runs kept for later readers.
 constexpr std::uint32_t kRunBlocks = 8;
 constexpr std::size_t kRunsPerWorker = 2;
+constexpr std::size_t kRunsKeptPerWorker = 4;
+// Blocks in a row before a stream reads ahead (256 KiB): fewer, and reading
+// the first bytes of every file reads ahead between neighbouring small files.
+constexpr std::uint32_t kStreak = 4;
+constexpr std::size_t kStreams = 8;
+constexpr std::uint64_t kActiveReads = 256; // block reads since a stream's last one
+constexpr std::size_t kCacheBlocks = 32;
 
 // One pool for every Reader: an image can hold thousands of small
-// compressed files, each with its own Reader.
+// compressed files, each with its own Reader. Its jobs never wait on a Reader.
 Pool* shared_pool() {
     static unsigned workers = worker_count(0);
     if (workers <= 1) return nullptr;
@@ -504,6 +512,8 @@ Pool* shared_pool() {
 struct Reader::Run {
     std::uint32_t first = 0;
     std::uint32_t count = 0;
+    std::uint64_t last_used = 0;       // under the Reader's mutex_
+    bool used = false;                 // a block was taken from it (same)
     std::vector<std::uint8_t> stored;  // the blocks' stored bytes, back to back
     std::vector<std::uint8_t> decoded; // count * kBlockSize
     std::mutex mutex;
@@ -511,29 +521,126 @@ struct Reader::Run {
     bool done = false;
     std::uint32_t good = 0; // blocks decoded before `error`
     Status error;
+    void finish(std::uint32_t decoded_ok, Status status) {
+        std::lock_guard<std::mutex> lock(mutex);
+        good = decoded_ok;
+        error = std::move(status);
+        done = true;
+        cv.notify_all();
+    }
+    void wait() {
+        std::unique_lock<std::mutex> lock(mutex);
+        cv.wait(lock, [&] { return done; });
+    }
+};
+
+struct Reader::Cached {
+    std::uint32_t index = 0;
+    std::uint64_t last_used = 0;
+    std::vector<std::uint8_t> data;
+    std::mutex mutex;
+    std::condition_variable cv;
+    bool done = false;
+    Status error;
+};
+
+struct Reader::Stream {
+    std::uint32_t next = 0;   // the block a sequential read wants next
+    std::uint32_t streak = 0; // blocks read in a row
+    std::uint64_t last_used = 0;
 };
 
 // Jobs own their Run, so they need nothing from the Reader.
+Reader::Reader() = default;
 Reader::~Reader() = default;
 
-void Reader::fill_ahead(std::uint32_t from) const {
+Status Reader::decode_into(std::uint32_t index, MutableBytes out) const {
+    ALEMBIC_TRY(check_stored_size(info_, index));
+    std::uint64_t first = info_.block_offsets[index];
+    std::uint64_t stored_size = info_.block_offsets[index + 1] - first;
+    if (stored_size == kBlockSize) {
+        std::lock_guard<std::mutex> lock(source_mutex_);
+        return source_->read_at(base_offset_ + first, out.first(kBlockSize));
+    }
+    std::vector<std::uint8_t> stored(static_cast<std::size_t>(stored_size));
+    {
+        std::lock_guard<std::mutex> lock(source_mutex_);
+        ALEMBIC_TRY(source_->read_at(base_offset_ + first, stored));
+    }
+    decoded_.fetch_add(1, std::memory_order_relaxed);
+    return decode_stored(stored, index, out);
+}
+
+// A block no run or cache entry has: decoded for this caller only.
+Result<Reader::Pinned> Reader::decode_alone(std::uint32_t index) const {
+    auto buffer = std::make_shared<std::vector<std::uint8_t>>(kBlockSize);
+    ALEMBIC_TRY(decode_into(index, *buffer));
+    const std::uint8_t* data = buffer->data();
+    return Pinned{std::move(buffer), data};
+}
+
+// Queues the runs from the first that starts at or after `from` that no one
+// has queued yet, up to this stream's share of the window, and forgets the
+// least recently used runs beyond what is kept.
+void Reader::plan_ahead(Stream& stream, std::uint32_t from, std::vector<std::shared_ptr<Run>>& out) const {
     Pool* pool = shared_pool();
     if (!pool) return;
-    const std::size_t window = pool->size() * kRunsPerWorker;
-    std::uint32_t next = std::max(queued_up_to_, from);
+    // Streams reading ahead now: those with a streak read in the last few
+    // hundred blocks (the others share no window).
+    std::size_t reading = 0;
+    for (const auto& s : streams_)
+        if (s.get() == &stream || (s->streak >= kStreak && clock_ - s->last_used < kActiveReads)) ++reading;
+    const std::size_t window = std::max<std::size_t>(2, pool->size() * kRunsPerWorker / std::max<std::size_t>(1, reading));
     const std::uint32_t total = info_.block_count();
-    while (ahead_.size() < window && next < total) {
-        auto run = std::make_shared<Run>();
-        run->first = next;
-        run->count = std::min(kRunBlocks, total - next);
-        std::uint64_t begin = info_.block_offsets[next];
-        std::uint64_t end = info_.block_offsets[next + run->count];
+    const std::uint32_t first_run = (from + kRunBlocks - 1) / kRunBlocks; // whole runs only
+    for (std::uint32_t r = first_run; r < first_run + window && std::uint64_t(r) * kRunBlocks < total; ++r) {
+        auto& slot = runs_[r];
+        if (slot) continue;
+        slot = std::make_shared<Run>();
+        slot->first = r * kRunBlocks;
+        slot->count = std::min(kRunBlocks, total - slot->first);
+        slot->last_used = clock_;
+        out.push_back(slot);
+    }
+    const std::size_t keep = std::max<std::size_t>(16, pool->size() * kRunsKeptPerWorker);
+    while (runs_.size() > keep) {
+        // Least recently used first, but a run not read from yet (what a
+        // stream wants next) counts as used a while after it was queued: as
+        // many block reads as it takes to read every run kept. One never
+        // read (its stream went elsewhere) goes in the end.
+        const std::uint64_t grace = std::uint64_t(keep) * kRunBlocks;
+        auto age = [&](const Run& r) { return r.used ? r.last_used : r.last_used + grace; };
+        auto oldest = std::min_element(runs_.begin(), runs_.end(),
+                                       [&](const auto& a, const auto& b) { return age(*a.second) < age(*b.second); });
+        runs_.erase(oldest); // whoever still waits on or copies from it holds it
+    }
+}
+
+// Reads the planned runs' stored bytes (in order, one source read each) and
+// hands them to the pool. Called without mutex_ held; every planned run must
+// get here, since other callers may be waiting on it.
+void Reader::start_runs(const std::vector<std::shared_ptr<Run>>& runs) const {
+    Pool* pool = shared_pool();
+    for (const auto& run : runs) {
+        std::uint64_t begin = info_.block_offsets[run->first];
+        std::uint64_t end = info_.block_offsets[run->first + run->count];
         run->stored.resize(static_cast<std::size_t>(end - begin));
-        // A failed read stops here; the block is read again when it is wanted.
-        if (!source_->read_at(base_offset_ + begin, run->stored).ok()) break;
+        Status read;
+        {
+            std::lock_guard<std::mutex> lock(source_mutex_);
+            read = source_->read_at(base_offset_ + begin, run->stored);
+        }
+        // A failed read leaves the run empty; its blocks are read again
+        // (and fail with their own message) when they are wanted.
+        if (!read.ok()) {
+            run->stored = {};
+            run->finish(0, std::move(read));
+            continue;
+        }
         run->decoded.resize(static_cast<std::size_t>(run->count) * kBlockSize);
-        std::vector<std::uint64_t> offsets(info_.block_offsets.begin() + next,
-                                           info_.block_offsets.begin() + next + run->count + 1);
+        std::vector<std::uint64_t> offsets(info_.block_offsets.begin() + run->first,
+                                           info_.block_offsets.begin() + run->first + run->count + 1);
+        decoded_.fetch_add(run->count, std::memory_order_relaxed);
         pool->submit([run, offsets = std::move(offsets)](unsigned) {
             Status status;
             std::uint32_t good = 0;
@@ -549,71 +656,113 @@ void Reader::fill_ahead(std::uint32_t from) const {
                 if (!status.ok()) break;
             }
             run->stored = {};
-            std::lock_guard<std::mutex> lock(run->mutex);
-            run->good = good;
-            run->error = std::move(status);
-            run->done = true;
-            run->cv.notify_all();
+            run->finish(good, std::move(status));
         });
-        ahead_.push_back(std::move(run));
-        next += kRunBlocks;
     }
-    queued_up_to_ = std::min(next, total);
 }
 
-Result<const std::uint8_t*> Reader::from_run(const Run& run, std::uint32_t index) const {
-    std::uint32_t at = index - run.first;
-    if (at >= run.good) return Error(run.error.error());
-    return static_cast<const std::uint8_t*>(run.decoded.data() + std::size_t(at) * kBlockSize);
+Result<Reader::Pinned> Reader::from_run(const std::shared_ptr<Run>& run, std::uint32_t index) const {
+    run->wait();
+    std::uint32_t at = index - run->first;
+    // Not decoded there (a bad block or a failed read): on its own, for its own message.
+    if (at >= run->good) return decode_alone(index);
+    return Pinned{run, run->decoded.data() + std::size_t(at) * kBlockSize};
 }
 
-Result<const std::uint8_t*> Reader::block(std::uint32_t index) const {
-    if (current_ && index >= current_->first && index - current_->first < current_->count) {
-        last_ = index;
-        return from_run(*current_, index);
-    }
-    constexpr std::size_t kCapacity = 16;
-    for (CachedBlock& cached : cache_) {
-        if (cached.index != index) continue;
-        cached.last_used = ++clock_;
-        return static_cast<const std::uint8_t*>(cached.data.data());
-    }
-
-    // Read ahead: the block may be on its way already.
-    while (!ahead_.empty() && ahead_.front()->first + ahead_.front()->count <= index) ahead_.pop_front();
-    if (!ahead_.empty() && ahead_.front()->first <= index) {
-        current_ = ahead_.front();
-        ahead_.pop_front();
-        {
-            std::unique_lock<std::mutex> lock(current_->mutex);
-            current_->cv.wait(lock, [&] { return current_->done; });
+Result<Reader::Pinned> Reader::block(std::uint32_t index) const {
+    std::shared_ptr<Run> run;
+    std::shared_ptr<Cached> cached;
+    bool decode_here = false;
+    std::vector<std::shared_ptr<Run>> planned;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        const std::uint64_t now = ++clock_;
+        const std::uint32_t total = info_.block_count();
+        // A run queued by any stream may hold it.
+        if (auto it = runs_.find(index / kRunBlocks); it != runs_.end()) {
+            run = it->second;
+            run->last_used = now;
+            run->used = true;
+        } else {
+            for (auto& c : cache_) {
+                if (c->index != index) continue;
+                c->last_used = now;
+                cached = c;
+                break;
+            }
+            if (!cached) {
+                cached = std::make_shared<Cached>();
+                cached->index = index;
+                cached->last_used = now;
+                decode_here = true;
+                if (cache_.size() < kCacheBlocks) {
+                    cache_.push_back(cached);
+                } else {
+                    auto oldest = std::min_element(cache_.begin(), cache_.end(), [](const auto& a, const auto& b) {
+                        return a->last_used < b->last_used;
+                    });
+                    *oldest = cached; // whoever still copies from the old block holds it
+                }
+            }
         }
-        last_ = index;
-        fill_ahead(current_->first + current_->count);
-        return from_run(*current_, index);
+        // The stream this read continues, or a new one in place of the least
+        // recently used.
+        Stream* stream = nullptr;
+        for (auto& s : streams_)
+            if (index <= s->next && s->next - index <= 1) {
+                stream = s.get();
+                break;
+            }
+        if (!stream) {
+            if (streams_.size() < kStreams) {
+                streams_.push_back(std::make_unique<Stream>());
+                stream = streams_.back().get();
+            } else {
+                stream = std::min_element(streams_.begin(), streams_.end(), [](const auto& a, const auto& b) {
+                             return a->last_used < b->last_used;
+                         })->get();
+                *stream = Stream{};
+            }
+            stream->next = index; // counted as in a row below
+        }
+        // Blocks in a row keep the streak; anything else ends it (and the
+        // read-ahead with it, though what is queued is still used).
+        if (index == stream->next) ++stream->streak;
+        stream->next = index + 1;
+        stream->last_used = now;
+        if (read_ahead_ && stream->streak >= kStreak && total - index > kRunBlocks)
+            plan_ahead(*stream, run ? (index / kRunBlocks + 1) * kRunBlocks : index + 1, planned);
     }
-    // Anything else is a jump: what was queued is of no use.
-    bool next_in_line = last_ != UINT32_MAX && index == last_ + 1;
-    ahead_.clear();
-    queued_up_to_ = 0;
 
-    CachedBlock* slot;
-    if (cache_.size() < kCapacity) {
-        cache_.push_back({index, 0, std::vector<std::uint8_t>(kBlockSize)});
-        slot = &cache_.back();
-    } else {
-        slot = &*std::min_element(cache_.begin(), cache_.end(),
-                                  [](const CachedBlock& a, const CachedBlock& b) { return a.last_used < b.last_used; });
+    if (run) {
+        start_runs(planned);
+        return from_run(run, index);
     }
-    slot->index = UINT32_MAX; // invalid until the decode succeeds
-    ALEMBIC_TRY(read_block(*source_, info_, index, base_offset_, slot->data));
-    slot->index = index;
-    slot->last_used = ++clock_;
-    last_ = index;
-    // Two blocks in a row start the read-ahead; a payload with only a few
-    // blocks left is not worth it.
-    if (read_ahead_ && next_in_line && info_.block_count() - index > kRunBlocks) fill_ahead(index + 1);
-    return static_cast<const std::uint8_t*>(slot->data.data());
+    if (decode_here) {
+        cached->data.resize(kBlockSize);
+        Status status = decode_into(index, cached->data);
+        if (!status.ok()) {
+            std::lock_guard<std::mutex> lock(mutex_);
+            auto it = std::find(cache_.begin(), cache_.end(), cached);
+            if (it != cache_.end()) cache_.erase(it);
+        }
+        {
+            std::lock_guard<std::mutex> lock(cached->mutex);
+            cached->error = status;
+            cached->done = true;
+            cached->cv.notify_all();
+        }
+        start_runs(planned);
+        if (!status.ok()) return Error(status.error());
+        return Pinned{cached, cached->data.data()};
+    }
+    start_runs(planned);
+    {
+        std::unique_lock<std::mutex> lock(cached->mutex);
+        cached->cv.wait(lock, [&] { return cached->done; });
+        if (!cached->error.ok()) return Error(cached->error.error());
+    }
+    return Pinned{cached, cached->data.data()};
 }
 
 Status Reader::read_at(std::uint64_t offset, MutableBytes out) const {
@@ -625,8 +774,8 @@ Status Reader::read_at(std::uint64_t offset, MutableBytes out) const {
         auto index = static_cast<std::uint32_t>(position / kBlockSize);
         auto within = static_cast<std::size_t>(position % kBlockSize);
         std::size_t n = std::min<std::size_t>(out.size() - done, kBlockSize - within);
-        ALEMBIC_ASSIGN(const std::uint8_t* data, block(index));
-        std::memcpy(out.data() + done, data + within, n);
+        ALEMBIC_ASSIGN(Pinned pinned, block(index));
+        std::memcpy(out.data() + done, pinned.data + within, n);
         done += n;
     }
     return {};

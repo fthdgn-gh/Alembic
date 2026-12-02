@@ -152,6 +152,7 @@ class Memory final : public RandomAccess {
 public:
     explicit Memory(const std::vector<std::uint8_t>& data) : data_(data) {}
     Result<std::uint64_t> size() const override { return static_cast<std::uint64_t>(data_.size()); }
+    bool concurrent_reads() const override { return true; }
     Status read_at(std::uint64_t offset, MutableBytes out) const override {
         if (offset > data_.size() || out.size() > data_.size() - offset)
             return make_error(Errc::invalid_argument, "read past the end of ampr_emu.index");
@@ -217,6 +218,7 @@ public:
 
     const tree::Node& root() const override { return root_; }
     const std::string& label() const override { return base_.label(); }
+    bool concurrent_reads() const override { return base_.concurrent_reads() && emulator_->concurrent_reads(); }
     Result<std::shared_ptr<const RandomAccess>> open(const tree::Node& file) const override {
         if (file.is_directory) return make_error(Errc::invalid_argument, "not a file");
         if (file.id == kEmulatorId) return emulator_;
@@ -330,6 +332,7 @@ public:
 
     const tree::Node& root() const override { return root_; }
     const std::string& label() const override { return base_.label(); }
+    bool concurrent_reads() const override { return base_.concurrent_reads(); }
     std::string real_path(const tree::Node& file) const override {
         return !file.is_directory && file.id < nodes_.size() ? base_.real_path(*nodes_[file.id]) : std::string();
     }

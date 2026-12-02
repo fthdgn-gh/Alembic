@@ -595,6 +595,7 @@ public:
 
     const tree::Node& root() const override { return root_; }
     const std::string& label() const override { return base_.label(); }
+    bool concurrent_reads() const override { return base_.concurrent_reads(); }
     Result<std::shared_ptr<const RandomAccess>> open(const tree::Node& file) const override {
         if (file.is_directory) return make_error(Errc::invalid_argument, "not a file");
         if (file.id == kJsonId) {
@@ -625,6 +626,7 @@ private:
     public:
         explicit MemoryRandomAccess(std::vector<std::uint8_t> d) : d_(std::move(d)) {}
         Result<std::uint64_t> size() const override { return d_.size(); }
+        bool concurrent_reads() const override { return true; }
         Status read_at(std::uint64_t offset, MutableBytes out) const override {
             if (offset > d_.size() || out.size() > d_.size() - offset) return make_error(Errc::invalid_argument, "read past the end");
             std::memcpy(out.data(), d_.data() + offset, out.size());

@@ -144,6 +144,14 @@ struct InnerProgress {
     std::vector<ChunkCode> chunks;
 };
 
+// Which files are executable modules (by their first 4 bytes, one read per
+// file), kept from one build to the next of the same files: a streamed
+// package is built three times (fpkg_stream.cpp).
+struct ExecutableFlags {
+    std::uint64_t files_hash = 0;       // of the files' paths and sizes, in order
+    std::vector<std::uint8_t> flags;    // one per file; empty until a build fills it
+};
+
 struct InnerOptions {
     Compression compression = Compression::stored;
     unsigned threads = 0; // > 1 (or 0, every core): file hashes on a helper thread, Kraken on every core
@@ -161,6 +169,8 @@ struct InnerOptions {
     // off, one block as img_create writes it, which hides every inode past
     // the first block from the console (NOTES 2026-11-30). console_naps.
     bool whole_inode_table = false;
+    // Filled by the first build, read by the next ones of the same files.
+    std::shared_ptr<ExecutableFlags> executables;
 };
 
 // Builds pfs_image.dat, streaming it into `sink` front to back.
@@ -407,6 +417,8 @@ struct PackageOptions {
     // The NAPS layout the console validates (build_naps' `console`); off,
     // img_create's. convert turns it on.
     bool console_naps = false;
+    // InnerOptions::executables.
+    std::shared_ptr<ExecutableFlags> executables;
 };
 struct PackageResult {
     bool generated_license = false; // the game had none: a debug licence was made
@@ -462,6 +474,8 @@ struct StreamedPackage {
     std::vector<std::uint8_t> pfs_crcs;
     std::uint64_t length() const { return header.size() + pfs_length + cnt.size() + si.size(); }
     PackageResult result;
+    // The first run's executable check, for the later runs.
+    std::shared_ptr<ExecutableFlags> executables;
 };
 // `second_progress`: for the second run (else `progress` for both).
 Result<StreamedPackage> plan_streamed_package(const tree::Source& source, const tree::Node& root, const PackageOptions& options,

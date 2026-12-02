@@ -46,6 +46,8 @@ public:
     virtual Result<std::uint64_t> size() const = 0;
     // Reads exactly `out.size()` bytes at `offset`, or fails.
     virtual Status read_at(std::uint64_t offset, MutableBytes out) const = 0;
+    // True when read_at may run on several threads at once.
+    virtual bool concurrent_reads() const { return false; }
 };
 
 // A window [offset, offset + length) of another RandomAccess.
@@ -55,6 +57,7 @@ public:
         : base_(std::move(base)), offset_(offset), length_(length) {}
     Result<std::uint64_t> size() const override { return length_; }
     Status read_at(std::uint64_t offset, MutableBytes out) const override;
+    bool concurrent_reads() const override { return base_->concurrent_reads(); }
 
 private:
     std::shared_ptr<const RandomAccess> base_;
@@ -104,6 +107,9 @@ public:
 
     Result<std::uint64_t> size() const override;
     Status read_at(std::uint64_t offset, MutableBytes out) const override;
+    // A file on this machine: positional reads (pread, ReadFile at an
+    // offset). A file elsewhere (handle_) says no.
+    bool concurrent_reads() const override { return handle_ == nullptr && fd_ >= 0; }
     // Writes all of `data` at `offset`.
     Status write_at(std::uint64_t offset, Bytes data);
     Status truncate(std::uint64_t length);

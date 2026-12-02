@@ -746,6 +746,7 @@ Result<PackageResult> build_package(const tree::Source& source, const tree::Node
     inner_options.time_nanoseconds = options.time_nanoseconds;
     inner_options.threads = options.threads;
     inner_options.whole_inode_table = options.console_naps;
+    inner_options.executables = options.executables;
     if (resume_point) inner_options.resume_from = &*resume_point;
     std::uint64_t digests_saved = resume_point ? resume_point->written / kInnerBlock : 0;
     std::uint64_t chunks_saved = resume_point ? resume_point->chunks.size() : 0;

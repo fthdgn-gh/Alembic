@@ -535,11 +535,22 @@ TEST_CASE(fpkg_streamed_package_is_the_written_one) {
         REQUIRE_OK(write_package(**folder, (*folder)->root(), path, o));
         const std::vector<std::uint8_t> want = test::read_file(path);
 
-        auto plan = plan_streamed_package(**folder, (*folder)->root(), o);
+        // Only the first run reads every file's first bytes; the others reuse it.
+        int checks[3] = {0, 0, 0};
+        auto counting = [&](int run) {
+            return ProgressFn([&checks, run](const ProgressEvent& e) {
+                if (e.stage == std::string_view("Checking the game's files")) ++checks[run];
+                return true;
+            });
+        };
+        auto plan = plan_streamed_package(**folder, (*folder)->root(), o, counting(0), counting(1));
         REQUIRE_OK(plan);
         CHECK_EQ(plan->length(), static_cast<std::uint64_t>(want.size()));
         MemorySink pfs;
-        REQUIRE_OK(stream_package_pfs(**folder, (*folder)->root(), o, *plan, pfs));
+        REQUIRE_OK(stream_package_pfs(**folder, (*folder)->root(), o, *plan, pfs, counting(2)));
+        CHECK(checks[0] > 0);
+        CHECK_EQ(checks[1], 0);
+        CHECK_EQ(checks[2], 0);
         std::vector<std::uint8_t> got = plan->header;
         got.insert(got.end(), pfs.bytes.begin(), pfs.bytes.end());
         got.insert(got.end(), plan->cnt.begin(), plan->cnt.end());

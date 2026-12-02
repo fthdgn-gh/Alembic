@@ -3,8 +3,10 @@
 #include "alembic/pfsc.hpp"
 #include "test.hpp"
 
+#include <atomic>
 #include <cstring>
 #include <random>
+#include <thread>
 
 using namespace alembic;
 
@@ -206,4 +208,113 @@ TEST_CASE(pfsc_reader_read_ahead) {
     }
     CHECK(messages[0] == messages[1]);
     CHECK(messages[1].find("block 300") != std::string::npos);
+}
+
+namespace {
+
+// A File that notes when two threads read it at once (Reader::open says
+// its source need not be thread-safe).
+class OneAtATime final : public RandomAccess {
+public:
+    explicit OneAtATime(File f) : file_(std::move(f)) {}
+    Result<std::uint64_t> size() const override { return file_.size(); }
+    Status read_at(std::uint64_t offset, MutableBytes out) const override {
+        if (inside_.fetch_add(1) != 0) overlapped = true;
+        Status status = file_.read_at(offset, out);
+        inside_.fetch_sub(1);
+        return status;
+    }
+    mutable std::atomic<bool> overlapped{false};
+
+private:
+    File file_;
+    mutable std::atomic<int> inside_{0};
+};
+
+std::shared_ptr<OneAtATime> encoded_sample(const std::string& dir, const std::vector<std::uint8_t>& data) {
+    test::write_file(dir + "/in.bin", data);
+    {
+        auto in = File::open(dir + "/in.bin", File::Mode::read);
+        auto out = File::open(dir + "/out.pfsc", File::Mode::create_new);
+        if (!in.ok() || !out.ok() || !pfsc::encode_file(*in, *out, 0).ok()) return nullptr;
+    }
+    auto f = File::open(dir + "/out.pfsc", File::Mode::read);
+    return f.ok() ? std::make_shared<OneAtATime>(std::move(*f)) : nullptr;
+}
+
+} // namespace
+
+TEST_CASE(pfsc_reader_threads) {
+    std::string dir = test::make_temp_dir();
+    const std::uint32_t blocks = 400;
+    std::vector<std::uint8_t> data = sample(std::size_t(blocks) * pfsc::kBlockSize - 321);
+    auto source = encoded_sample(dir, data);
+    CHECK(source);
+    if (!source) return;
+    auto reader = pfsc::Reader::open(source, 0, std::nullopt, data.size());
+    REQUIRE_OK(reader);
+    CHECK((*reader)->concurrent_reads());
+
+    // Eight threads at once: some read stretches front to back (as threads
+    // hashing files do), some jump about, some read the first bytes of
+    // blocks; every byte must be the right one.
+    std::atomic<int> wrong{0}, failed{0};
+    std::vector<std::thread> threads;
+    for (int t = 0; t < 8; ++t) {
+        threads.emplace_back([&, t] {
+            std::mt19937 rng(100 + t);
+            std::vector<std::uint8_t> got(300000);
+            for (int round = 0; round < 3; ++round) {
+                if (t % 3 == 0) { // a stretch, in pieces that straddle blocks
+                    std::size_t from = (std::size_t(t) * 50 + round * 17) % blocks * pfsc::kBlockSize;
+                    std::size_t to = std::min(data.size(), from + 60 * std::size_t(pfsc::kBlockSize));
+                    for (std::size_t at = from; at < to;) {
+                        std::size_t n = std::min(got.size() - 1 - (at % 7), to - at);
+                        if (!(*reader)->read_at(at, MutableBytes(got.data(), n)).ok()) ++failed;
+                        else if (std::memcmp(got.data(), data.data() + at, n) != 0) ++wrong;
+                        at += n;
+                    }
+                } else {
+                    for (int i = 0; i < 300; ++i) {
+                        std::size_t at = t % 3 == 1 ? rng() % (data.size() - 5000)
+                                                    : (rng() % (blocks - 1)) * std::size_t(pfsc::kBlockSize);
+                        std::size_t n = t % 3 == 1 ? 1 + rng() % 4999 : 4;
+                        if (!(*reader)->read_at(at, MutableBytes(got.data(), n)).ok()) ++failed;
+                        else if (std::memcmp(got.data(), data.data() + at, n) != 0) ++wrong;
+                    }
+                }
+            }
+        });
+    }
+    for (auto& th : threads) th.join();
+    CHECK_EQ(failed.load(), 0);
+    CHECK_EQ(wrong.load(), 0);
+    CHECK(!source->overlapped.load());
+}
+
+TEST_CASE(pfsc_reader_probes_do_not_read_ahead) {
+    std::string dir = test::make_temp_dir();
+    // Text only, so every block is compressed and counted when decoded.
+    std::vector<std::uint8_t> data(300 * std::size_t(pfsc::kBlockSize));
+    for (std::size_t i = 0; i < data.size(); ++i) data[i] = static_cast<std::uint8_t>("alembic "[i % 8]);
+    auto source = encoded_sample(dir, data);
+    CHECK(source);
+    if (!source) return;
+    auto reader = pfsc::Reader::open(source);
+    REQUIRE_OK(reader);
+    // The first bytes of every third block (files that each start a block
+    // and span a few): only those blocks are decoded.
+    std::uint64_t probed = 0;
+    for (std::uint64_t b = 0; b < 300; b += 3, ++probed) {
+        std::uint8_t magic[4];
+        REQUIRE_OK((*reader)->read_at(b * pfsc::kBlockSize, MutableBytes(magic, 4)));
+    }
+    CHECK_EQ((*reader)->blocks_decoded(), probed);
+    // Front to back, it reads ahead, and every byte is right.
+    auto again = pfsc::Reader::open(source);
+    REQUIRE_OK(again);
+    std::vector<std::uint8_t> got(data.size());
+    for (std::size_t at = 0; at < data.size(); at += 65536)
+        REQUIRE_OK((*again)->read_at(at, MutableBytes(got.data() + at, 65536)));
+    CHECK(got == data);
 }
