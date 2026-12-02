@@ -5123,6 +5123,27 @@ From a user's issue: four changes, each in the page and the app.
   `engine_pfs_window_keeps_a_range_that_fell_behind` (fails without the
   cursors exactly as job 280 did).
 
+### 2026-12-03: the big game, still at its splash screen; trophy2/ and uds/ inside
+
+- **Job 281** installed it (2,000 s: check ~130 s, first pass ~640 s,
+  second ~560 s, install ~645 s at ~200 MB/s), the icon showing in the
+  download item. Still stuck at the splash screen. Compare (job 282, 705
+  s): all 286,062 files there and the same (the folder fix works); only 13
+  sce_sys files missing: the outer entries (icons, pics, snd0, param.json,
+  nptitle.dat, trophy2/trophy00.ucp + npbind.dat, uds/uds00.ucp +
+  npbind.dat).
+- ProsperoPkgTool (`IsOuterCntFile`) and LibProsperoPKG
+  (`IsExcludedFromInner`) both leave every outer-entry file out of the
+  inner PFS. But a retail install's /app0/sce_sys has `about/`, `trophy2/`,
+  `uds/` and `keystone` (2026-11-12): trophy2/ and uds/ are inside too,
+  while the display files live only in the appmeta folders.
+- **Change:** `PackageOptions::np_files_inside` keeps sce_sys/trophy2/ and
+  sce_sys/uds/ in the inner PFS as well (still outer entries). convert turns
+  it on with the other console options (off with --encrypt-outer-pfs, so
+  `--keep-playgo-chunks --encrypt-outer-pfs` stays img_create's);
+  fpkg-build unchanged. Test `fpkg_keeps_trophy_and_uds_inside`.
+- **To try (owner):** a small game with trophies first, then the big one.
+
 ## Next session
 
 **Settled (owner, 2026-10-22):**

@@ -497,7 +497,9 @@ Result<PackageResult> build_package(const tree::Source& source, const tree::Node
             if (rel.rfind("sce_sys/", 0) == 0) sce_sys.push_back({rel.substr(8), &c});
             std::string l = lower(c.name);
             if (ends_with(l, ".gp4") || ends_with(l, ".gp5") || ends_with(l, ".pkg")) continue;
-            if (rel.rfind("sce_sys/", 0) == 0 && is_outer_cnt_file(rel.substr(8))) continue;
+            if (rel.rfind("sce_sys/", 0) == 0 && is_outer_cnt_file(rel.substr(8)) &&
+                !(options.np_files_inside && (rel.rfind("sce_sys/trophy2/", 0) == 0 || rel.rfind("sce_sys/uds/", 0) == 0)))
+                continue;
             InnerFile f;
             f.path = "/" + rel;
             f.source = &source;

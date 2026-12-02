@@ -421,6 +421,12 @@ struct PackageOptions {
     // The NAPS layout the console validates (build_naps' `console`); off,
     // img_create's. convert turns it on.
     bool console_naps = false;
+    // sce_sys/trophy2/ and sce_sys/uds/ also inside the game's own file
+    // system, as well as outer entries: a retail install's /app0/sce_sys has
+    // trophy2/ and uds/ (NOTES 2026-11-12), and a game may read them there at
+    // start. Off, img_create's (and LibProsperoPKG's): outer entries only.
+    // convert turns it on.
+    bool np_files_inside = false;
     // InnerOptions::known_files.
     std::shared_ptr<KnownFiles> known_files;
 };

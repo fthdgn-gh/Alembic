@@ -683,3 +683,52 @@ TEST_CASE(fpkg_big_folder_entries_stay_in_their_blocks) {
     CHECK(same->different.empty());
     for (const auto& p : same->only_in_b) CHECK(p.rfind("sce_sys/", 0) == 0);
 }
+
+// trophy2/ and uds/ stay inside the game's file system as well (a retail
+// install's /app0/sce_sys has them); img_create's way leaves them out.
+TEST_CASE(fpkg_keeps_trophy_and_uds_inside) {
+    std::string keys = keys_folder();
+    if (keys.empty()) {
+        std::puts("  (skipped: no ProsperoPkgTool keys in .refs)");
+        return;
+    }
+    std::string tmp = test::make_temp_dir();
+    std::string game = make_package_game(tmp);
+    test::make_dir(game + "/sce_sys/trophy2");
+    test::make_dir(game + "/sce_sys/uds");
+    test::write_file(game + "/sce_sys/trophy2/trophy00.ucp", pattern(5000, 11));
+    test::write_file(game + "/sce_sys/uds/uds00.ucp", pattern(3000, 12));
+    auto inner_paths = [&](const std::string& pkg) {
+        std::vector<std::string> out;
+        auto file = File::open(pkg, File::Mode::read);
+        if (!file.ok()) return out;
+        auto opened = fpkg::open_package(std::make_shared<File>(std::move(*file)));
+        if (!opened.ok()) return out;
+        auto entries = fpkg::list_inner_pfs(*opened->mount);
+        if (!entries.ok()) return out;
+        for (const auto& e : *entries) out.push_back(e.path);
+        return out;
+    };
+    auto has = [](const std::vector<std::string>& paths, const std::string& tail) {
+        return std::any_of(paths.begin(), paths.end(), [&](const std::string& p) {
+            return p.size() >= tail.size() && p.compare(p.size() - tail.size(), tail.size(), tail) == 0;
+        });
+    };
+    convert::Options o = package_options(keys, 2); // convert: the console's way
+    REQUIRE_OK(convert::run(game, tmp + "/console.pkg", convert::Format::fpkg, o));
+    auto inside = inner_paths(tmp + "/console.pkg");
+    CHECK(has(inside, "/sce_sys/trophy2/trophy00.ucp"));
+    CHECK(has(inside, "/sce_sys/uds/uds00.ucp"));
+    CHECK(!has(inside, "/sce_sys/param.json")); // the display files stay outer only
+    // The outer entries are still there: the package's tree has them.
+    auto in = convert::open(tmp + "/console.pkg");
+    REQUIRE_OK(in);
+    CHECK(tree::find(in->tree->root(), "sce_sys/trophy2/trophy00.ucp") != nullptr);
+
+    o.encrypt_outer_pfs = true; // img_create's layout
+    o.keep_playgo_chunks = true;
+    REQUIRE_OK(convert::run(game, tmp + "/img_create.pkg", convert::Format::fpkg, o));
+    auto plain = inner_paths(tmp + "/img_create.pkg");
+    CHECK(!plain.empty());
+    CHECK(!has(plain, "/sce_sys/trophy2/trophy00.ucp"));
+}

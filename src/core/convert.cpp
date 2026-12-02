@@ -755,6 +755,7 @@ Result<Report> run(const std::string& input_path, const std::string& output, For
         o.single_playgo_chunk = !options.keep_playgo_chunks;
         o.plaintext_outer = !options.encrypt_outer_pfs;
         o.console_naps = !options.encrypt_outer_pfs;
+        o.np_files_inside = !options.encrypt_outer_pfs;
         ALEMBIC_ASSIGN(fpkg::build::PackageResult r, options.package_writer
                                                          ? options.package_writer(tree, tree.root(), o, progress)
                                                          : fpkg::build::write_package(tree, tree.root(), output, o, progress, session));
