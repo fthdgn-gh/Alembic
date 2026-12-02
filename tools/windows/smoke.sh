@@ -52,9 +52,16 @@ curl -sf --get --data-urlencode "path=$root/in" http://127.0.0.1:5941/api/browse
 curl -sf http://127.0.0.1:5941/api/peers | grep -q '"enabled":false'
 curl -sf -X POST http://127.0.0.1:5941/api/peers/discovery -d '{"enabled":true}' | grep -q '"listening":true'
 curl -sf -X POST http://127.0.0.1:5941/api/peers/discovery -d '{"enabled":false}' | grep -q '"enabled":false'
-# Pairing: requests from other engines must be signed.
-code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:5941/api/pair/check)
+# Pairing: requests from other engines must speak this engine's protocol
+# (X-Alembic-Protocol, peers.hpp; none counts as 1) and be signed.
+protocol=$(curl -sf http://127.0.0.1:5941/api/info | grep -o '"protocol":[0-9]*' | cut -d: -f2)
+[[ -n $protocol ]] || { echo "no protocol in /api/info"; exit 1; }
+code=$(curl -s -o /dev/null -w '%{http_code}' -H "X-Alembic-Protocol: $protocol" http://127.0.0.1:5941/api/pair/check)
 [[ $code == 401 ]] || { echo "an unsigned request gave $code"; exit 1; }
+if [[ $protocol != 1 ]]; then
+    code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:5941/api/pair/check)
+    [[ $code == 409 ]] || { echo "a request in another protocol gave $code"; exit 1; }
+fi
 curl -sf http://127.0.0.1:5941/api/pair/incoming | grep -q '"local":true'
 # Outside the root: refused.
 code=$(curl -s -o /dev/null -w '%{http_code}' --get --data-urlencode "path=C:/Windows" http://127.0.0.1:5941/api/browse)
