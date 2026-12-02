@@ -143,10 +143,11 @@ bool same(Bytes a, const std::vector<std::uint8_t>& b) { return a.size() == b.si
 Result<StreamedPackage> plan_streamed_package(const tree::Source& source, const tree::Node& root, const PackageOptions& options,
                                               const ProgressFn& progress, const ProgressFn& second_progress) {
     StreamedPackage plan;
-    // The first run checks which files are executables; the others reuse it.
+    // The first run checks which files are executables and hashes them; the
+    // others reuse that.
     PackageOptions shared = options;
-    if (!shared.executables) shared.executables = std::make_shared<ExecutableFlags>();
-    plan.executables = shared.executables;
+    if (!shared.known_files) shared.known_files = std::make_shared<KnownFiles>();
+    plan.known_files = shared.known_files;
 
     // Run 1: the header and SC (and the CRCs, which need nothing else).
     std::vector<std::uint8_t> crc;
@@ -213,7 +214,7 @@ Status stream_package_pfs(const tree::Source& source, const tree::Node& root, co
     };
     s.finish = [](std::vector<std::uint8_t>, std::vector<std::uint8_t>, std::vector<std::uint8_t>) -> Status { return {}; };
     PackageOptions shared = options;
-    if (!shared.executables) shared.executables = plan.executables;
+    if (!shared.known_files) shared.known_files = plan.known_files;
     ALEMBIC_ASSIGN(PackageResult r, stream_package(source, root, shared, s, progress));
     (void)r;
     return {};

@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <cstring>
 #include <map>
@@ -100,6 +101,7 @@ struct FileNode {
     std::uint64_t encoded = 0;
     crypto::Digest sha3{};
     std::int32_t dirent_offset = -1;
+    std::size_t order = 0; // in all_files (the order KnownFiles keeps)
 };
 
 struct Dirent {
@@ -449,6 +451,7 @@ Result<InnerImage> write_inner_image(const std::vector<InnerFile>& files, const 
         f->length = in->length();
         f->parent = d;
         d->files[name] = f.get();
+        f->order = all_files.size();
         all_files.push_back(std::move(f));
     }
     // Executable modules (by magic) are stored raw on whole blocks. One read
@@ -461,15 +464,15 @@ Result<InnerImage> write_inner_image(const std::vector<InnerFile>& files, const 
         for (unsigned char c : f->full_path) files_hash = (files_hash ^ c) * 1099511628211ull;
         files_hash = (files_hash ^ f->length) * 1099511628211ull;
     }
-    const ExecutableFlags* known = options.executables.get();
-    if (known && known->files_hash == files_hash && known->flags.size() == all_files.size()) {
-        for (std::size_t i = 0; i < all_files.size(); ++i) all_files[i]->exec = known->flags[i] != 0;
+    bool inputs_concurrent = true;
+    for (const auto& f : all_files)
+        if (f->in->node && !f->in->source->concurrent_reads()) inputs_concurrent = false;
+    KnownFiles* known = options.known_files.get();
+    if (known && known->files_hash == files_hash && known->exec.size() == all_files.size()) {
+        for (std::size_t i = 0; i < all_files.size(); ++i) all_files[i]->exec = known->exec[i] != 0;
     } else {
         const std::uint64_t count = all_files.size();
-        bool parallel = true;
-        for (const auto& f : all_files)
-            if (f->in->node && !f->in->source->concurrent_reads()) parallel = false;
-        unsigned threads = parallel ? std::min(worker_count(0), 8u) : 1u;
+        unsigned threads = inputs_concurrent ? std::min(worker_count(0), 8u) : 1u;
         if (count < 64) threads = 1;
 
         std::atomic<std::uint64_t> next{0}, checked{0};
@@ -523,10 +526,11 @@ Result<InnerImage> write_inner_image(const std::vector<InnerFile>& files, const 
         if (!error.ok()) return Error(error.error());
         if (stop) return make_error(Errc::cancelled, "cancelled");
         if (progress && !progress({"Checking the game's files", count, count})) return make_error(Errc::cancelled, "cancelled");
-        if (options.executables) {
-            options.executables->files_hash = files_hash;
-            options.executables->flags.resize(all_files.size());
-            for (std::size_t i = 0; i < all_files.size(); ++i) options.executables->flags[i] = all_files[i]->exec ? 1 : 0;
+        if (known) {
+            known->files_hash = files_hash;
+            known->exec.resize(all_files.size());
+            for (std::size_t i = 0; i < all_files.size(); ++i) known->exec[i] = all_files[i]->exec ? 1 : 0;
+            known->sha3.clear(); // other files: hashed again
         }
     }
 
@@ -631,8 +635,68 @@ Result<InnerImage> write_inner_image(const std::vector<InnerFile>& files, const 
     std::vector<std::vector<std::uint8_t>> raw(batch, std::vector<std::uint8_t>(kChunk));
     std::vector<std::optional<kraken::EncodedBlock>> coded(batch);
     std::vector<kraken::EncoderScratch> scratch(workers); // one per worker
-    // The files' SHA3 (of their bytes on disk) runs beside the reading (the hasher copies each piece).
-    crypto::BackgroundSha3 hasher(worker_count(options.threads) > 1, kChunk);
+    // The files' SHA3 (of their bytes in the image): one chain per file, the
+    // slowest part of a build. A later build of the same files takes the
+    // first one's. Stored, a file's bytes in the image are its own, so where
+    // the trees allow it, threads read and hash the files ahead of the
+    // writer, several files at once. Otherwise (Kraken hashes what it
+    // encodes; a checkpoint saves the hash in progress) it runs beside the
+    // writing on one helper thread (the hasher copies each piece).
+    const bool plain_build = !from && !options.checkpoint;
+    const bool sha3_known = plain_build && known && known->files_hash == files_hash &&
+                            known->sha3.size() == all_files.size() && known->sha3_compression == options.compression;
+    const unsigned ahead_threads = std::min(worker_count(options.threads), 8u);
+    const bool hash_ahead = !sha3_known && plain_build && !kraken_mode && inputs_concurrent && ahead_threads > 1;
+    struct HashAhead {
+        std::atomic<std::size_t> next{0}, files_done{0};
+        std::atomic<std::uint64_t> bytes{0};
+        std::atomic<bool> stop{false};
+        std::mutex mutex;
+        Status error;
+        std::vector<std::thread> threads;
+        ~HashAhead() { // also on an early return
+            stop = true;
+            for (std::thread& t : threads) t.join();
+        }
+    } ahead;
+    if (hash_ahead) {
+        for (unsigned t = 0; t < ahead_threads; ++t)
+            ahead.threads.emplace_back([&] {
+                std::vector<std::uint8_t> buffer(1 << 20);
+                while (!ahead.stop.load(std::memory_order_relaxed)) {
+                    const std::size_t i = ahead.next.fetch_add(1);
+                    if (i >= afid_order.size()) return;
+                    FileNode* f = afid_order[i]; // only its sha3 is written here
+                    Status status = [&]() -> Status {
+                        crypto::Sha3_256 h;
+                        if (f->length) {
+                            ALEMBIC_ASSIGN(std::shared_ptr<const RandomAccess> in, open_input(*f->in));
+                            for (std::uint64_t at = 0; at < f->length;) {
+                                if (ahead.stop.load(std::memory_order_relaxed)) return {};
+                                auto n = static_cast<std::size_t>(std::min<std::uint64_t>(buffer.size(), f->length - at));
+                                ALEMBIC_TRY(in->read_at(at, MutableBytes(buffer.data(), n)));
+                                h.update(Bytes(buffer.data(), n));
+                                at += n;
+                                ahead.bytes.fetch_add(n, std::memory_order_relaxed);
+                            }
+                        }
+                        f->sha3 = h.finish();
+                        ahead.files_done.fetch_add(1);
+                        return {};
+                    }();
+                    if (!status.ok()) {
+                        std::lock_guard<std::mutex> lock(ahead.mutex);
+                        if (ahead.error.ok()) ahead.error = std::move(status);
+                        ahead.stop = true;
+                        return;
+                    }
+                }
+            });
+    }
+    const bool hash_here = !sha3_known && !hash_ahead;
+    // The bar follows the slower of the writing and the hashing ahead.
+    auto shown = [&] { return hash_ahead ? std::min(payload_done, ahead.bytes.load(std::memory_order_relaxed)) : payload_done; };
+    crypto::BackgroundSha3 hasher(hash_here && worker_count(options.threads) > 1, kChunk);
     for (std::size_t index = 0; index < afid_order.size(); ++index) {
         FileNode* f = afid_order[index];
         f->store_raw = !kraken_mode || f->whole_block_raw;
@@ -744,12 +808,12 @@ Result<InnerImage> write_inner_image(const std::vector<InnerFile>& files, const 
                          static_cast<std::uint32_t>(e.first_chunk_size)};
                 }
                 ALEMBIC_TRY(out.write(bytes));
-                hasher.update(hash, bytes);
+                if (hash_here) hasher.update(hash, bytes);
                 book(off, n, c);
                 off += n;
                 payload_done += n;
                 // A stop (pause or cancel) saves a checkpoint at this very point too.
-                const bool stop = progress && !progress({"Building the inner image", payload_done, payload_total});
+                const bool stop = progress && !progress({"Building the inner image", shown(), payload_total});
                 if (options.checkpoint && (stop || (options.checkpoint_interval && payload_done >= next_checkpoint))) {
                     next_checkpoint = payload_done + options.checkpoint_interval;
                     hasher.wait();
@@ -770,15 +834,34 @@ Result<InnerImage> write_inner_image(const std::vector<InnerFile>& files, const 
         f->encoded = physical - pos;
         if (done_before) {
             f->sha3 = from->finished[index];
-        } else {
+        } else if (sha3_known) {
+            f->sha3 = known->sha3[f->order];
+        } else if (hash_here) {
             hasher.wait();
             f->sha3 = hash.finish();
-        }
+        } // hashed ahead: in f->sha3 once its thread is done
         pos += f->encoded;
         if (f->whole_block_raw) pos = round_up(pos, kBs);
     }
     if (from && from->file >= afid_order.size() && out.pos() < from->written)
         return make_error(Errc::invalid_data, "the package checkpoint does not match the game's files");
+    if (hash_ahead) {
+        // The threads finish their last files (a big one is one chain).
+        while (!ahead.stop.load() && ahead.files_done.load() < afid_order.size()) {
+            if (progress && !progress({"Building the inner image", shown(), payload_total}))
+                return make_error(Errc::cancelled, "cancelled");
+            std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        }
+        ahead.stop = true;
+        for (std::thread& t : ahead.threads) t.join();
+        ahead.threads.clear();
+        if (!ahead.error.ok()) return Error(ahead.error.error());
+    }
+    if (known && known->files_hash == files_hash && !sha3_known && plain_build) {
+        known->sha3.assign(all_files.size(), crypto::Digest{});
+        for (FileNode* f : afid_order) known->sha3[f->order] = f->sha3;
+        known->sha3_compression = options.compression;
+    }
     result.raw_bytes = payload_total;
     result.encoded_bytes = encoded_total;
 

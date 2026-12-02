@@ -551,6 +551,8 @@ TEST_CASE(fpkg_streamed_package_is_the_written_one) {
         CHECK(checks[0] > 0);
         CHECK_EQ(checks[1], 0);
         CHECK_EQ(checks[2], 0);
+        // ...and leaves every file's SHA3 for them.
+        CHECK(plan->known_files && !plan->known_files->sha3.empty());
         std::vector<std::uint8_t> got = plan->header;
         got.insert(got.end(), pfs.bytes.begin(), pfs.bytes.end());
         got.insert(got.end(), plan->cnt.begin(), plan->cnt.end());

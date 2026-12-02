@@ -5027,6 +5027,32 @@ From a user's issue: four changes, each in the page and the app.
 - **Not tried on the console yet.** Open: the reader's memory there (up to
   4 runs of 512 KiB per worker per open image); whether UFS2/PFS/FPKG
   sources should say `concurrent_reads` too.
+- **Console (owner, same day, job 276, the 286,062-file FFPFSC):** the
+  check took about 2.5 min (~2,000 files/s); the first pass then ran at
+  ~235 MB/s (~9 min for 125 GB), and the owner asked for faster passes.
+- **What bounds a pass:** every file's SHA3 (of its bytes in the image,
+  for the inner image's digests) on one helper thread, one file after the
+  other, in every run; run 2 also the whole-package SHA3 for the SI.
+  Without the file hashes run 1 took 1.06 s instead of 2.5 s on the Mac.
+  Our Keccak (~900 MB/s here) is already unrolled with the lanes in
+  registers: little to win there. The SI chain stays: the installer reads
+  the SI first (2026-10-31), and the header it starts with is known only
+  after run 1.
+- **Now:** `KnownFiles` (was `ExecutableFlags`) keeps each file's SHA3
+  from the first run with the executable flags, for its compression; runs
+  2 and 3 hash no files. A stored build that keeps no checkpoints, on trees
+  that allow it, hashes files ahead of the writer on up to 8 threads (each
+  takes the next file in data order and reads it itself; a stored file's
+  bytes in the image are its own); the bar follows the slower of writing
+  and hashing. Kraken (hashes what it encodes) and checkpointed builds hash
+  as before.
+- **Measured** (the real game, as before; old = before both commits): the
+  three runs 11.1 -> 4.8 s; slowed source 45 + 45 + 45 s -> 28 + 11 + 13 s,
+  3.4 GB read per run -> 2.6, 1.0, 1.0 GB (the old reader read ~4x the
+  image every run; run 1 now reads the files twice, writer and hashers).
+  `alembic convert` to .pkg 5.7 -> 3.7 s, the same bytes. ThreadSanitizer
+  clean (suite and the three runs on the real game), `compare.sh`,
+  `write_samples.sh`.
 
 ## Next session
 
@@ -5061,8 +5087,9 @@ were deleted (2026-11-27); the snapshots stay in `.refs/snapshots/` here.
 **Open:**
 - **Faster image reading (2026-12-02, log entry of that day), on the
   console:** the big FFPFSC's install again ("Checking the game's files"
-  should be much shorter, and only in the first pass), a digest check
-  between engines, and the engine's memory while it runs.
+  only in the first pass; the passes, especially the second and third,
+  should be much faster), a digest check between engines, and the
+  engine's memory while it runs.
 - **Open for dumping, after 0.7.0 (owner, 2026-11-15: next sessions):**
   1. zstd pass-1 checkpoints: a zstd dump starts over after the game closes
      or the engine restarts while packing (the dialog says so). Pass 1's
