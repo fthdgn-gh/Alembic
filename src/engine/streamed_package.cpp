@@ -6,12 +6,34 @@
 
 namespace alembic::engine {
 
-PfsWindow::PfsWindow(std::uint64_t length, std::size_t ahead, std::size_t behind)
-    : length_(length), ahead_(ahead), behind_(behind), ring_(ahead + behind) {}
+PfsWindow::PfsWindow(std::uint64_t length, std::size_t ahead, std::size_t behind, std::chrono::milliseconds pin)
+    : length_(length), ahead_(ahead), behind_(behind), pin_(pin), ring_(ahead + behind) {}
 
-// Below this nothing will be read again: what was read, less `behind`.
+namespace {
+constexpr std::size_t kMaxCursors = 64;
+}
+
+void PfsWindow::prune_locked() const {
+    const auto now = std::chrono::steady_clock::now();
+    std::erase_if(cursors_, [&](const Cursor& c) { return now - c.last > pin_; });
+    // One whose end another has read past: its continuation was read (the next range).
+    std::vector<bool> drop(cursors_.size(), false);
+    for (std::size_t i = 0; i < cursors_.size(); ++i)
+        for (std::size_t j = 0; j < cursors_.size() && !drop[i]; ++j)
+            if (i != j && !drop[j] && cursors_[j].start <= cursors_[i].end && cursors_[i].end < cursors_[j].end) drop[i] = true;
+    std::size_t k = 0;
+    for (std::size_t i = 0; i < cursors_.size(); ++i)
+        if (!drop[i]) cursors_[k++] = cursors_[i];
+    cursors_.resize(k);
+}
+
+// Below this nothing will be read again: what was read, less `behind`, and
+// nothing a live cursor goes on from.
 std::uint64_t PfsWindow::floor_locked() const {
-    return std::max(base_, read_high_ > behind_ ? read_high_ - behind_ : std::uint64_t{0});
+    prune_locked();
+    std::uint64_t f = read_high_ > behind_ ? read_high_ - behind_ : std::uint64_t{0};
+    for (const Cursor& c : cursors_) f = std::min(f, c.end);
+    return std::max(base_, f);
 }
 
 Status PfsWindow::write(Bytes data) {
@@ -23,8 +45,9 @@ Status PfsWindow::write(Bytes data) {
             changed_.notify_all();
             return status_;
         }
-        // Room: the ring holds [floor, end); wait for the readers to move on.
-        changed_.wait(lock, [&] { return !status_.ok() || end_ - floor_locked() < ring_.size(); });
+        // Room: the ring holds [floor, end); wait for the readers to move on
+        // (looking again each second: a cursor that went quiet stops holding it).
+        while (status_.ok() && end_ - floor_locked() >= ring_.size()) changed_.wait_for(lock, std::chrono::seconds(1));
         if (!status_.ok()) return status_;
         base_ = floor_locked();
         const std::size_t room = ring_.size() - static_cast<std::size_t>(end_ - base_);
@@ -85,6 +108,18 @@ Status PfsWindow::read(std::uint64_t offset, MutableBytes out) {
         done += piece;
     }
     read_high_ = std::max(read_high_, offset + out.size());
+    const auto now = std::chrono::steady_clock::now();
+    auto it = std::find_if(cursors_.begin(), cursors_.end(), [&](const Cursor& c) { return c.end == offset; });
+    if (it != cursors_.end()) {
+        it->end = offset + out.size();
+        it->last = now;
+    } else {
+        if (cursors_.size() >= kMaxCursors)
+            cursors_.erase(std::min_element(cursors_.begin(), cursors_.end(),
+                                            [](const Cursor& a, const Cursor& b) { return a.last < b.last; }));
+        cursors_.push_back({offset, offset + out.size(), now});
+    }
+    prune_locked();
     changed_.notify_all();
     return {};
 }

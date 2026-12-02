@@ -5105,6 +5105,24 @@ From a user's issue: four changes, each in the page and the app.
   for the installer" (owner: "Preparing the package" read as if a package
   were written); earlier 0.8.0 builds' names map to the same steps.
 
+### 2026-12-02: the streamed install keeps a range that fell behind
+
+- **Job 280** (the big game, with the folder fix): both passes in about
+  1,360 s, then the install failed at 128.6 of 129.4 GB after 1,994 s: "the
+  installer went back to a part of the package already sent". Its last
+  requests: an 18 MiB range from 128,628,883,456, three more after it, then
+  twice the rest of the first from 4 MiB in. That response had broken off
+  (or lagged) while the other ranges moved the furthest read more than the
+  48 MiB `behind` on, so its rest was gone and every retry was refused.
+- **Fix (`PfsWindow`):** reads that go on from where one ended make a
+  cursor; nothing from a live cursor's end on is dropped. A cursor stops
+  counting when another has read past its end (the next range) or after 30 s
+  without a read. While one holds the window the build waits (looking again
+  each second). Same 112 MiB ring. It works from the reads alone, so it also
+  covers a package another engine serves. Test
+  `engine_pfs_window_keeps_a_range_that_fell_behind` (fails without the
+  cursors exactly as job 280 did).
+
 ## Next session
 
 **Settled (owner, 2026-10-22):**

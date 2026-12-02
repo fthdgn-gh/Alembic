@@ -10,6 +10,7 @@
 #include "alembic/fpkg_build.hpp"
 #include "alembic/io.hpp"
 
+#include <chrono>
 #include <condition_variable>
 #include <cstdint>
 #include <memory>
@@ -23,7 +24,17 @@ class PfsWindow final : public ByteSink {
 public:
     // `ahead`: how far the build may run past what was read; `behind`: how
     // much already read is kept (a range still being read while the next is).
-    PfsWindow(std::uint64_t length, std::size_t ahead = 64u << 20, std::size_t behind = 48u << 20);
+    //
+    // Besides `behind`, what a reader will still want is kept: reads that go
+    // on from where one ended make a cursor, and nothing from a cursor's end
+    // on is dropped while it is live. The installer reads several ranges at
+    // once; one could fall behind the others by more than `behind`, or break
+    // off and come back for the rest (a 125 GB install failed so, NOTES
+    // 2026-12-02). A cursor stops counting once another has read past its end
+    // (the next range took over) or after `pin` without a read. While one
+    // holds the window, the build waits for room.
+    PfsWindow(std::uint64_t length, std::size_t ahead = 64u << 20, std::size_t behind = 48u << 20,
+              std::chrono::milliseconds pin = std::chrono::seconds(30));
 
     // The build's side.
     Status write(Bytes data) override;
@@ -41,10 +52,17 @@ public:
     std::string refused() const;
 
 private:
+    struct Cursor {
+        std::uint64_t start = 0, end = 0;
+        std::chrono::steady_clock::time_point last;
+    };
     std::uint64_t floor_locked() const;
+    void prune_locked() const; // drops cursors that no longer count
 
     const std::uint64_t length_;
     const std::size_t ahead_, behind_;
+    const std::chrono::milliseconds pin_;
+    mutable std::vector<Cursor> cursors_;
     std::vector<std::uint8_t> ring_; // [base_, end_) at their offsets modulo its size
     std::uint64_t base_ = 0, end_ = 0, read_high_ = 0;
     bool finished_ = false;

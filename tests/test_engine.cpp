@@ -779,3 +779,49 @@ TEST_CASE(engine_pfs_window_streams_in_order) {
     writer.join();
     CHECK(!stuck->read(4u << 20 - 1, MutableBytes(one, 1)).ok());
 }
+
+// The installer reads several ranges at once; one fell behind (its response
+// broke off) and came back for the rest after the others had moved on by
+// more than `behind`. A live cursor keeps what it goes on from; one that
+// never comes back stops holding the window after `pin`.
+TEST_CASE(engine_pfs_window_keeps_a_range_that_fell_behind) {
+    constexpr std::uint64_t kLength = 12u << 20, kRange = 768u << 10;
+    auto byte_at = [](std::uint64_t i) { return static_cast<std::uint8_t>((i * 2654435761u) >> 13); };
+    auto window = std::make_shared<PfsWindow>(kLength, 2u << 20, 2u << 20, std::chrono::seconds(2));
+    std::thread producer([&] {
+        std::vector<std::uint8_t> piece(100000);
+        Status s;
+        for (std::uint64_t at = 0; at < kLength && s.ok(); at += piece.size()) {
+            const std::size_t n = static_cast<std::size_t>(std::min<std::uint64_t>(piece.size(), kLength - at));
+            for (std::size_t k = 0; k < n; ++k) piece[k] = byte_at(at + k);
+            s = window->write(Bytes(piece.data(), n));
+        }
+        window->finish(s);
+    });
+    std::atomic<int> bad{0};
+    auto read_range = [&](std::uint64_t from, std::uint64_t to) {
+        std::vector<std::uint8_t> buf(64u << 10);
+        for (std::uint64_t at = from; at < to; at += buf.size()) {
+            const std::size_t n = static_cast<std::size_t>(std::min<std::uint64_t>(buf.size(), to - at));
+            if (!window->read(at, MutableBytes(buf.data(), n)).ok()) return ++bad, false;
+            for (std::size_t k = 0; k < n; ++k)
+                if (buf[k] != byte_at(at + k)) return ++bad, false;
+        }
+        return true;
+    };
+    // Range A breaks off after 128 KiB; B, C and D are read whole: the
+    // furthest read is then 3 MiB, more than `behind` past A's break.
+    CHECK(read_range(0, 128u << 10));
+    for (std::uint64_t r = kRange; r < 4 * kRange; r += kRange) CHECK(read_range(r, r + kRange));
+    // A's retry gets the rest of it.
+    CHECK(read_range(128u << 10, kRange));
+    // On to the end, one range at a time; E breaks off and never comes back.
+    CHECK(read_range(4 * kRange, 4 * kRange + (64u << 10)));
+    for (std::uint64_t r = 5 * kRange; r < kLength; r += kRange) CHECK(read_range(r, std::min(kLength, r + kRange)));
+    producer.join();
+    CHECK_EQ(bad.load(), 0);
+    CHECK_EQ(window->made(), kLength);
+    // E's data went once its pin ran out (the build went on to the end).
+    std::uint8_t one[1];
+    CHECK(!window->read(4 * kRange + (64u << 10), MutableBytes(one, 1)).ok());
+}
