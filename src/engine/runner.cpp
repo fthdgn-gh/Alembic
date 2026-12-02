@@ -1158,8 +1158,8 @@ Result<convert::Report> build_streamed(const JobSpec& spec, const std::string& i
     options.package_writer = [&](const tree::Source& source, const tree::Node& root, const fpkg::build::PackageOptions& po,
                                  const ProgressFn&) -> Result<fpkg::build::PackageResult> {
         ALEMBIC_ASSIGN(fpkg::build::StreamedPackage planned,
-                       fpkg::build::plan_streamed_package(source, root, po, stage("Preparing the package (first pass)"),
-                                                          stage("Preparing the package (second pass)")));
+                       fpkg::build::plan_streamed_package(source, root, po, stage("Planning the install"),
+                                                          stage("Hashing for the installer")));
         auto plan = std::make_shared<const fpkg::build::StreamedPackage>(std::move(planned));
         auto window = std::make_shared<PfsWindow>(plan->pfs_length);
         // The third run, as far ahead of the reader as the window allows.

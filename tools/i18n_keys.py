@@ -30,7 +30,7 @@ ENGINE = [
     "Paused; starts over when resumed", "Building exFAT", "Building the inner image", "Checking the package", "Checking the package (on the other engine)",
     "Writing the package", "Hashing the package", "Choosing LZ4 profile", "Comparing", "Compressing PFSC", "Compressing", "Packing dump", "Copying image", "Copying",
     "Decoding PFSC", "Deleting the source", "Decrypting executables", "Downloading components", "Waiting for the game to start", "Waiting for a game to start",
-    "Game closed: continues at its next launch", "Game closed: starts over at its next launch", "Extracting", "Handing it to the system installer", "Opening the game", "Waiting for the other engine", "Sending the package (the other engine installs it)", "Checking the game's files", "Preparing the package (first pass)", "Preparing the package (second pass)", "Installing (the console reads the package)", "LZ4 pass 1",
+    "Game closed: continues at its next launch", "Game closed: starts over at its next launch", "Extracting", "Handing it to the system installer", "Opening the game", "Waiting for the other engine", "Sending the package (the other engine installs it)", "Checking the game's files", "Planning the install", "Hashing for the installer", "Installing (the console reads the package)", "LZ4 pass 1",
     "LZ4 planning", "zstd pass 1", "Measuring", "Checking eboot.bin", "Writing the emulator", "Verifying LZ4 packs", "Verifying", "Writing PFS image", "Writing UFS2 image", "Reading the game's strings",
     # job steps (job_steps.cpp)
     "Wait for the game", "Check the package", "Decrypt executables", "Re-encode pictures", "Pack assets", "Compress",

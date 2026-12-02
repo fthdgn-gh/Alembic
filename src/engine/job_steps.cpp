@@ -65,8 +65,8 @@ std::string step_label(const std::string& id, const JobSpec& spec) {
     if (id == "packs") return "Check the packs";
     if (id == "install") return "Install";
     // The streamed install's two passes over the game, then the install (the third).
-    if (id == "prepare") return "Preparing the package (first pass)";
-    if (id == "prepare2") return "Preparing the package (second pass)";
+    if (id == "prepare") return "Planning the install";
+    if (id == "prepare2") return "Hashing for the installer";
     if (id == "send") return "Send the package";
     if (id == "hide") return "Hide the source";
     if (id == "compare") return spec.kind == "compare" ? "Compare" : "Compare with the source";
@@ -115,6 +115,9 @@ std::optional<std::string> step_for_stage(const std::string& stage) {
         {"Reading the game's strings", "case_scan"},
         {"Opening the game", "prepare"},
         {"Waiting for the other engine", "prepare"},
+        {"Planning the install", "prepare"},
+        {"Hashing for the installer", "prepare2"},
+        // The same passes' names in earlier 0.8.0 builds (another engine may build the package).
         {"Preparing the package (first pass)", "prepare"},
         {"Preparing the package (second pass)", "prepare2"},
         {"Sending the package (the other engine installs it)", "send"},
