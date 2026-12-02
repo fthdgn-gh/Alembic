@@ -160,12 +160,36 @@ int system_rank(const FileNode* f) {
 
 std::size_t dirent_size(std::size_t name_length) { return align_up(name_length + 17, 8); }
 
-std::vector<std::uint8_t> serialize_dirents(const std::vector<Dirent>& list) {
-    std::vector<std::uint8_t> out;
+// Where each of a folder's entries goes. An entry never crosses a 64 KiB
+// block: once fewer bytes than the largest entry are left in a block, the
+// next entry starts the next block, and the rest stays zero (LibOrbisPkg's
+// rule for PS4 packages, PfsBuilder.WriteFSNode). The console reads a
+// folder block by block; with entries running across the boundary it saw
+// only a folder's first block (a game whose folders held more than 64 KiB of
+// entries lost 29,388 files, NOTES 2026-12-02). img_create packs them.
+constexpr std::size_t kDirentMax = 280;
+std::vector<std::size_t> dirent_offsets(const std::vector<Dirent>& list, std::size_t* length = nullptr) {
+    std::vector<std::size_t> at;
+    at.reserve(list.size());
+    std::size_t pos = 0;
     for (const Dirent& d : list) {
+        at.push_back(pos);
+        pos += dirent_size(d.name.size());
+        if (pos % kInnerBlock > kInnerBlock - kDirentMax) pos = (pos / kInnerBlock + 1) * kInnerBlock;
+    }
+    if (length) *length = pos;
+    return at;
+}
+
+std::vector<std::uint8_t> serialize_dirents(const std::vector<Dirent>& list) {
+    const std::vector<std::size_t> offsets = dirent_offsets(list);
+    // Not past the last entry: a folder ends where its entries do.
+    std::size_t end = list.empty() ? 0 : offsets.back() + dirent_size(list.back().name.size());
+    std::vector<std::uint8_t> out(end, 0);
+    for (std::size_t i = 0; i < list.size(); ++i) {
+        const Dirent& d = list[i];
         std::size_t size = dirent_size(d.name.size());
-        std::size_t at = out.size();
-        out.resize(at + size, 0);
+        std::size_t at = offsets[i];
         put_u32(&out[at], d.inode);
         put_u32(&out[at + 4], static_cast<std::uint32_t>(d.type));
         put_u32(&out[at + 8], static_cast<std::uint32_t>(d.name.size()));
@@ -876,12 +900,10 @@ Result<InnerImage> write_inner_image(const std::vector<InnerFile>& files, const 
         d->dirents.push_back({d->parent ? d->parent->inode : d->inode, kDirentDotDot, ".."});
         for (auto& [n, c] : d->subdirs) d->dirents.push_back({c->inode, kDirentDirectory, n});
         for (auto& [n, f] : d->files) d->dirents.push_back({f->inode, kDirentFile, n});
-        std::int32_t off = 0;
+        const std::vector<std::size_t> offsets = dirent_offsets(d->dirents);
         std::map<std::string, std::int32_t> by_name;
-        for (const Dirent& e : d->dirents) {
-            by_name[e.name] = off;
-            off += static_cast<std::int32_t>(dirent_size(e.name.size()));
-        }
+        for (std::size_t i = 0; i < d->dirents.size(); ++i)
+            by_name[d->dirents[i].name] = static_cast<std::int32_t>(offsets[i]);
         for (auto& [n, c] : d->subdirs) c->dirent_offset = by_name[n];
         for (auto& [n, f] : d->files) f->dirent_offset = by_name[n];
     }

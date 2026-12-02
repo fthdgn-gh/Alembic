@@ -461,7 +461,10 @@ Status walk_inner(const RandomAccess& mount, std::uint64_t length, const std::ve
         std::uint32_t type = get_u32(&data[offset + 4]);
         std::uint32_t name_length = get_u32(&data[offset + 8]);
         std::uint32_t record = get_u32(&data[offset + 12]);
-        if (record == 0) break; // zero padding to the end of a 64 KiB folder block
+        if (record == 0) { // zero padding to the end of a 64 KiB folder block: on to the next
+            offset = (offset / 0x10000 + 1) * 0x10000;
+            continue;
+        }
         if (record < 16 || record > data.size() - offset || name_length > record - 16)
             return invalid("an inner PFS folder record is malformed");
         std::string name(reinterpret_cast<const char*>(&data[offset + 16]), name_length);

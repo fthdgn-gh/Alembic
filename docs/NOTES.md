@@ -5054,6 +5054,42 @@ From a user's issue: four changes, each in the page and the app.
   clean (suite and the three runs on the real game), `compare.sh`,
   `write_samples.sh`.
 
+### 2026-12-02: a big game installs but hangs at its splash screen (folders over 64 KiB)
+
+- **Symptom (owner):** the 125 GB FFPFSC (286,075 files) installed through
+  the streamed install (job 276, then 278: 2,228 -> 1,964 s), mounted
+  (`[PPR PFS] mount ... finished`, `EXEC /app0/eboot.bin` in the kernel
+  log), and sat at its splash screen; the game could not be closed. The
+  same image starts through ShadowMount+. Kernel log: nothing after the
+  exec but `PFAuthClient ... 0x8041013d` (offline, as the update check).
+- **Not letter case:** a case scan (new: `convert::case_scan`, `alembic
+  case-scan`, engine job `case_scan`, API only) found 307 names the game's
+  .json files and executables ask for in mixed case, stored all-lowercase in
+  the image (other dumps keep mixed case). But the installed package finds
+  names whatever their case (`/api/browse` of a folder with other case
+  works, a missing one is 404), so not the cause.
+- **The cause:** the `compare` job (image vs the mounted
+  `/mnt/sandbox/pfsmnt/<ID>-app0`) found 256,687 files the same and
+  **29,388 only in the image**, none different. They sit in folders with
+  more than 64 KiB of entries: the installed folder showed 906 entries, a
+  block's worth; subfolders listed later were missing altogether. We wrote
+  a folder's entries back to back (as img_create does), so they ran across
+  64 KiB blocks; the console reads a folder block by block and stops at the
+  first. (A few `sce_sys` files are only in the image by design: they become
+  outer entries.)
+- **Fix:** an entry never crosses a block: once fewer than 280 bytes are
+  left in a block, the next entry starts the next one (LibOrbisPkg's rule
+  for PS4 packages, `PfsBuilder.WriteFSNode`); the entries' offsets in the
+  inodes follow. Folders under ~64 KiB of entries come out as before (the
+  oracles still match img_create). Our reader skips a zero record to the
+  next block instead of ending the folder. Test
+  `fpkg_big_folder_entries_stay_in_their_blocks` (3,000 files): read block
+  by block as the console does, 3,003 entries and none crossing; without
+  the fix 916 and 4 crossing.
+- **To try:** install that game again with the fixed engine. Packages built
+  before this with such folders (any game whose folder holds more than about
+  900 long names) are missing files on the console.
+
 ## Next session
 
 **Settled (owner, 2026-10-22):**
@@ -5085,6 +5121,9 @@ were deleted (2026-11-27); the snapshots stay in `.refs/snapshots/` here.
   works only with fake-signed update packages, and we have none.
 
 **Open:**
+- **The big game again with the folder fix (2026-12-02, log entry "a big
+  game installs but hangs").** Also check where the install's time goes on
+  the console: 1,964 s against 2,228 s, less gain than on the Mac.
 - **Faster image reading (2026-12-02, log entry of that day), on the
   console:** the big FFPFSC's install again ("Checking the game's files"
   only in the first pass; the passes, especially the second and third,

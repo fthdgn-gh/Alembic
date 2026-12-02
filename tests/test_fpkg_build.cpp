@@ -208,6 +208,7 @@ TEST_CASE(fpkg_resume_matches_uninterrupted) {
 
 #include "alembic/crypto.hpp"
 #include "alembic/fpkg.hpp"
+#include "alembic/fpkg_inner.hpp"
 #include "alembic/fpkg_install.hpp"
 #include "alembic/bytes.hpp"
 
@@ -609,4 +610,76 @@ TEST_CASE(fpkg_convert_streams_through_package_writer) {
     CHECK(!is_regular_file(nowhere));
     CHECK(r->ampr_removed == written->ampr_removed);
     CHECK(got == test::read_file(file));
+}
+
+// A folder with more than 64 KiB of entries: every file is in the package
+// (the console read only a folder's first block when entries ran across
+// it), and no entry crosses a block.
+TEST_CASE(fpkg_big_folder_entries_stay_in_their_blocks) {
+    std::string keys = keys_folder();
+    if (keys.empty()) {
+        std::puts("  (skipped: no ProsperoPkgTool keys in .refs)");
+        return;
+    }
+    std::string tmp = test::make_temp_dir();
+    std::string game = make_package_game(tmp);
+    test::make_dir(game + "/data/many");
+    const int count = 3000; // about 190 KiB of entries: three blocks
+    for (int i = 0; i < count; ++i) {
+        char name[96];
+        std::snprintf(name, sizeof name, "/data/many/a_rather_long_file_name_for_the_folder_test_%05d.bin", i);
+        test::write_file(game + name, {static_cast<std::uint8_t>(i), 1, 2});
+    }
+    // A folder listed after them: reached only through a later block.
+    test::make_dir(game + "/data/many/zz_last");
+    test::write_file(game + "/data/many/zz_last/end.bin", {9});
+    convert::Options o = package_options(keys, 2);
+    REQUIRE_OK(convert::run(game, tmp + "/big.pkg", convert::Format::fpkg, o));
+
+    auto in = convert::open(tmp + "/big.pkg");
+    REQUIRE_OK(in);
+    const tree::Node* many = tree::find(in->tree->root(), "data/many");
+    CHECK(many);
+    if (!many) return;
+    std::size_t files = 0;
+    for (const tree::Node& c : many->children) files += c.is_directory ? 0 : 1;
+    CHECK_EQ(files, std::size_t(count));
+    CHECK(tree::find(in->tree->root(), "data/many/zz_last/end.bin") != nullptr);
+    // Its entries as the console reads them: block by block, none running
+    // across a 64 KiB boundary, a zero record ending a block.
+    {
+        auto file = File::open(tmp + "/big.pkg", File::Mode::read);
+        REQUIRE_OK(file);
+        auto opened = fpkg::open_package(std::make_shared<File>(std::move(*file)));
+        REQUIRE_OK(opened);
+        auto entries = fpkg::list_inner_pfs(*opened->mount);
+        REQUIRE_OK(entries);
+        const fpkg::InnerEntry* dir = nullptr;
+        for (const auto& e : *entries)
+            if (e.is_directory && e.path.size() >= 10 && e.path.compare(e.path.size() - 10, 10, "/data/many") == 0) dir = &e;
+        CHECK(dir);
+        if (!dir) return;
+        CHECK(dir->size > 2 * 0x10000);
+        std::vector<std::uint8_t> raw(static_cast<std::size_t>(dir->size));
+        REQUIRE_OK(opened->mount->read_at(dir->offset, raw));
+        std::size_t records = 0, crossing = 0;
+        for (std::size_t block = 0; block < raw.size(); block += 0x10000) {
+            const std::size_t end = std::min(raw.size(), block + 0x10000);
+            for (std::size_t at = block; at + 16 <= end;) {
+                const std::uint32_t record = get_u32(&raw[at + 12]);
+                if (record == 0) break;
+                if (at + record > end) ++crossing;
+                ++records;
+                at += record;
+            }
+        }
+        CHECK_EQ(crossing, std::size_t(0));
+        CHECK_EQ(records, std::size_t(count + 3)); // ".", "..", the files and zz_last
+    }
+    // The folder's files, byte for byte (the build adds PlayGo files to sce_sys).
+    auto same = convert::compare(game, tmp + "/big.pkg");
+    REQUIRE_OK(same);
+    CHECK(same->only_in_a.empty());
+    CHECK(same->different.empty());
+    for (const auto& p : same->only_in_b) CHECK(p.rfind("sce_sys/", 0) == 0);
 }
