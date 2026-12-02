@@ -5204,6 +5204,27 @@ From a user's issue: four changes, each in the page and the app.
   updates replace its image, not an installed package. README: "As a package
   (experimental)" in every language.
 
+### 2026-12-03: the big game, installed whole and still at its splash screen
+
+- Job 286 (payload with the window fixes and trophy2/uds inside): installed
+  in 2,025 s, no errors. Launched: the splash screen again. The installed
+  /app0/sce_sys now has about/right.sprx, trophy2/, uds/, keystone,
+  disc_info.dat and pfs-version.dat, as a retail install has them: not the
+  cause. Ruled out so far, each on the console: missing files (compare),
+  letter case, trophy2/uds, the AMPR backport (ShadowMount+ not running), the
+  install and the mount. The game has no playgo-chunk.dat (the package got
+  the default single chunk).
+- **Left as suspects:** its disc origin (disc_info.dat; at launch
+  `checkBdInserted ... 0x80020002` and
+  `sceRifManagerEntitlementRegisterEEKcOnDisc() ret = 0x80020002`), PlayGo
+  (an installed title answers PlayGo; a mounted image does not), the
+  generated debug licence.
+- **Next (agreed, owner):** stop guessing; have the engine read the stuck
+  game's threads and what each waits on (sysctl KERN_PROC_PID with threads,
+  their wait messages), read-only, as probe.cpp's process checks do. The
+  game stays installed for it. The image is in `.refs/samples` for local
+  rehearsals.
+
 ## Next session
 
 **Settled (owner, 2026-10-22):**
@@ -5241,6 +5262,14 @@ were deleted (2026-11-27); the snapshots stay in `.refs/snapshots/` here.
   comment there naming it and ask them to rebuild and try again; nothing
   before. (Their log also has `unaligned reclen ... BUG: 22 corruption?
   lookup` after the refusal: possibly the folder-block fix, b6a5efb.)
+- **The big game still stops at its splash screen** (log entry of
+  2026-12-03 "installed whole"): next, the stuck game's threads and wait
+  messages from the engine. Also open from that day: the app package
+  (`/data/packages/alembic-app-0.8.0-dev.pkg` on the console) not yet
+  installed; package-file installs could skip the queue (owner asked why it
+  waited behind a streamed install); CI failures of the last push (Windows
+  smoke test fixed in 30937e8; the PS5 app job needs the version bump, kept
+  for the release).
 - **The big game again with the folder fix (2026-12-02, log entry "a big
   game installs but hangs").** Also check where the install's time goes on
   the console: 1,964 s against 2,228 s, less gain than on the Mac.
