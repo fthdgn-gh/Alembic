@@ -813,8 +813,9 @@ TEST_CASE(engine_pfs_window_keeps_a_range_that_fell_behind) {
     // furthest read is then 3 MiB, more than `behind` past A's break.
     CHECK(read_range(0, 128u << 10));
     for (std::uint64_t r = kRange; r < 4 * kRange; r += kRange) CHECK(read_range(r, r + kRange));
-    // A's retry gets the rest of it.
-    CHECK(read_range(128u << 10, kRange));
+    // A's retry gets the rest of it, from before where it was read up to: what
+    // was read past what the installer received was lost with the connection.
+    CHECK(read_range(64u << 10, kRange));
     // On to the end, one range at a time; E breaks off and never comes back.
     CHECK(read_range(4 * kRange, 4 * kRange + (64u << 10)));
     for (std::uint64_t r = 5 * kRange; r < kLength; r += kRange) CHECK(read_range(r, std::min(kLength, r + kRange)));

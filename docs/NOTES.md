@@ -5162,6 +5162,22 @@ From a user's issue: four changes, each in the page and the app.
 - **Fix:** pin 5 s (retries of a broken range came within a second in job
   280). Wanted later: the longest hold of the window in the job's result.
 
+### 2026-12-03: a rehearsal of the install on the Mac (tools/streamed/installer.py)
+
+- The big image copied to `.refs/samples` over the console's FTP (74.6 GB,
+  ~16 min; `curl -g`, its name has brackets). `ALEMBIC_FAKE_INSTALLER=external`
+  makes a PC engine accept an install and leave the reading to
+  `tools/streamed/installer.py`, which reads as job 284's installer did: 13
+  ranges of 18 MiB in flight, one broken off near the end after 4 MiB and
+  its rest asked for a second later.
+- **First run failed like job 280:** the retry starts at what the installer
+  received, which is before where the engine had read (the rest was in
+  socket buffers); the window kept only from the cursor's end. **Fix:** a
+  live cursor keeps 18 MiB (a range) below its end. Second run: everything
+  served, the longest wait 6.1 s for a first byte and 10.2 s for a whole
+  response (the installer gives up at ~30 s). Mac times: check 20 s, first
+  pass 155 s, second 145 s, reading ~380 MB/s.
+
 ## Next session
 
 **Settled (owner, 2026-10-22):**

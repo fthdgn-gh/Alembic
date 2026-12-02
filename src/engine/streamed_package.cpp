@@ -11,6 +11,12 @@ PfsWindow::PfsWindow(std::uint64_t length, std::size_t ahead, std::size_t behind
 
 namespace {
 constexpr std::size_t kMaxCursors = 64;
+// What a cursor keeps below its end: a response read up to there may have
+// reached the installer only in part (the rest was in socket buffers when it
+// broke off), and the installer asks again from what it received. One of its
+// ranges (18 MiB) covers that; the rehearsal (tools/streamed/installer.py)
+// failed with the cursor's end alone.
+constexpr std::uint64_t kCursorSlack = 18u << 20;
 }
 
 void PfsWindow::prune_locked() const {
@@ -32,7 +38,7 @@ void PfsWindow::prune_locked() const {
 std::uint64_t PfsWindow::floor_locked() const {
     prune_locked();
     std::uint64_t f = read_high_ > behind_ ? read_high_ - behind_ : std::uint64_t{0};
-    for (const Cursor& c : cursors_) f = std::min(f, c.end);
+    for (const Cursor& c : cursors_) f = std::min(f, std::max(c.start, c.end > kCursorSlack ? c.end - kCursorSlack : 0));
     return std::max(base_, f);
 }
 

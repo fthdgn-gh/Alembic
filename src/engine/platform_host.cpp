@@ -182,10 +182,13 @@ Result<std::vector<std::uint8_t>> http_get(const std::string& url, std::size_t m
 // For tests on a PC (ALEMBIC_FAKE_INSTALLER set): an http:// package is read
 // the way the console's installer read one (2026-10-31, 2026-11-26): header
 // probes taking turns with one near the end, then everything in 18 MiB
-// ranges, two at once. Nothing installs.
+// ranges, two at once. Nothing installs. ALEMBIC_FAKE_INSTALLER=external
+// only accepts the package: a script reads it (tools/streamed/installer.py).
 Status install_package(const std::string& uri, const std::string&, const std::string&, const std::string&) {
-    if (!std::getenv("ALEMBIC_FAKE_INSTALLER") || uri.rfind("http://127.0.0.1:", 0) != 0)
+    const char* fake = std::getenv("ALEMBIC_FAKE_INSTALLER");
+    if (!fake || uri.rfind("http://127.0.0.1:", 0) != 0)
         return make_error(Errc::unsupported, "installing packages needs a PS5");
+    if (std::string(fake) == "external") return {};
     const std::string rest = uri.substr(std::string("http://127.0.0.1:").size());
     const auto port = static_cast<std::uint16_t>(std::atoi(rest.c_str()));
     const std::string path = rest.substr(rest.find('/'));
