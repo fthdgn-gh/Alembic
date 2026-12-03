@@ -5377,8 +5377,15 @@ From a user's issue: four changes, each in the page and the app.
   (ENOENT at once); in our read-only package PFS the file exists and the
   kernel never comes back from removing it (why it loops rather than
   failing with EROFS is not known: Sony's PFS).
-- **Next:** package the game without those runtime files (the test: does
-  it start?), then decide the rule for package output.
+- **Fix (owner's choice, fec79a8):** PS5 package output leaves out an
+  Unreal game's `<name>/saved/` beside `<name>/content/`
+  (`Report::runtime_removed`, a warning; `tree::without`); images and
+  folders keep them. Streamed installs report it too (0fe28b5).
+- **✓ The big game runs** (owner: "It's working!"): job 288, the same image
+  through the streamed install with the fix; its package 525,152 bytes
+  smaller than job 286's (the 3 files: two crashreportclient.ini, one
+  manifest.ini). **The 125 GB / 286,000-file game starts from an Alembic
+  package.**
 
 ## Next session
 
@@ -5417,9 +5424,11 @@ were deleted (2026-11-27); the snapshots stay in `.refs/snapshots/` here.
   comment there naming it and ask them to rebuild and try again; nothing
   before. (Their log also has `unaligned reclen ... BUG: 22 corruption?
   lookup` after the refusal: possibly the folder-block fix, b6a5efb.)
-- **The big game still stops at its splash screen** (log entry of
-  2026-12-03 "installed whole"): next, the stuck game's threads and wait
-  messages from the engine. Also open from that day: the app package
+- **The big game runs from a package (2026-12-03):** it hung in unlink()
+  of an Unreal runtime file the dump carried; packages now leave those
+  out. Diagnostic tools left for next time: `/api/process` (sysctl),
+  `?stacks=` (ptrace) and `?kthreads=` (kernel reads), the last two in
+  experiments payloads only. Also open from that day: the app package
   (`/data/packages/alembic-app-0.8.0-dev.pkg` on the console) not yet
   installed; package-file installs could skip the queue (owner asked why it
   waited behind a streamed install); CI failures of the last push (Windows
