@@ -778,3 +778,42 @@ TEST_CASE(fpkg_app_without_keystone_or_dds) {
     CHECK(tree::find(in->tree->root(), "sce_sys/keystone") != nullptr);
     CHECK(tree::find(in->tree->root(), "sce_sys/icon0.dds") != nullptr);
 }
+
+// An Unreal game's runtime Saved/ folders stay out of a package (the console
+// hangs in the game's unlink() of them, NOTES 2026-12-03); other folders named
+// saved, and every other output, keep them.
+TEST_CASE(fpkg_leaves_out_unreal_saved_folders) {
+    std::string keys = keys_folder();
+    if (keys.empty()) {
+        std::puts("  (skipped: no ProsperoPkgTool keys in .refs)");
+        return;
+    }
+    std::string tmp = test::make_temp_dir();
+    std::string game = make_package_game(tmp);
+    for (const char* d : {"/proj", "/proj/content", "/proj/Saved", "/proj/Saved/config", "/proj/Saved/config/crashreportclient",
+                          "/other", "/other/saved", "/proj/content/saved"})
+        test::make_dir(game + d);
+    test::write_file(game + "/proj/content/data.pak", pattern(4000, 21));
+    test::write_file(game + "/proj/Saved/config/crashreportclient/crashreportclient.ini", pattern(107, 22));
+    test::write_file(game + "/proj/Saved/manifest.ini", pattern(22, 23));
+    test::write_file(game + "/other/saved/keep.bin", pattern(300, 24));       // no content/ beside it
+    test::write_file(game + "/proj/content/saved/keep.bin", pattern(300, 25)); // deeper: the game's own
+
+    convert::Options o = package_options(keys, 2);
+    auto r = convert::run(game, tmp + "/game.pkg", convert::Format::fpkg, o);
+    REQUIRE_OK(r);
+    std::vector<std::string> removed = r->runtime_removed;
+    std::sort(removed.begin(), removed.end());
+    CHECK(removed == (std::vector<std::string>{"proj/Saved/config/crashreportclient/crashreportclient.ini", "proj/Saved/manifest.ini"}));
+    auto in = convert::open(tmp + "/game.pkg");
+    REQUIRE_OK(in);
+    CHECK(tree::find(in->tree->root(), "proj/Saved") == nullptr);
+    CHECK(tree::find(in->tree->root(), "proj/content/data.pak") != nullptr);
+    CHECK(tree::find(in->tree->root(), "other/saved/keep.bin") != nullptr);
+    CHECK(tree::find(in->tree->root(), "proj/content/saved/keep.bin") != nullptr);
+
+    // An image keeps them (it is writable).
+    auto img = convert::run(game, tmp + "/game.ffpfsc", convert::Format::ffpfsc, convert::Options{});
+    REQUIRE_OK(img);
+    CHECK(img->runtime_removed.empty());
+}

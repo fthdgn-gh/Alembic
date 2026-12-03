@@ -547,6 +547,31 @@ Result<Report> run(const std::string& input_path, const std::string& output, For
             report.ampr_removed = std::move(s.removed);
         }
     }
+    // An Unreal game's runtime Saved/ folders stay out of a PS5 package
+    // (Report::runtime_removed).
+    std::unique_ptr<tree::Source> without_saved;
+    if (to == Format::fpkg && !ps4) {
+        auto unreal_saved = [](const std::string& path, const tree::Node& node) {
+            const auto slash = path.find('/');
+            if (!node.is_directory || slash == std::string::npos || path.find('/', slash + 1) != std::string::npos) return false;
+            return unicode::ascii_iequals(node.name, "saved");
+        };
+        // Only where a sibling content/ folder says it is an Unreal project folder.
+        const tree::Node& root = tree_ptr->root();
+        auto drop = [&](const std::string& path, const tree::Node& node) {
+            if (!unreal_saved(path, node)) return false;
+            const tree::Node* project = tree::find_child_icase(root, path.substr(0, path.find('/')));
+            const tree::Node* content = project ? tree::find_child_icase(*project, "content") : nullptr;
+            return content && content->is_directory;
+        };
+        without_saved = tree::without(*tree_ptr, drop, &report.runtime_removed);
+        if (without_saved) {
+            tree_ptr = without_saved.get();
+            report.warnings.push_back("left out " + std::to_string(report.runtime_removed.size()) +
+                                      " files an Unreal game wrote at run time (its saved/ folders); installed, the "
+                                      "game would hang at its splash screen deleting them");
+        }
+    }
     // A PS4 game in an image or folder needs a param.json next to its
     // param.sfo to start through ShadowMount+ (a package keeps only the SFO).
     std::unique_ptr<tree::Source> with_json;

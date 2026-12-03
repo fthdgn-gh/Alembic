@@ -179,6 +179,12 @@ struct Report {
     bool ampr_emulator_added = false;
     std::string ampr_emulator_path; // where it went, e.g. "fakelib/libSceAmpr.sprx"
     std::vector<std::string> ampr_removed; // FPKG output: emulator files left out (keep_ampr_emulator)
+    // FPKG output (PS5): an Unreal game's Saved/ folders (<name>/saved/ beside
+    // <name>/content/), written at run time on a writable image and never in a
+    // shipped game. Installed, /app0 is read-only and the console's kernel never
+    // returns from the game's unlink() of such a file at start (NOTES,
+    // 2026-12-03): the game hangs at its splash screen.
+    std::vector<std::string> runtime_removed;
     std::string title_id;           // from sce_sys/param.json, when it has one
     std::vector<std::string> fake_signed; // executables served as fake-signed SELFs
     std::size_t fake_sign_index_records = 0;

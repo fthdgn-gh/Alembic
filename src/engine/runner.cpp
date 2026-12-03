@@ -707,6 +707,11 @@ Result<JsonValue> run_conversion(const JobSpec& spec, const EngineConfig& config
         for (const std::string& p : report.ampr_removed) paths.push(p);
         r.set("ampr_removed", std::move(paths));
     }
+    if (!report.runtime_removed.empty()) {
+        JsonValue paths = JsonValue::array();
+        for (const std::string& p : report.runtime_removed) paths.push(p);
+        r.set("runtime_removed", std::move(paths));
+    }
     if (!report.fake_signed.empty()) {
         JsonValue paths = JsonValue::array();
         for (const std::string& p : report.fake_signed) paths.push(p);
@@ -795,9 +800,11 @@ Result<JsonValue> run_conversion(const JobSpec& spec, const EngineConfig& config
                        std::find(report.bc1_pictures.begin(), report.bc1_pictures.end(), p) != report.bc1_pictures.end() ||
                        std::find(report.decrypted_self.begin(), report.decrypted_self.end(), p) != report.decrypted_self.end();
             });
-            // A clean package leaves the AMPR emulator out (issue #7).
+            // A clean package leaves the AMPR emulator out (issue #7), and an
+            // Unreal game's runtime saved/ folders.
             std::erase_if(cmp.only_in_a, [&](const std::string& p) {
-                return std::find(report.ampr_removed.begin(), report.ampr_removed.end(), p) != report.ampr_removed.end();
+                return std::find(report.ampr_removed.begin(), report.ampr_removed.end(), p) != report.ampr_removed.end() ||
+                       std::find(report.runtime_removed.begin(), report.runtime_removed.end(), p) != report.runtime_removed.end();
             });
             // A package build writes its own sce_sys/playgo-chunk.dat (as ProsperoPkgTool does).
             if (to == convert::Format::fpkg)

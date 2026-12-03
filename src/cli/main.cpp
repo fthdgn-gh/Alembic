@@ -566,6 +566,10 @@ int cmd_convert(const Args& args) {
         std::printf("AMPR emulator: left out (--keep-ampr-emu keeps it)\n");
         for (const std::string& p : report->ampr_removed) std::printf("  %s\n", p.c_str());
     }
+    if (!report->runtime_removed.empty()) {
+        std::printf("Unreal runtime files: left out\n");
+        for (const std::string& p : report->runtime_removed) std::printf("  %s\n", p.c_str());
+    }
     if (!report->fake_signed.empty()) {
         std::printf("fake-signed:   %zu executables", report->fake_signed.size());
         if (report->fake_sign_index_records) std::printf(" (%zu ampr_emu.index records resized)", report->fake_sign_index_records);

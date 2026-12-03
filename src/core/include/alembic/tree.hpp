@@ -9,6 +9,7 @@
 
 #include <cstdint>
 #include <atomic>
+#include <functional>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -76,6 +77,13 @@ Totals totals(const Node& node);
 // keeps those files (when their size matches) and writes the rest again.
 Status extract(const Source& source, const Node& directory, const std::string& output_folder, bool overwrite = false,
                const ProgressFn& progress = {}, resume::Session* session = nullptr);
+
+// `source` without what `drop` names (called with each node's '/'-separated
+// path from the root; a folder dropped goes whole). Null when nothing was
+// dropped (then `source` serves as it is). `removed` gets the files left out.
+std::unique_ptr<Source> without(const Source& source,
+                                const std::function<bool(const std::string& path, const Node& node)>& drop,
+                                std::vector<std::string>* removed);
 
 // Junk files that operating systems drop into folders (.DS_Store, ._x, ...).
 bool is_os_junk(std::string_view name);

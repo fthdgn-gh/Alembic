@@ -248,6 +248,82 @@ const Node* find_child_icase(const Node& directory, std::string_view name) {
     return nullptr;
 }
 
+namespace {
+
+// A tree without some nodes; our ids index nodes_, which point into the base.
+class Without final : public Source {
+public:
+    explicit Without(const Source& base) : base_(base) {}
+
+    bool build(const std::function<bool(const std::string&, const Node&)>& drop, std::vector<std::string>* removed) {
+        bool any = false;
+        root_ = copy(base_.root(), "", drop, removed, any);
+        return any;
+    }
+    const Node& root() const override { return root_; }
+    const std::string& label() const override { return base_.label(); }
+    bool concurrent_reads() const override { return base_.concurrent_reads(); }
+    std::string real_path(const Node& file) const override {
+        return !file.is_directory && file.id < nodes_.size() ? base_.real_path(*nodes_[file.id]) : std::string();
+    }
+    Result<std::shared_ptr<const RandomAccess>> open(const Node& file) const override {
+        if (file.is_directory) return make_error(Errc::invalid_argument, "not a file");
+        if (file.id >= nodes_.size()) return make_error(Errc::invalid_argument, "not a file of this tree");
+        return base_.open(*nodes_[file.id]);
+    }
+
+private:
+    static void list_files(const Node& n, const std::string& path, std::vector<std::string>* out) {
+        if (!out) return;
+        if (!n.is_directory) {
+            out->push_back(path);
+            return;
+        }
+        for (const Node& c : n.children) list_files(c, path + "/" + c.name, out);
+    }
+
+    Node copy(const Node& in, const std::string& path, const std::function<bool(const std::string&, const Node&)>& drop,
+              std::vector<std::string>* removed, bool& any) {
+        Node out;
+        out.name = in.name;
+        out.is_directory = in.is_directory;
+        out.size = in.size;
+        out.mtime = in.mtime;
+        if (in.is_directory) {
+            out.children.reserve(in.children.size());
+            for (const Node& c : in.children) {
+                const std::string p = path.empty() ? c.name : path + "/" + c.name;
+                if (drop(p, c)) {
+                    any = true;
+                    list_files(c, p, removed);
+                    continue;
+                }
+                out.children.push_back(copy(c, p, drop, removed, any));
+            }
+        } else {
+            nodes_.push_back(&in);
+            out.id = nodes_.size() - 1;
+        }
+        return out;
+    }
+
+    const Source& base_;
+    Node root_;
+    std::vector<const Node*> nodes_;
+};
+
+} // namespace
+
+std::unique_ptr<Source> without(const Source& source,
+                                const std::function<bool(const std::string& path, const Node& node)>& drop,
+                                std::vector<std::string>* removed) {
+    auto tree = std::make_unique<Without>(source);
+    std::vector<std::string> files;
+    if (!tree->build(drop, &files)) return nullptr;
+    if (removed) removed->insert(removed->end(), files.begin(), files.end());
+    return tree;
+}
+
 Totals totals(const Node& node) {
     Totals t;
     for (const Node& child : node.children) {
