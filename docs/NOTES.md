@@ -5311,6 +5311,36 @@ From a user's issue: four changes, each in the page and the app.
   blocks); (c) a package of it that keeps an AMPR emulator, if installed
   packages load fakelib/ at all.
 
+### 2026-12-03: the stuck thread is the game's UE4 main thread; kernel reads crashed the console
+
+- **Plain samples** (no attach) of the stuck game at its splash screen: 43
+  threads, its CPU time still growing (64.1 -> 68.1 s over ~7 s).
+- **Two working packaged games** recorded (the small one, 119 APR files;
+  the 37,000-file one, 35,242): the same APR bind lines (`validate_bind ...
+  m_eStatus[0x80020000]`, `bind OK ! wait for completion`) and the same
+  `process_mount.cpp at 10509` + 1 GiB UFS format: all normal. Both then
+  init save data (`libSceSaveData`, /savedata0) and launch their
+  common-dialog process within a second of EXEC. **The stuck game EXECs and
+  never asks the system for anything after that.** So the 37,000-file game
+  that imports libSceAmpr runs on the console's APR over our tables.
+- **The console names the thread:** it went into rest mode/shutdown with the
+  game stuck and logged `Wait pid=<game> to suspend.` `tid=..., name=UE4
+  Main Thread is not suspended` (then hung in the shutdown; owner forced it
+  off). The game's main thread loops in the kernel before its first system
+  service call.
+- **Kernel reads (owner agreed, experiments payload):** `?kthreads=` finds
+  struct thread offsets on the engine's own thread, then reads the target's
+  saved trapframes. Found on firmware 0x12600006: **td_proc 0x8, td_tid
+  0x9c, td_name 0x294.** td_frame was not found with rip required in
+  libkernel_sys (the SDK's helpers make their calls elsewhere); relaxed to
+  any user rip, **the next calibration panicked the console** (no ping,
+  every port closed; klog stopped mid-line). It dereferences every
+  kernel-looking qword in the first 0x1000 bytes of struct thread:
+  kernel_copyout is **not** fault-safe for all of them. Do not run it
+  again as it is: dereference only pointers inside the thread's own kernel
+  stack (find td_kstack first: a page-aligned pointer, the frame then sits
+  near its top), or take td_frame's offset from a FreeBSD 11 / PS5 source.
+
 ## Next session
 
 **Settled (owner, 2026-10-22):**

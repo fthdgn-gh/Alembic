@@ -55,6 +55,10 @@ JsonValue process_report(const ProcessQuery& query);
 // `stop_ms`: how long to wait for it to stop; past that it stays attached
 // and the next call for the same pid collects the stop and goes on.
 JsonValue process_stacks(int pid, int scan_bytes, int stop_ms);
+// The same without stopping anything: every thread's saved registers read
+// from kernel memory (offsets found on this engine's own thread first),
+// for a thread ptrace cannot stop. `pid` 0: the calibration alone.
+JsonValue process_kthreads(int pid, int scan_bytes);
 // The icon notifications show from now on: the PNG is written to `path` (in
 // the state folder) for the console's notification service to read. Until
 // then, or when writing fails, they show the console's download icon. Does
