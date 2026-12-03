@@ -5251,6 +5251,28 @@ From a user's issue: four changes, each in the page and the app.
   ki_rusage reads wrong. `?sweep=1` lists the nodes that exist and their
   sizes. So `/api/process` tells a process's state and one thread's wait;
   what each thread is doing needs another way in (ptrace or kernel reads).
+- **`?stacks=<bytes>` (owner chose ptrace over kernel reads):** a snapshot
+  of every thread through ptrace, with the debugger auth ID and all caps
+  taken around each call as ShadowMount+'s `privileged_ptrace` does
+  (sm_shellcore_remote.c). Attach, wait for the stop (5 s at most, else
+  detach and SIGCONT), per LWP: name (PT_LWPINFO), registers, the system
+  call it is in, return addresses found on its stack, then PT_DETACH with
+  addr 1 (carry on where it stopped). Modules come from
+  `kernel_dynlib_handle` on the game's sce_module names and the system's
+  libraries, plus handles 0-255; their code extents from VMMAP.
+  - Stopping interrupts sleeps: a thread comes back from its call with
+    EINTR (rax 4, carry set) or is rewound onto it to restart. So the
+    number is read from Sony's stub (`mov rax, imm32; mov r10, rcx;
+    syscall`) before the instruction.
+  - In system processes their libraries are execute-only: those bytes are
+    read from the engine's own copy of the same library at the same offset
+    (`kernel_proc_copyout` on itself). Stacks are read page by page.
+  - Tried on klogsrv (1 ms stopped; select) and SceDiscordDaemon (10 ms;
+    `_umtx_op`, `ipmimgr_call` under libSceIpmi, `evf_wait` under
+    libSceUserService, every stack down to libkernel_sys+0x834d, the
+    thread start). `tools/probe/threads.py IP --title ID --stacks`.
+  - The snapshot can disturb the game (calls that do not restart return
+    EINTR): take it once the game is stuck, not to watch it run.
 
 ## Next session
 

@@ -660,7 +660,8 @@ private:
         }
         // What a process is doing, read-only (platform::process_report):
         // ?title=<ID> a running game, ?pid=N any process, neither this one;
-        // ?list=1 every process; ?sample=<ms> (default 1000); ?raw=1.
+        // ?list=1 every process; ?sample=<ms> (default 1000); ?raw=1;
+        // ?sweep=1 which kern.proc nodes exist; ?stacks=<bytes> (below).
         if (r.path == "/api/process" && r.method == "GET") {
             platform::ProcessQuery q;
             if (auto it = r.query.find("list"); it != r.query.end()) q.list = it->second != "0";
@@ -672,6 +673,11 @@ private:
                 q.pid = platform::game_process(it->second);
                 if (q.pid < 0) return error(501, "cannot list processes here");
                 if (q.pid == 0) return error(404, "no process runs that title");
+            }
+            // ?stacks=<bytes>: a ptrace snapshot instead (the process stops for it).
+            if (auto it = r.query.find("stacks"); it != r.query.end()) {
+                if (q.pid <= 0) return error(400, "stacks need ?title= or ?pid=");
+                return json(200, platform::process_stacks(q.pid, std::atoi(it->second.c_str())));
             }
             return json(200, platform::process_report(q));
         }

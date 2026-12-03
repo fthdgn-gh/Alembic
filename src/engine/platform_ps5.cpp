@@ -30,6 +30,11 @@
 #include <sys/syscall.h>
 #include <sys/un.h>
 #include <sys/user.h>
+#include <sys/ptrace.h>
+#include <sys/wait.h>
+#include <machine/reg.h>
+#include <signal.h>
+#include <array>
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <memory>
@@ -698,6 +703,321 @@ JsonValue process_report(const ProcessQuery& q) {
     v.set("files", files_part(pid));
     v.set("vmmap", vmmap_part(pid));
     v.set("kstack", kstack_part(pid));
+    return v;
+}
+
+// ---- process_stacks: a ptrace snapshot of every thread ----
+// privileged_ptrace follows drakmor/ShadowMountPlus's src/sm_shellcore_remote.c
+// (GPL-3.0-or-later): the console allows ptrace with the debugger's auth ID
+// and every capability, which this process takes only around each call.
+namespace {
+
+constexpr std::uint64_t kAuthIdDebugger = 0x4800000000010003ull;
+
+int privileged_ptrace(int request, pid_t pid, caddr_t address, int data) {
+    static const std::uint8_t all_caps[16] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+                                              0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
+    const pid_t self = getpid();
+    std::uint8_t saved_caps[16];
+    const std::uint64_t saved_authid = kernel_get_ucred_authid(self);
+    if (!saved_authid || kernel_get_ucred_caps(self, saved_caps) != 0) return -1;
+    const bool change_authid = saved_authid != kAuthIdDebugger;
+    const bool change_caps = std::memcmp(saved_caps, all_caps, sizeof saved_caps) != 0;
+    if ((change_authid && kernel_set_ucred_authid(self, kAuthIdDebugger) != 0) ||
+        (change_caps && kernel_set_ucred_caps(self, all_caps) != 0)) {
+        const int e = errno;
+        if (change_authid) (void)kernel_set_ucred_authid(self, saved_authid);
+        if (change_caps) (void)kernel_set_ucred_caps(self, saved_caps);
+        errno = e;
+        return -1;
+    }
+    const int result = ptrace(request, pid, address, data);
+    const int e = errno;
+    if (change_authid) (void)kernel_set_ucred_authid(self, saved_authid);
+    if (change_caps) (void)kernel_set_ucred_caps(self, saved_caps);
+    errno = e;
+    return result;
+}
+
+struct Module {
+    std::string name;
+    std::uint64_t base = 0, text_end = 0;
+};
+
+// Mapped ranges (start, end, prot) from kern.proc.vmmap; paths are not given.
+std::vector<std::array<std::uint64_t, 3>> vm_ranges(int pid) {
+    std::vector<std::array<std::uint64_t, 3>> out;
+    int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_VMMAP, pid};
+    std::vector<std::uint8_t> table;
+    std::string why;
+    if (!proc_table(mib, 4, table, &why)) return out;
+    each_record<kinfo_vmentry>(table, [&](const kinfo_vmentry& e, const std::uint8_t*, std::size_t) {
+        out.push_back({e.kve_start, e.kve_end, static_cast<std::uint64_t>(e.kve_protection)});
+    }, &why);
+    return out;
+}
+
+void add_names(const std::string& dir, std::vector<std::string>& names) {
+    DIR* d = opendir(dir.c_str());
+    if (!d) return;
+    while (dirent* e = readdir(d)) {
+        std::string n = e->d_name;
+        const auto dot = n.rfind('.');
+        if (dot == std::string::npos) continue;
+        const std::string ext = n.substr(dot);
+        if (ext == ".sprx" || ext == ".prx" || ext == ".elf" || ext == ".self") names.push_back(n);
+    }
+    closedir(d);
+}
+
+// The process's modules: by name (its own sce_module, the system's
+// libraries), then any handle 0-255 not found by name.
+std::vector<Module> modules_of(int pid, const std::string& title_id,
+                               const std::vector<std::array<std::uint64_t, 3>>& ranges) {
+    std::vector<std::string> names = {"eboot.bin"};
+    if (!title_id.empty()) add_names("/mnt/sandbox/pfsmnt/" + title_id + "-app0/sce_module", names);
+    for (const char* d : {"/system/common/lib", "/system/priv/lib", "/system_ex/common_ex/lib", "/system_ex/priv_ex/lib"})
+        add_names(d, names);
+    std::vector<std::pair<std::uint32_t, std::string>> handles;
+    for (const std::string& n : names) {
+        std::uint32_t h = 0;
+        if (kernel_dynlib_handle(pid, n.c_str(), &h) != 0) continue;
+        if (std::none_of(handles.begin(), handles.end(), [&](const auto& p) { return p.first == h; }))
+            handles.emplace_back(h, n);
+    }
+    for (std::uint32_t h = 0; h < 256; ++h) {
+        if (std::any_of(handles.begin(), handles.end(), [&](const auto& p) { return p.first == h; })) continue;
+        const intptr_t base = kernel_dynlib_mapbase_addr(pid, h);
+        if (base > 0 && base != -1) handles.emplace_back(h, "handle " + std::to_string(h));
+    }
+    std::vector<Module> out;
+    for (const auto& [h, n] : handles) {
+        const intptr_t base = kernel_dynlib_mapbase_addr(pid, h);
+        if (base <= 0 || base == -1) continue;
+        Module m{n, static_cast<std::uint64_t>(base), 0};
+        // The executable ranges that run on from the base.
+        std::uint64_t end = m.base;
+        for (const auto& r : ranges) {
+            if (r[0] <= end && end < r[1] && (r[2] & KVME_PROT_EXEC)) end = r[1];
+        }
+        m.text_end = end > m.base ? end : m.base;
+        out.push_back(std::move(m));
+    }
+    std::sort(out.begin(), out.end(), [](const Module& a, const Module& b) { return a.base < b.base; });
+    return out;
+}
+
+const Module* module_at(const std::vector<Module>& mods, std::uint64_t addr) {
+    for (const Module& m : mods)
+        if (addr >= m.base && addr < m.text_end) return &m;
+    return nullptr;
+}
+
+std::string where(const std::vector<Module>& mods, std::uint64_t addr) {
+    if (const Module* m = module_at(mods, addr)) return m->name + "+" + hex(addr - m->base);
+    return hex(addr);
+}
+
+bool read_mem(pid_t pid, std::uint64_t addr, void* buf, std::size_t len, std::size_t* got) {
+    struct ptrace_io_desc io{};
+    io.piod_op = PIOD_READ_D;
+    io.piod_offs = reinterpret_cast<void*>(addr);
+    io.piod_addr = buf;
+    io.piod_len = len;
+    if (privileged_ptrace(PT_IO, pid, reinterpret_cast<caddr_t>(&io), 0) != 0) return false;
+    if (got) *got = io.piod_len;
+    return true;
+}
+
+// Code bytes of the process. System libraries can be execute-only there;
+// then the same library's bytes at the same offset in this process (loaded
+// from the same file), read through the kernel so a refusal is an error,
+// not a fault.
+bool read_code(pid_t pid, const std::vector<Module>& mods, std::uint64_t addr, void* buf, std::size_t len) {
+    std::size_t got = 0;
+    if (read_mem(pid, addr, buf, len, &got) && got == len) return true;
+    const Module* m = module_at(mods, addr);
+    if (!m || m->name.rfind("handle ", 0) == 0 || m->name == "eboot.bin") return false;
+    static std::mutex mutex;
+    static std::vector<std::pair<std::string, std::uint64_t>> own; // name -> base here (0: not loaded)
+    std::uint64_t base = 0;
+    {
+        std::lock_guard<std::mutex> lock(mutex);
+        auto it = std::find_if(own.begin(), own.end(), [&](const auto& p) { return p.first == m->name; });
+        if (it == own.end()) {
+            std::uint32_t h = 0;
+            intptr_t b = 0;
+            if (kernel_dynlib_handle(-1, m->name.c_str(), &h) == 0) b = kernel_dynlib_mapbase_addr(-1, h);
+            own.emplace_back(m->name, b > 0 && b != -1 ? static_cast<std::uint64_t>(b) : 0);
+            it = own.end() - 1;
+        }
+        base = it->second;
+    }
+    if (!base) return false;
+    return kernel_proc_copyout(getpid(), static_cast<intptr_t>(base + (addr - m->base)), buf, len) == 0;
+}
+
+// A return address: the bytes before it are a call (e8 rel32, or ff /2).
+bool after_call(pid_t pid, const std::vector<Module>& mods, std::uint64_t addr) {
+    std::uint8_t b[8] = {};
+    if (!read_code(pid, mods, addr - 8, b, 8)) return false;
+    if (b[3] == 0xe8) return true;                                       // call rel32
+    if (b[6] == 0xff && (b[7] & 0x38) == 0x10) return true;              // call *reg
+    if (b[5] == 0xff && (b[6] & 0x38) == 0x10) return true;              // call *[reg+d8] / *[reg]
+    if (b[2] == 0xff && (b[3] & 0x38) == 0x10) return true;              // call *[rip+d32] / *[reg+d32]
+    if (b[1] == 0xff && (b[2] & 0x38) == 0x10) return true;              // with a SIB byte
+    return false;
+}
+
+bool wait_stopped(pid_t pid, int ms) {
+    for (int waited = 0; waited <= ms; waited += 10) {
+        int status = 0;
+        const pid_t r = waitpid(pid, &status, WNOHANG);
+        if (r == pid) return WIFSTOPPED(status);
+        if (r < 0 && errno != EINTR) return false;
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    return false;
+}
+
+} // namespace
+
+JsonValue process_stacks(int pid, int scan_bytes) {
+    JsonValue v = JsonValue::object();
+    if (pid <= 0 || pid == static_cast<int>(getpid())) {
+        v.set("error", "not this process");
+        return v;
+    }
+    const std::string title = title_of(pid);
+    const auto ranges = vm_ranges(pid);
+    const std::vector<Module> mods = modules_of(pid, title, ranges);
+    JsonValue ml = JsonValue::array();
+    for (const Module& m : mods) {
+        JsonValue x = JsonValue::object();
+        x.set("name", m.name);
+        x.set("base", hex(m.base));
+        x.set("text_end", hex(m.text_end));
+        ml.push(std::move(x));
+    }
+    v.set("modules", std::move(ml));
+
+    const auto t0 = std::chrono::steady_clock::now();
+    if (privileged_ptrace(PT_ATTACH, pid, nullptr, 0) != 0) {
+        v.set("error", std::string("PT_ATTACH: ") + std::strerror(errno));
+        return v;
+    }
+    if (!wait_stopped(pid, 5000)) {
+        // Detach anyway, and make sure a stop that comes late does not stay.
+        (void)privileged_ptrace(PT_DETACH, pid, reinterpret_cast<caddr_t>(1), 0);
+        (void)kill(pid, SIGCONT);
+        v.set("error", "the process did not stop within 5 s; detached");
+        return v;
+    }
+    JsonValue threads = JsonValue::array();
+    const int n = privileged_ptrace(PT_GETNUMLWPS, pid, nullptr, 0);
+    std::vector<lwpid_t> lwps(n > 0 ? static_cast<std::size_t>(n) : 0);
+    int listed = n > 0 ? privileged_ptrace(PT_GETLWPLIST, pid, reinterpret_cast<caddr_t>(lwps.data()), n) : 0;
+    if (listed < 0) {
+        v.set("lwp_error", std::string("PT_GETLWPLIST: ") + std::strerror(errno));
+        listed = 0;
+    }
+    lwps.resize(static_cast<std::size_t>(listed));
+    const std::size_t scan = static_cast<std::size_t>(std::clamp(scan_bytes, 0, 256 * 1024)) & ~std::size_t(7);
+    std::vector<std::uint64_t> stack(scan / 8);
+    for (lwpid_t lwp : lwps) {
+        JsonValue t = JsonValue::object();
+        t.set("tid", static_cast<std::int64_t>(lwp));
+        struct ptrace_lwpinfo info{};
+        if (privileged_ptrace(PT_LWPINFO, lwp, reinterpret_cast<caddr_t>(&info), sizeof info) == 0) {
+            t.set("name", cstr(info.pl_tdname, sizeof info.pl_tdname));
+            t.set("pl_flags", hex(static_cast<std::uint32_t>(info.pl_flags)));
+        }
+        struct reg r{};
+        if (privileged_ptrace(PT_GETREGS, lwp, reinterpret_cast<caddr_t>(&r), 0) != 0) {
+            t.set("error", std::string("PT_GETREGS: ") + std::strerror(errno));
+            threads.push(std::move(t));
+            continue;
+        }
+        const auto rip = static_cast<std::uint64_t>(r.r_rip), rsp = static_cast<std::uint64_t>(r.r_rsp);
+        t.set("rip", where(mods, rip));
+        t.set("rsp", hex(rsp));
+        t.set("rbp", hex(static_cast<std::uint64_t>(r.r_rbp)));
+        // A system call: stopped right after its `syscall` (it returned,
+        // usually EINTR: rax is then the result, carry set on an error) or
+        // rewound onto it to restart (rax still its number). Sony's stubs
+        // load the number just before (mov eax/rax, imm32): read it there.
+        std::uint8_t code[24] = {};
+        std::uint64_t sc_at = 0;
+        if (read_code(pid, mods, rip - 18, code, sizeof code)) {
+            if (code[16] == 0x0f && code[17] == 0x05) sc_at = rip - 2;      // just after it
+            else if (code[18] == 0x0f && code[19] == 0x05) sc_at = rip;     // on it (restart)
+        }
+        if (sc_at) {
+            const std::size_t end = static_cast<std::size_t>(sc_at - (rip - 18)); // index of 0f 05 in code
+            std::int64_t number = -1;
+            for (std::size_t i = end; i-- > 0;) { // the nearest load before the syscall
+                std::uint32_t imm = 0;
+                if (code[i] == 0xb8 && i + 5 <= end) {
+                    std::memcpy(&imm, code + i + 1, 4);
+                } else if (i + 7 <= end && code[i] == 0x48 && code[i + 1] == 0xc7 && code[i + 2] == 0xc0) {
+                    std::memcpy(&imm, code + i + 3, 4);
+                } else {
+                    continue;
+                }
+                number = imm;
+                break;
+            }
+            JsonValue sc = JsonValue::object();
+            sc.set("number", number); // -1: not found in the code before it
+            sc.set("rewound", sc_at == rip);
+            sc.set("rax", hex(static_cast<std::uint64_t>(r.r_rax)));
+            sc.set("carry", (r.r_rflags & 1) != 0);
+            sc.set("code", hex_bytes(code, end + 2));
+            JsonValue args = JsonValue::array();
+            for (auto a : {r.r_rdi, r.r_rsi, r.r_rdx, r.r_r10, r.r_r8, r.r_r9}) args.push(hex(static_cast<std::uint64_t>(a)));
+            sc.set("args", std::move(args));
+            t.set("syscall", std::move(sc));
+        } else {
+            JsonValue regs = JsonValue::object();
+            regs.set("rax", hex(static_cast<std::uint64_t>(r.r_rax)));
+            regs.set("rdi", hex(static_cast<std::uint64_t>(r.r_rdi)));
+            regs.set("rsi", hex(static_cast<std::uint64_t>(r.r_rsi)));
+            regs.set("rflags", hex(static_cast<std::uint64_t>(r.r_rflags)));
+            t.set("regs", std::move(regs));
+        }
+        // Return addresses on the stack: words pointing into a module's code
+        // right after a call. A scan, not an unwind: some are stale.
+        JsonValue frames = JsonValue::array();
+        std::size_t have = 0;
+        // Page by page up to the scan's length: a read past the stack's top fails whole.
+        for (std::uint64_t at = rsp; have < scan;) {
+            const std::size_t chunk = std::min<std::size_t>(scan - have, 4096 - (at & 4095));
+            std::size_t n = 0;
+            if (!read_mem(pid, at, reinterpret_cast<std::uint8_t*>(stack.data()) + have, chunk, &n) || n == 0) break;
+            have += n;
+            at += n;
+            if (n < chunk) break;
+        }
+        if (have) {
+            int kept = 0;
+            for (std::size_t i = 0; i < have / 8 && kept < 32; ++i) {
+                const std::uint64_t a = stack[i];
+                if (!module_at(mods, a) || !after_call(pid, mods, a)) continue;
+                frames.push(where(mods, a));
+                ++kept;
+            }
+        }
+        t.set("stack_read", static_cast<std::int64_t>(have));
+        t.set("frames", std::move(frames));
+        threads.push(std::move(t));
+    }
+    const int detached = privileged_ptrace(PT_DETACH, pid, reinterpret_cast<caddr_t>(1), 0);
+    const auto stopped_ms =
+        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count();
+    v.set("detached", detached == 0);
+    if (detached != 0) v.set("detach_error", std::strerror(errno));
+    v.set("stopped_ms", static_cast<std::int64_t>(stopped_ms));
+    v.set("threads", std::move(threads));
     return v;
 }
 

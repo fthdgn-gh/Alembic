@@ -81,6 +81,11 @@ JsonValue process_report(const ProcessQuery&) {
     v.set("error", "only on the console");
     return v;
 }
+JsonValue process_stacks(int, int) {
+    JsonValue v = JsonValue::object();
+    v.set("error", "only on the console");
+    return v;
+}
 void set_notification_icon(const std::string&, const std::uint8_t*, std::size_t) {}
 
 void keep_awake() {}

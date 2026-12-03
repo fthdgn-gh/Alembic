@@ -47,6 +47,12 @@ struct ProcessQuery {
     bool sweep = false; // which kern.proc nodes exist, instead of the report
 };
 JsonValue process_report(const ProcessQuery& query);
+// Every thread of process `pid` at one moment, through ptrace (the game
+// stops for that moment, then goes on): its name, where it is (module +
+// offset), the system call it waits in with its arguments, and the return
+// addresses found in the first `scan_bytes` of its stack. The process's
+// modules first. On a PC, or for this process: {"error": ...}.
+JsonValue process_stacks(int pid, int scan_bytes);
 // The icon notifications show from now on: the PNG is written to `path` (in
 // the state folder) for the console's notification service to read. Until
 // then, or when writing fails, they show the console's download icon. Does

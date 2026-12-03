@@ -3,6 +3,9 @@
 # Reads the engine's GET /api/process (what a process's threads are doing)
 # and prints it as tables; with two saved reports, what differs.
 #   tools/probe/threads.py CONSOLE_IP [--title ID | --pid N | --list] [--sample MS] [--save FILE]
+#   tools/probe/threads.py CONSOLE_IP --title ID --stacks [BYTES] [--save FILE]
+#       a ptrace snapshot: every thread's system call and return addresses
+#       (the process stops for a few ms)
 #   tools/probe/threads.py REPORT.json                 the tables of a saved report
 #   tools/probe/threads.py STUCK.json GOOD.json        thread names, files and objects
 #                                                      only in one of them
@@ -20,6 +23,40 @@ def fetch(ip, query, timeout):
 def load(path):
     with open(path) as f:
         return json.load(f)
+
+
+# System call names for the numbers seen: FreeBSD 11's below 532, Sony's
+# from there (the PS4/PS5 table on psdevwiki). Hints, not checked one by one.
+SYSCALLS = {3: "read", 4: "write", 5: "open", 6: "close", 29: "recvfrom", 30: "accept", 93: "select",
+            98: "connect", 116: "gettimeofday", 133: "sendto", 209: "poll", 232: "clock_gettime",
+            240: "nanosleep", 363: "kevent", 454: "_umtx_op", 532: "regmgr_call", 538: "evf_create",
+            542: "evf_wait", 543: "evf_trywait", 544: "evf_set", 553: "osem_wait", 555: "osem_post",
+            601: "mdbg_service", 622: "ipmimgr_call"}
+
+
+def print_stacks(r):
+    if "error" in r:
+        print("error:", r["error"])
+    print(f"stopped {r.get('stopped_ms')} ms, detached {r.get('detached')}")
+    print(f"\nmodules ({len(r.get('modules', []))})")
+    for m in r.get("modules", []):
+        print(f"  {m['base']:>14}-{m['text_end']:<14} {m['name']}")
+    threads = r.get("threads", [])
+    print(f"\nthreads ({len(threads)})")
+    for t in threads:
+        sc = t.get("syscall")
+        if sc:
+            n = sc.get("number")
+            what = f"syscall {n} {SYSCALLS.get(n, '?')}" + (" (restarting)" if sc.get("rewound") else
+                                                             f" -> {'error' if sc.get('carry') else 'ok'} {sc.get('rax')}")
+            what += "  args " + " ".join(sc.get("args", [])[:4])
+        else:
+            what = "running (not in a system call)"
+        print(f"\n{t['tid']:>7} {t.get('name','')}\n        at {t.get('rip')}  {what}")
+        for f in t.get("frames", []):
+            print(f"          {f}")
+        if t.get("error"):
+            print("        error:", t["error"])
 
 
 def print_list(report):
@@ -106,7 +143,7 @@ def main(argv):
             diff(load(args[0]), load(args[1]), os.path.basename(args[0]), os.path.basename(args[1]))
         else:
             r = load(args[0])
-            print_list(r) if "processes" in r else print_report(r)
+            show(r)
         return 0
     ip, query, save = args[0], {}, None
     i = 1
@@ -120,6 +157,11 @@ def main(argv):
                 save = args[i]
             else:
                 query[a[2:]] = args[i]
+        elif a == "--stacks":
+            query["stacks"] = "32768"
+            if i + 1 < len(args) and args[i + 1].isdigit():
+                i += 1
+                query["stacks"] = args[i]
         elif a == "--raw":
             query["raw"] = "1"
         else:
@@ -131,8 +173,17 @@ def main(argv):
     if save:
         with open(save, "w") as f:
             json.dump(r, f, indent=1)
-    print_list(r) if "processes" in r else print_report(r)
+    show(r)
     return 0
+
+
+def show(r):
+    if "processes" in r:
+        print_list(r)
+    elif "modules" in r or ("threads" in r and r["threads"] and "rip" in r["threads"][0]):
+        print_stacks(r)
+    else:
+        print_report(r)
 
 
 if __name__ == "__main__":
