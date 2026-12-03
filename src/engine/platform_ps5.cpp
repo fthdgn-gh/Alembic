@@ -556,10 +556,70 @@ JsonValue list_processes() {
     return v;
 }
 
+// Which kern.proc nodes this kernel has (size queries only), and whether
+// KERN_PROC_ALL lists threads: Sony left several of FreeBSD's out.
+JsonValue sweep_part(int pid) {
+    JsonValue v = JsonValue::object();
+    v.set("fw_version", hex(kernel_get_fw_version()));
+    JsonValue nodes = JsonValue::array();
+    for (int n = 0; n < 64; ++n) {
+        for (int with_arg = 0; with_arg < 2; ++with_arg) {
+            int mib[4] = {CTL_KERN, KERN_PROC, n, pid};
+            std::size_t size = 0;
+            const int rc = sysctl(mib, with_arg ? 4 : 3, nullptr, &size, nullptr, 0);
+            const int e = rc == 0 ? 0 : errno;
+            if (e == ENOENT) continue;
+            JsonValue x = JsonValue::object();
+            x.set("node", static_cast<std::int64_t>(n));
+            x.set("arg", with_arg != 0);
+            if (rc == 0) x.set("size", static_cast<std::int64_t>(size));
+            else x.set("error", std::strerror(e));
+            nodes.push(std::move(x));
+        }
+    }
+    v.set("nodes", std::move(nodes));
+    // KERN_PROC_ALL: records against processes (more records: threads too).
+    int mib[3] = {CTL_KERN, KERN_PROC, KERN_PROC_ALL};
+    std::vector<std::uint8_t> table;
+    std::string why;
+    if (!proc_table(mib, 3, table, &why)) {
+        v.set("all_error", why);
+    } else {
+        std::int64_t records = 0, of_pid = 0;
+        JsonValue names = JsonValue::array();
+        each_record<kinfo_proc>(table, [&](const kinfo_proc& k, const std::uint8_t*, std::size_t) {
+            ++records;
+            if (k.ki_pid == pid) {
+                ++of_pid;
+                names.push(cstr(k.ki_tdname, sizeof k.ki_tdname) + " " + std::to_string(k.ki_tid));
+            }
+        }, &why);
+        v.set("all_records", records);
+        v.set("all_records_of_pid", of_pid);
+        v.set("all_tdnames_of_pid", std::move(names));
+    }
+    // The first VMMAP records as they come (paths missing: layout?).
+    int vm[4] = {CTL_KERN, KERN_PROC, KERN_PROC_VMMAP, pid};
+    if (proc_table(vm, 4, table, &why)) {
+        JsonValue raw = JsonValue::array();
+        std::size_t at = 0;
+        for (int i = 0; i < 4 && at + sizeof(int) <= table.size(); ++i) {
+            int record = 0;
+            std::memcpy(&record, table.data() + at, sizeof record);
+            if (record <= 0 || at + static_cast<std::size_t>(record) > table.size()) break;
+            raw.push(hex_bytes(table.data() + at, static_cast<std::size_t>(record)));
+            at += static_cast<std::size_t>(record);
+        }
+        v.set("vmmap_raw", std::move(raw));
+    }
+    return v;
+}
+
 } // namespace
 
 JsonValue process_report(const ProcessQuery& q) {
     if (q.list) return list_processes();
+    if (q.sweep) return sweep_part(q.pid > 0 ? q.pid : static_cast<int>(getpid()));
     const int pid = q.pid > 0 ? q.pid : static_cast<int>(getpid());
     JsonValue v = JsonValue::object();
     v.set("pid", static_cast<std::int64_t>(pid));

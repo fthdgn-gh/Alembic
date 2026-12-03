@@ -665,6 +665,7 @@ private:
             platform::ProcessQuery q;
             if (auto it = r.query.find("list"); it != r.query.end()) q.list = it->second != "0";
             if (auto it = r.query.find("raw"); it != r.query.end()) q.raw = it->second != "0";
+            if (auto it = r.query.find("sweep"); it != r.query.end()) q.sweep = it->second != "0";
             if (auto it = r.query.find("sample"); it != r.query.end()) q.sample_ms = std::atoi(it->second.c_str());
             if (auto it = r.query.find("pid"); it != r.query.end()) q.pid = std::atoi(it->second.c_str());
             if (auto it = r.query.find("title"); it != r.query.end()) {

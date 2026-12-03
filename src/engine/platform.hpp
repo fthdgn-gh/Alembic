@@ -44,6 +44,7 @@ struct ProcessQuery {
     int sample_ms = 1000;
     bool list = false;
     bool raw = false;
+    bool sweep = false; // which kern.proc nodes exist, instead of the report
 };
 JsonValue process_report(const ProcessQuery& query);
 // The icon notifications show from now on: the PNG is written to `path` (in

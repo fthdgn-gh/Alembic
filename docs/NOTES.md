@@ -5239,9 +5239,18 @@ From a user's issue: four changes, each in the page and the app.
   `?raw=1` adds the first records in hex: records are walked by their own
   size, decoded with the SDK's FreeBSD 11 structs (`sdk_kinfo_proc_size`
   against `kinfo_proc_size` in the reply). API only, like case_scan.
-- **To do on the console (owner):** check it on the engine itself first
-  (known thread names), then the stuck game, then the same game started
-  through ShadowMount+ at about the same time after launch, and compare.
+- **On the console (firmware 0x12600006), the engine itself:** sysctl
+  gives far less than FreeBSD. Missing (ENOENT): kern.proc nodes 2-6,
+  KERN_PROC_ALL, KSTACK, FILEDESC and every INC_THREAD variant, so **no
+  thread table and no open files**. ARGS, 38-40, 58, 59: EPERM. VMMAP works
+  but its records are 144 bytes, type 9 and without paths. The process
+  record is 1,096 bytes (SDK 1,088); the fields up to ki_numthreads and
+  ki_tid sit where the SDK says (strings at 0x18a-0x1e4, extra bytes at the
+  end), but it describes one thread only, not necessarily the main one
+  (the engine's: `SceSpZeroConfMai` in `ucond`), ki_wchan is zeroed and
+  ki_rusage reads wrong. `?sweep=1` lists the nodes that exist and their
+  sizes. So `/api/process` tells a process's state and one thread's wait;
+  what each thread is doing needs another way in (ptrace or kernel reads).
 
 ## Next session
 
