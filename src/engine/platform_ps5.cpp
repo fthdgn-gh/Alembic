@@ -882,7 +882,7 @@ bool wait_stopped(pid_t pid, int ms) {
 
 } // namespace
 
-JsonValue process_stacks(int pid, int scan_bytes) {
+JsonValue process_stacks(int pid, int scan_bytes, int stop_ms) {
     JsonValue v = JsonValue::object();
     if (pid <= 0 || pid == static_cast<int>(getpid())) {
         v.set("error", "not this process");
@@ -901,18 +901,37 @@ JsonValue process_stacks(int pid, int scan_bytes) {
     }
     v.set("modules", std::move(ml));
 
+    // A process attached earlier that had not stopped yet: this engine is
+    // still its tracer (ptrace detaches only a stopped process whose stop was
+    // collected), so collect the stop now and go on.
+    static std::mutex pending_mutex;
+    static std::vector<int> pending;
+    bool resumed = false;
+    {
+        std::lock_guard<std::mutex> lock(pending_mutex);
+        auto it = std::find(pending.begin(), pending.end(), pid);
+        if (it != pending.end()) {
+            pending.erase(it);
+            resumed = true;
+        }
+    }
     const auto t0 = std::chrono::steady_clock::now();
-    if (privileged_ptrace(PT_ATTACH, pid, nullptr, 0) != 0) {
+    if (!resumed && privileged_ptrace(PT_ATTACH, pid, nullptr, 0) != 0) {
         v.set("error", std::string("PT_ATTACH: ") + std::strerror(errno));
         return v;
     }
-    if (!wait_stopped(pid, 5000)) {
-        // Detach anyway, and make sure a stop that comes late does not stay.
-        (void)privileged_ptrace(PT_DETACH, pid, reinterpret_cast<caddr_t>(1), 0);
-        (void)kill(pid, SIGCONT);
-        v.set("error", "the process did not stop within 5 s; detached");
+    v.set("attached_earlier", resumed);
+    if (!wait_stopped(pid, std::clamp(stop_ms, 100, 120000))) {
+        std::lock_guard<std::mutex> lock(pending_mutex);
+        pending.push_back(pid);
+        v.set("error", "the process has not stopped yet (a thread in a sleep a signal does not end); "
+                       "still attached: ask again to take the snapshot once it has");
+        v.set("waited_ms", static_cast<std::int64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                               std::chrono::steady_clock::now() - t0).count()));
         return v;
     }
+    v.set("stop_took_ms", static_cast<std::int64_t>(
+                              std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count()));
     JsonValue threads = JsonValue::array();
     const int n = privileged_ptrace(PT_GETNUMLWPS, pid, nullptr, 0);
     std::vector<lwpid_t> lwps(n > 0 ? static_cast<std::size_t>(n) : 0);

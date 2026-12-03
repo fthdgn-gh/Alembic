@@ -5274,6 +5274,41 @@ From a user's issue: four changes, each in the page and the app.
   - The snapshot can disturb the game (calls that do not restart return
     EINTR): take it once the game is stuck, not to watch it run.
 
+### 2026-12-03: the big game's hang is one thread spinning in the kernel (APR?)
+
+- **Snapshot of the stuck game** (installed, at its splash screen, 43
+  threads): PT_ATTACH worked but the process did not stop in 5 s; the
+  kernel log says why: `mDBG wait: <pid> 42,43` then `*CRITICAL ERROR* :
+  Couldn't stop debugee.`: **42 threads stopped, one never did.** (The
+  sysctl refusals are logged too: `kern.proc.pid_td is not approved`,
+  `kern.proc.filedesc is not approved`, "PPRBUG-6864".)
+- When the engine (its tracer) was restarted, the game was torn down to 2
+  threads and stayed there: flags P_STOPPED_SINGLE, the main thread in
+  `tsingle` (waiting for the others to end), and the process's run time
+  growing ~1 s per second. **One thread runs non-stop inside the kernel**:
+  one running in user code would have been stopped at the next interrupt,
+  one sleeping would not use the CPU. That is why the game could never be
+  closed either. Only a console restart clears it.
+- Kernel log at launch: both PFS mounts finish, then the console builds the
+  APR metadata from the inner PFS (`APR_BUILD_G6METADATA`, `validate_bind:
+  n(1) ... m_eStatus[0x80020000] m_eSection[0xc] m_index[0x18]`,
+  `_bind_packages n_logical_files=286058`, `asset file id size=0x1175ac`
+  (= our afid_to_ino_table), `bind OK ! wait for completion (pkgIdx=0)`),
+  and nothing from the game after that.
+- **The game's eboot.bin imports libSceAmpr and the image has no
+  fakelib/:** through ShadowMount+ it has always run on SM+'s AMPR backport
+  (ampr_emu, ordinary file reads). Installed, it uses the console's own APR
+  over our `apr_flat_path_table` / `afid_to_ino_table` for the first time.
+  Whether the two games that run from our packages use APR is not known.
+  The image has no paths differing only in case (the tables hash paths
+  uppercased), so not duplicate hashes from that.
+- **Suspect:** the kernel's APR on our tables (a lookup or a wait for the
+  bind's completion that never ends). Ways to tell: (a) a small game that
+  imports libSceAmpr, packaged and installed; (b) this game's tables against
+  img_create's for the same files (scale: 286k files, 60 reserved metadata
+  blocks); (c) a package of it that keeps an AMPR emulator, if installed
+  packages load fakelib/ at all.
+
 ## Next session
 
 **Settled (owner, 2026-10-22):**

@@ -52,7 +52,9 @@ JsonValue process_report(const ProcessQuery& query);
 // offset), the system call it waits in with its arguments, and the return
 // addresses found in the first `scan_bytes` of its stack. The process's
 // modules first. On a PC, or for this process: {"error": ...}.
-JsonValue process_stacks(int pid, int scan_bytes);
+// `stop_ms`: how long to wait for it to stop; past that it stays attached
+// and the next call for the same pid collects the stop and goes on.
+JsonValue process_stacks(int pid, int scan_bytes, int stop_ms);
 // The icon notifications show from now on: the PNG is written to `path` (in
 // the state folder) for the console's notification service to read. Until
 // then, or when writing fails, they show the console's download icon. Does
