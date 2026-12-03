@@ -5341,6 +5341,25 @@ From a user's issue: four changes, each in the page and the app.
   stack (find td_kstack first: a page-aligned pointer, the frame then sits
   near its top), or take td_frame's offset from a FreeBSD 11 / PS5 source.
 
+### 2026-12-03: kernel thread reads done safely (`?kthreads=`)
+
+- Rewritten after the crash: nothing is dereferenced that is not shown to be
+  inside the thread's own kernel stack. Offsets from values only, on the
+  engine's own thread (firmware 0x12600006): **td_proc 0x8, td_tid 0x9c,
+  td_name 0x294, td_frame 0x460, td_kstack_obj 0x468, td_kstack 0x470**
+  (the int after it is 1, not a page count; stacks are 16 KiB, the frame
+  0x3930 in; struct thread looks 0x690 long). Threads are found by asking
+  the SDK's `kernel_get_proc_thread` for each tid above the first thread's
+  (kern.proc), no list walking.
+- **Sony's trapframe:** rdi..rax as FreeBSD (0x00-0x30, rbp 0x40, r10 0x48),
+  then 0x50 bytes more than FreeBSD: tf_err 0xE0, **rip 0xE8, cs 0xF0 (0x43),
+  rflags 0xF8, rsp 0x100, ss 0x108**. In a system call, rax is its number.
+- User memory (argument strings, stacks) is read only inside readable VMMAP
+  ranges. The process record from sysctl needs a 1,096-byte buffer (a
+  1,088-byte one fails with ENOMEM).
+- Checked on SceDiscordDaemon: the same calls and libraries as the ptrace
+  snapshot, stacks down into its eboot.bin, 0.5 s, nothing stopped.
+
 ## Next session
 
 **Settled (owner, 2026-10-22):**

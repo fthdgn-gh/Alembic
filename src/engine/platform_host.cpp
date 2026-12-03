@@ -81,7 +81,7 @@ JsonValue process_report(const ProcessQuery&) {
     v.set("error", "only on the console");
     return v;
 }
-JsonValue process_kthreads(int, int) {
+JsonValue process_kthreads(int, int, int) {
     JsonValue v = JsonValue::object();
     v.set("error", "only on the console");
     return v;

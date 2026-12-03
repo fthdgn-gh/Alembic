@@ -58,7 +58,7 @@ JsonValue process_stacks(int pid, int scan_bytes, int stop_ms);
 // The same without stopping anything: every thread's saved registers read
 // from kernel memory (offsets found on this engine's own thread first),
 // for a thread ptrace cannot stop. `pid` 0: the calibration alone.
-JsonValue process_kthreads(int pid, int scan_bytes);
+JsonValue process_kthreads(int pid, int scan_bytes, int tid_window);
 // The icon notifications show from now on: the PNG is written to `path` (in
 // the state folder) for the console's notification service to read. Until
 // then, or when writing fails, they show the console's download icon. Does

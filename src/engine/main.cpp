@@ -685,8 +685,11 @@ private:
             }
             // ?kthreads=<bytes>: the threads' saved registers from kernel memory
             // (nothing stops); ?kthreads=0 without a pid: the calibration alone.
-            if (auto it = r.query.find("kthreads"); it != r.query.end())
-                return json(200, platform::process_kthreads(q.pid, std::atoi(it->second.c_str())));
+            if (auto it = r.query.find("kthreads"); it != r.query.end()) {
+                int window = 20000; // tids above the first thread's
+                if (auto w = r.query.find("tids"); w != r.query.end()) window = std::atoi(w->second.c_str());
+                return json(200, platform::process_kthreads(q.pid, std::atoi(it->second.c_str()), window));
+            }
 #else
             if (r.query.count("stacks")) return error(404, "stacks need an experiments build (ALEMBIC_EXPERIMENTS)");
 #endif

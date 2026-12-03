@@ -1565,14 +1565,18 @@ namespace {
 struct KOffsets {
     bool ok = false;
     std::string why;
-    std::size_t td_proc = 0, td_tid = 0, td_name = 0, td_frame = 0, td_plist = 0, p_threads = 0;
+    std::size_t td_proc = 0, td_tid = 0, td_name = 0, td_frame = 0, td_kstack = 0;
+    std::size_t need = 0; // bytes of struct thread to read
 };
 
-constexpr std::size_t kTdRead = 0x1000;  // bytes of struct thread searched
-constexpr std::size_t kProcRead = 0x200; // bytes of struct proc searched for p_threads
-constexpr std::size_t kTfSize = 0xC0;    // amd64 trapframe
+constexpr std::size_t kTdSearch = 0x1000; // bytes of this engine's own struct thread searched
+// The trapframe on firmware 0x12600006: FreeBSD's registers from rdi to
+// rax where FreeBSD has them (the engine's own read: rdi the fd, rdx the
+// length, rax 3), then 0x50 bytes more than FreeBSD before the hardware
+// part: rip 0xE8, cs 0xF0 (0x43), rflags 0xF8, rsp 0x100, ss 0x108.
+constexpr std::size_t kTfSize = 0x110;
 constexpr std::size_t kTfRdi = 0x00, kTfRsi = 0x08, kTfRdx = 0x10, kTfR8 = 0x20, kTfR9 = 0x28, kTfRax = 0x30,
-                      kTfRbp = 0x40, kTfR10 = 0x48, kTfRip = 0x98, kTfRflags = 0xA8, kTfRsp = 0xB0;
+                      kTfRbp = 0x40, kTfR10 = 0x48, kTfRip = 0xE8, kTfCs = 0xF0, kTfRflags = 0xF8, kTfRsp = 0x100;
 
 bool kread(std::uint64_t addr, void* buf, std::size_t len) {
     return kernel_copyout(static_cast<intptr_t>(addr), buf, len) == 0;
@@ -1586,17 +1590,21 @@ std::uint64_t q_at(const std::vector<std::uint8_t>& b, std::size_t off) {
 
 bool kernel_pointer(std::uint64_t v) { return (v >> 48) == 0xFFFF && (v & 7) == 0; }
 
-// Up to `len` bytes of kernel memory, stopping at the first 0x100 that fail.
-std::vector<std::uint8_t> kread_upto(std::uint64_t addr, std::size_t len) {
-    std::vector<std::uint8_t> out;
-    for (std::size_t at = 0; at < len; at += 0x100) {
-        std::uint8_t chunk[0x100];
-        if (!kread(addr + at, chunk, sizeof chunk)) break;
-        out.insert(out.end(), chunk, chunk + sizeof chunk);
-    }
-    return out;
+// The frame pointer of a thread whose struct is `b`, if it lies inside the
+// thread's own kernel stack (td_kstack, 16 bytes after td_frame): only then
+// is it read. On firmware 0x12600006 the engine's own thread has td_frame at
+// 0x460, td_kstack at 0x470, the int after it 1 (not a page count) and its
+// frame 0x3930 into a 16 KiB stack; so: within 16 KiB, past the first 4.
+constexpr std::uint64_t kKstackBytes = 0x4000;
+std::uint64_t frame_in_stack(const std::vector<std::uint8_t>& b, const KOffsets& k) {
+    const std::uint64_t base = q_at(b, k.td_kstack), frame = q_at(b, k.td_frame);
+    if (!kernel_pointer(base) || (base & 0xFFF)) return 0;
+    if (frame < base + 0x1000 || frame + kTfSize > base + kKstackBytes || (frame & 7)) return 0;
+    return frame;
 }
 
+// Offsets in struct thread, from values only (nothing they point to is read
+// until it is shown to be inside this thread's own stack).
 KOffsets calibrate() {
     KOffsets k;
     long tid = 0;
@@ -1605,19 +1613,13 @@ KOffsets calibrate() {
     const std::uint64_t td = static_cast<std::uint64_t>(kernel_get_proc_thread(getpid(), static_cast<pid_t>(tid)));
     if (!kernel_pointer(proc) || !kernel_pointer(td)) { k.why = "no proc or thread address for this engine"; return k; }
 
-    // The name: give this thread a marker, find it, put the old name back.
-    const std::vector<std::uint8_t> before = kread_upto(td, kTdRead);
+    std::vector<std::uint8_t> before(kTdSearch), b(kTdSearch);
+    if (!kread(td, before.data(), before.size())) { k.why = "struct thread not readable"; return k; }
     const char* marker = "AlmbCal7q";
     pthread_set_name_np(pthread_self(), marker);
-    std::vector<std::uint8_t> b = kread_upto(td, kTdRead);
-    if (b.size() < 0x400 || before.size() != b.size()) {
-        pthread_set_name_np(pthread_self(), "");
-        k.why = "struct thread not readable";
-        return k;
-    }
-    for (std::size_t i = 0; i + 10 <= b.size(); ++i)
+    const bool read_ok = kread(td, b.data(), b.size());
+    for (std::size_t i = 0; read_ok && i + 10 <= b.size(); ++i)
         if (std::memcmp(b.data() + i, marker, 10) == 0) { k.td_name = i; break; }
-    // The old name back (from the copy read before the marker).
     pthread_set_name_np(pthread_self(), k.td_name ? cstr(reinterpret_cast<const char*>(before.data() + k.td_name), 19).c_str() : "");
     if (!k.td_name) { k.why = "thread name not found"; return k; }
     for (std::size_t i = 0; i + 8 <= 0x100; i += 8)
@@ -1630,60 +1632,41 @@ KOffsets calibrate() {
     }
     if (!k.td_tid) { k.why = "td_tid not found"; return k; }
 
-    // The frame: a pointer to a trapframe holding this thread's own stack
-    // pointer (just below a local of this function) and a user rip.
+    // FreeBSD 11 order: td_frame, td_kstack_obj, td_kstack, td_kstack_pages.
+    // The one place where a page-aligned stack with a small page count has a
+    // frame pointer 16 bytes before it pointing inside it, whose saved stack
+    // pointer is just below a local of this function.
     const auto here = reinterpret_cast<std::uintptr_t>(&tid);
-    for (std::size_t i = 0; i + 8 <= b.size() && !k.td_frame; i += 8) {
-        const std::uint64_t v = q_at(b, i);
-        if (!kernel_pointer(v) || v == td || v == proc) continue;
+    for (std::size_t x = 0x10; x + 8 <= 0x800 && !k.td_kstack; x += 8) {
+        KOffsets c = k;
+        c.td_kstack = x;
+        c.td_frame = x - 0x10;
+        const std::uint64_t frame = frame_in_stack(b, c);
+        if (!frame) continue;
         std::uint8_t tf[kTfSize];
-        if (!kread(v, tf, sizeof tf)) continue;
-        std::uint64_t rip = 0, rsp = 0;
+        if (!kread(frame, tf, sizeof tf)) continue;
+        std::uint64_t rip = 0, rsp = 0, cs = 0;
         std::memcpy(&rip, tf + kTfRip, 8);
         std::memcpy(&rsp, tf + kTfRsp, 8);
-        // (The SDK's helpers may make their system calls from the payload's
-        // own code, so rip is only required to be a user address.)
-        if (rip > 0x10000 && rip < 0x800000000000ULL && rsp < here && here - rsp < 0x10000)
-            k.td_frame = i;
+        std::memcpy(&cs, tf + kTfCs, 8);
+        if (cs == 0x43 && rip > 0x10000 && rip < 0x800000000000ULL && rsp < here && here - rsp < 0x10000) k = c;
     }
-    if (!k.td_frame) { k.why = "td_frame not found"; return k; }
-
-    // The list: p_threads in the proc, td_plist in each thread; walking it
-    // must reach this thread and as many threads as the process has.
-    int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()};
-    kinfo_proc kp{};
-    std::size_t len = sizeof kp;
-    std::int64_t count = 0;
-    if (sysctl(mib, 4, &kp, &len, nullptr, 0) == 0) count = kp.ki_numthreads;
-    std::vector<std::uint8_t> pb = kread_upto(proc, kProcRead);
-    auto is_thread = [&](std::uint64_t v) {
-        std::uint64_t p = 0;
-        return kernel_pointer(v) && kread(v + k.td_proc, &p, 8) && p == proc;
-    };
-    for (std::size_t i = 0; i + 8 <= pb.size() && !k.p_threads; i += 8)
-        if (is_thread(q_at(pb, i))) k.p_threads = i;
-    if (!k.p_threads) { k.why = "p_threads not found"; return k; }
-    const std::uint64_t first = q_at(pb, k.p_threads);
-    for (std::size_t x = 0; x + 8 <= 0x200 && !k.td_plist; x += 8) {
-        if (x == k.td_proc) continue;
-        std::uint64_t cur = first;
-        std::int64_t n = 0;
-        bool saw_self = false, ok = true;
-        while (cur && n < 1024) {
-            if (!is_thread(cur)) { ok = false; break; }
-            if (cur == td) saw_self = true;
-            ++n;
-            if (!kread(cur + x, &cur, 8)) { ok = false; break; }
-        }
-        if (ok && cur == 0 && saw_self && n == count && n > 1) k.td_plist = x;
-    }
-    if (!k.td_plist) { k.why = "td_plist not found (threads " + std::to_string(count) + ")"; return k; }
+    if (!k.td_kstack) { k.why = "td_frame / td_kstack not found"; return k; }
+    k.need = std::max({k.td_proc + 8, k.td_tid + 4, k.td_name + 20, k.td_kstack + 8});
+    k.need = (k.need + 0xFF) & ~std::size_t(0xFF);
     k.ok = true;
     return k;
 }
 
-std::string user_string(pid_t pid, std::uint64_t addr) {
-    if (addr < 0x10000 || addr >= 0x800000000000ULL) return {};
+// Inside a readable mapping of the process, `len` bytes from `addr`.
+bool readable(const std::vector<std::array<std::uint64_t, 3>>& ranges, std::uint64_t addr, std::size_t len) {
+    for (const auto& r : ranges)
+        if (addr >= r[0] && addr + len <= r[1]) return (r[2] & KVME_PROT_READ) != 0;
+    return false;
+}
+
+std::string user_string(pid_t pid, const std::vector<std::array<std::uint64_t, 3>>& ranges, std::uint64_t addr) {
+    if (!readable(ranges, addr, 95)) return {};
     char buf[96] = {};
     if (kernel_proc_copyout(pid, static_cast<intptr_t>(addr), buf, sizeof buf - 1) != 0) return {};
     std::size_t n = 0;
@@ -1694,7 +1677,7 @@ std::string user_string(pid_t pid, std::uint64_t addr) {
 
 } // namespace
 
-JsonValue process_kthreads(int pid, int scan_bytes) {
+JsonValue process_kthreads(int pid, int scan_bytes, int tid_window) {
     JsonValue v = JsonValue::object();
     static std::mutex mutex;
     static KOffsets k;
@@ -1705,8 +1688,8 @@ JsonValue process_kthreads(int pid, int scan_bytes) {
     off.set("td_tid", hex(k.td_tid));
     off.set("td_name", hex(k.td_name));
     off.set("td_frame", hex(k.td_frame));
-    off.set("td_plist", hex(k.td_plist));
-    off.set("p_threads", hex(k.p_threads));
+    off.set("td_kstack", hex(k.td_kstack));
+    off.set("read", hex(k.need));
     v.set("offsets", std::move(off));
     if (!k.ok) {
         v.set("error", "calibration: " + k.why);
@@ -1714,13 +1697,25 @@ JsonValue process_kthreads(int pid, int scan_bytes) {
         return v;
     }
     if (pid <= 0) return v; // calibration only
-    const std::uint64_t proc = static_cast<std::uint64_t>(kernel_get_proc(pid));
-    if (!kernel_pointer(proc)) {
+
+    // The threads: the process's first thread's tid (kern.proc), then every
+    // tid in a window above it the SDK finds in this process.
+    // (The console's record is 8 bytes longer than the SDK's: a table read.)
+    int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PID, pid};
+    std::vector<std::uint8_t> table;
+    std::string why;
+    kinfo_proc kp{};
+    bool have_kp = false;
+    if (proc_table(mib, 4, table, &why))
+        each_record<kinfo_proc>(table, [&](const kinfo_proc& r, const std::uint8_t*, std::size_t) { kp = r; have_kp = true; }, &why);
+    if (!have_kp) {
         v.set("error", "no such process");
         return v;
     }
+    const std::int64_t want = kp.ki_numthreads;
     const std::string title = title_of(pid);
-    const std::vector<Module> mods = modules_of(pid, title, vm_ranges(pid));
+    const auto ranges = vm_ranges(pid);
+    const std::vector<Module> mods = modules_of(pid, title, ranges);
     JsonValue ml = JsonValue::array();
     for (const Module& m : mods) {
         JsonValue x = JsonValue::object();
@@ -1735,86 +1730,87 @@ JsonValue process_kthreads(int pid, int scan_bytes) {
     const std::size_t scan = static_cast<std::size_t>(std::clamp(scan_bytes, 0, 256 * 1024)) & ~std::size_t(7);
     std::vector<std::uint64_t> stack(scan / 8 + 1);
     JsonValue threads = JsonValue::array();
-    std::uint64_t cur = 0;
-    (void)kread(proc + k.p_threads, &cur, 8);
-    for (int n = 0; cur && n < 1024; ++n) {
-        std::uint64_t owner = 0;
-        if (!kread(cur + k.td_proc, &owner, 8) || owner != proc) {
-            v.set("walk_error", "a thread of another process in the list at " + std::to_string(n));
-            break;
-        }
+    std::int64_t found = 0;
+    const int window = std::clamp(tid_window, 1, 200000);
+    for (std::int64_t tid = kp.ki_tid; tid < kp.ki_tid + window && found < want; ++tid) {
+        const std::uint64_t td = static_cast<std::uint64_t>(kernel_get_proc_thread(pid, static_cast<pid_t>(tid)));
+        if (!kernel_pointer(td)) continue;
+        ++found;
         JsonValue t = JsonValue::object();
-        std::int32_t tid = 0;
-        char name[20] = {};
-        std::uint64_t frame = 0;
-        (void)kread(cur + k.td_tid, &tid, 4);
-        (void)kread(cur + k.td_name, name, sizeof name - 1);
-        (void)kread(cur + k.td_frame, &frame, 8);
-        t.set("tid", static_cast<std::int64_t>(tid));
-        t.set("name", cstr(name, sizeof name));
-        std::uint8_t tf[kTfSize] = {};
-        if (!kernel_pointer(frame) || !kread(frame, tf, sizeof tf)) {
-            t.set("error", "frame not readable");
-        } else {
-            auto reg = [&](std::size_t o) {
-                std::uint64_t x = 0;
-                std::memcpy(&x, tf + o, 8);
-                return x;
-            };
-            const std::uint64_t rip = reg(kTfRip), rsp = reg(kTfRsp);
-            t.set("rip", where(mods, rip));
-            t.set("rsp", hex(rsp));
-            t.set("rbp", hex(reg(kTfRbp)));
-            t.set("rax", static_cast<std::int64_t>(reg(kTfRax)));
-            t.set("rflags", hex(reg(kTfRflags)));
-            // The system call (Sony's stub before rip) and its arguments, with
-            // any that point at text in the process.
-            std::uint8_t code[24] = {};
-            std::int64_t number = -1;
-            if (read_code(pid, mods, rip - 18, code, sizeof code) && code[16] == 0x0f && code[17] == 0x05) {
-                for (std::size_t i = 16; i-- > 0;) {
-                    std::uint32_t imm = 0;
-                    if (code[i] == 0xb8 && i + 5 <= 16) std::memcpy(&imm, code + i + 1, 4);
-                    else if (i + 7 <= 16 && code[i] == 0x48 && code[i + 1] == 0xc7 && code[i + 2] == 0xc0) std::memcpy(&imm, code + i + 3, 4);
-                    else continue;
-                    number = imm;
-                    break;
-                }
-            }
-            t.set("syscall", number);
-            JsonValue args = JsonValue::array();
-            JsonValue strings = JsonValue::object();
-            int ai = 0;
-            for (std::size_t o : {kTfRdi, kTfRsi, kTfRdx, kTfR10, kTfR8, kTfR9}) {
-                const std::uint64_t a = reg(o);
-                args.push(hex(a));
-                if (std::string s = user_string(pid, a); !s.empty()) strings.set("arg" + std::to_string(ai), s);
-                ++ai;
-            }
-            t.set("args", std::move(args));
-            if (!strings.fields().empty()) t.set("arg_strings", std::move(strings));
-            JsonValue frames = JsonValue::array();
-            std::size_t have = 0;
-            for (std::uint64_t at = rsp; have < scan;) {
-                const std::size_t chunk = std::min<std::size_t>(scan - have, 4096 - (at & 4095));
-                if (kernel_proc_copyout(pid, static_cast<intptr_t>(at), reinterpret_cast<std::uint8_t*>(stack.data()) + have, chunk) != 0) break;
-                have += chunk;
-                at += chunk;
-            }
-            int kept = 0;
-            for (std::size_t i = 0; i < have / 8 && kept < 32; ++i) {
-                const std::uint64_t a = stack[i];
-                if (!module_at(mods, a) || !after_call(pid, mods, a)) continue;
-                frames.push(where(mods, a));
-                ++kept;
-            }
-            t.set("stack_read", static_cast<std::int64_t>(have));
-            t.set("frames", std::move(frames));
+        t.set("tid", tid);
+        std::vector<std::uint8_t> b(k.need);
+        if (!kread(td, b.data(), b.size())) {
+            t.set("error", "struct thread not readable");
+            threads.push(std::move(t));
+            continue;
         }
+        t.set("name", cstr(reinterpret_cast<const char*>(b.data() + k.td_name), 20));
+        const std::uint64_t frame = frame_in_stack(b, k);
+        std::uint8_t tf[kTfSize] = {};
+        if (!frame || !kread(frame, tf, sizeof tf)) {
+            t.set("error", "frame not inside its kernel stack");
+            threads.push(std::move(t));
+            continue;
+        }
+        auto reg = [&](std::size_t o) {
+            std::uint64_t x = 0;
+            std::memcpy(&x, tf + o, 8);
+            return x;
+        };
+        const std::uint64_t rip = reg(kTfRip), rsp = reg(kTfRsp);
+        t.set("rip", where(mods, rip));
+        t.set("rsp", hex(rsp));
+        t.set("rbp", hex(reg(kTfRbp)));
+        t.set("rax", static_cast<std::int64_t>(reg(kTfRax)));
+        t.set("rflags", hex(reg(kTfRflags)));
+        // The system call from Sony's stub before rip, and its arguments
+        // (with any that point at text in the process).
+        std::uint8_t code[24] = {};
+        std::int64_t number = -1;
+        if (module_at(mods, rip - 18) && read_code(pid, mods, rip - 18, code, sizeof code) && code[16] == 0x0f && code[17] == 0x05) {
+            for (std::size_t i = 16; i-- > 0;) {
+                std::uint32_t imm = 0;
+                if (code[i] == 0xb8 && i + 5 <= 16) std::memcpy(&imm, code + i + 1, 4);
+                else if (i + 7 <= 16 && code[i] == 0x48 && code[i + 1] == 0xc7 && code[i + 2] == 0xc0) std::memcpy(&imm, code + i + 3, 4);
+                else continue;
+                number = imm;
+                break;
+            }
+        }
+        t.set("syscall", number);
+        JsonValue args = JsonValue::array();
+        JsonValue strings = JsonValue::object();
+        int ai = 0;
+        for (std::size_t o : {kTfRdi, kTfRsi, kTfRdx, kTfR10, kTfR8, kTfR9}) {
+            const std::uint64_t a = reg(o);
+            args.push(hex(a));
+            if (std::string str = user_string(pid, ranges, a); !str.empty()) strings.set("arg" + std::to_string(ai), str);
+            ++ai;
+        }
+        t.set("args", std::move(args));
+        if (!strings.fields().empty()) t.set("arg_strings", std::move(strings));
+        JsonValue frames = JsonValue::array();
+        std::size_t have = 0;
+        for (std::uint64_t at = rsp; have < scan;) {
+            const std::size_t chunk = std::min<std::size_t>(scan - have, 4096 - (at & 4095));
+            if (!readable(ranges, at, chunk)) break;
+            if (kernel_proc_copyout(pid, static_cast<intptr_t>(at), reinterpret_cast<std::uint8_t*>(stack.data()) + have, chunk) != 0) break;
+            have += chunk;
+            at += chunk;
+        }
+        int kept = 0;
+        for (std::size_t i = 0; i < have / 8 && kept < 32; ++i) {
+            const std::uint64_t a = stack[i];
+            if (!module_at(mods, a) || !after_call(pid, mods, a)) continue;
+            frames.push(where(mods, a));
+            ++kept;
+        }
+        t.set("stack_read", static_cast<std::int64_t>(have));
+        t.set("frames", std::move(frames));
         threads.push(std::move(t));
-        if (!kread(cur + k.td_plist, &cur, 8)) break;
     }
     t_read_via_kernel = false;
+    v.set("threads_expected", want);
     v.set("threads", std::move(threads));
     return v;
 }
