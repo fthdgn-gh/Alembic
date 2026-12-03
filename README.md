@@ -22,12 +22,12 @@ packages run through ShadowMount+; games that need the AMPR emulator start
 once it is added; the console and a PC pair and convert for each other;
 **Install** hands a debug package to the console's installer, including
 packages Alembic builds from a dump or an image (with a generated debug
-licence, so no lock on the title; stored ones start, a 35,000-file game
-included; Kraken ones install but do not start yet); a paused
+licence, so no lock on the title; stored ones start, a 35,000-file game included, and with **Install…** a 125 GB game of
+286,000 files; Kraken ones install but do not start yet); a paused
 conversion carries on after the engine is updated; the engine updates
 itself from a release (loaded through Payload Manager); the console app
-starts from ShadowMount+, starts and restarts the engine, and drives a
-conversion on a paired PC; a package converted from an SMB share; a game
+starts from ShadowMount+, starts and restarts the engine, and drives a conversion on a paired PC (installed from its own package, it
+starts too); a package converted from an SMB share; a game
 in zstd packs (a 160 GB package packed at level 5 by a PC engine into a
 96 GB exFAT written to the console) starts with ampr-emu-ng.
 PS4 games converted from their packages start from images through
@@ -35,8 +35,7 @@ ShadowMount+ 1.7beta8 (it shows "Trophy registration failed" for them: a
 ShadowMount+ issue, [#97](https://github.com/drakmor/ShadowMountPlus/issues/97)).
 **Not yet:** NFS, WebDAV, SMB encryption, FTPS and HTTPS from a console,
 and real NAS boxes and Windows shares (all of them were checked on a PC
-against Samba, rclone, WsgiDAV and pyftpdlib); starting a game installed
-from an Alembic package (installs were tried, starting it was not); a PS4
+against Samba, rclone, WsgiDAV and pyftpdlib); a PS4
 package Alembic built; PS4 updates (patch packages) and DLC. LZ4 asset packs work for some games and not for
 others.
 
@@ -111,6 +110,9 @@ and the app mark each game with a **PS5** (white) or **PS4** (black) pill.
   A package leaves out an emulator the game carries (and unpacks its LZ4
   or zstd packs): installed, a game uses the console's own APR. **Keep the
   AMPR emulator** in Convert (`--keep-ampr-emu` on a PC) keeps them.
+  A PS5 package also leaves out an Unreal game's `saved/` folders (next to
+  its `content/`), which the game writes as it runs: installed, where nothing
+  can be written, the game would hang at its splash screen deleting them.
 - **Fake-signing:** a PS5 game whose executables are plain (unsigned) ELF
   files never starts. Conversions turn them into fake-signed SELFs on the
   way, and Convert says so beforehand: for an image or folder
@@ -144,7 +146,8 @@ The app and the page show the same things and work the same way.
 3. **As a package** (experimental), on a console that installs fake
    packages: install `alembic-app-<version>.pkg` from the releases like any
    game (with Alembic's own **Install**, for example). Its updates replace the
-   image, not an installed package: install the new package by hand.
+   image, not an installed package: install the new package by hand. Tried on a console: it installs and
+   starts.
 
 Start it. When no engine answers, it sends its own to the ELF loader on port
 9021 (an app without one downloads the engine of its own version from the

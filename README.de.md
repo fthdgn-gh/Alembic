@@ -26,13 +26,14 @@ Paketen laufen über ShadowMount+; Spiele, die den AMPR-Emulator brauchen,
 starten, sobald er hinzugefügt ist; Konsole und PC koppeln sich und wandeln
 füreinander um; **Installieren** übergibt ein Debug-Paket an den Installer der
 Konsole, auch Pakete, die Alembic aus einem Dump oder Image erstellt (mit einer erzeugten
-Debug-Lizenz, also ohne Schloss am Titel; unkomprimierte starten, auch ein
-Spiel mit 35.000 Dateien; Kraken-Pakete lassen sich installieren, starten
+Debug-Lizenz, also ohne Schloss am Titel; unkomprimierte starten, auch ein Spiel mit 35.000 Dateien und, mit **Installieren…**, ein
+125-GB-Spiel mit 286.000 Dateien; Kraken-Pakete lassen sich installieren, starten
 aber noch nicht); eine
 pausierte Umwandlung geht nach einem Update der Engine weiter; die Engine
 aktualisiert sich selbst aus einem Release (geladen über Payload Manager); die
 Konsolen-App startet aus ShadowMount+, startet die Engine und startet sie neu
-und steuert eine Umwandlung auf einem gekoppelten PC; ein Paket wurde von einer
+und steuert eine Umwandlung auf einem gekoppelten PC (aus ihrem eigenen
+Paket installiert, startet sie ebenfalls); ein Paket wurde von einer
 SMB-Freigabe umgewandelt; ein Spiel in zstd-Paketen (ein 160-GB-Paket, von
 einer PC-Engine mit Stufe 5 in ein 96-GB-exFAT gepackt, das auf die Konsole
 geschrieben wurde) startet mit ampr-emu-ng.
@@ -42,9 +43,7 @@ Problem von ShadowMount+,
 [#97](https://github.com/drakmor/ShadowMountPlus/issues/97)).
 **Noch nicht:** NFS, WebDAV, SMB-Verschlüsselung, FTPS und HTTPS von einer
 Konsole aus sowie echte NAS-Geräte und Windows-Freigaben (alle wurden auf einem
-PC gegen Samba, rclone, WsgiDAV und pyftpdlib geprüft); das Starten eines aus
-einem Alembic-Paket installierten Spiels (installiert wurde, gestartet noch
-nicht); ein von Alembic erstelltes PS4-Paket; PS4-Updates (Patch-Pakete) und
+PC gegen Samba, rclone, WsgiDAV und pyftpdlib geprüft); ein von Alembic erstelltes PS4-Paket; PS4-Updates (Patch-Pakete) und
 DLC. LZ4-Asset-Pakete funktionieren bei manchen Spielen und bei anderen nicht.
 
 ## Was es kann
@@ -123,6 +122,10 @@ mit einer Plakette **PS5** (weiß) oder **PS4** (schwarz).
   seine LZ4- oder zstd-Packs): installiert nutzt ein Spiel den APR der
   Konsole. **AMPR-Emulator behalten** in Umwandeln (`--keep-ampr-emu` am PC)
   behält sie.
+  Ein PS5-Paket lässt außerdem die `saved/`-Ordner eines Unreal-Spiels (neben
+  seinem `content/`) weg, die das Spiel beim Laufen schreibt: Installiert, wo
+  nichts geschrieben werden kann, bliebe das Spiel beim Löschen auf seinem
+  Startbildschirm hängen.
 - **Fake-Signierung:** Ein PS5-Spiel, dessen ausführbare Dateien einfache
   (unsignierte) ELF-Dateien sind, startet nie. Umwandlungen machen daraus
   unterwegs fake-signierte SELFs, und Umwandeln sagt das vorher: bei einem
@@ -161,7 +164,8 @@ dasselbe und funktionieren gleich.
    installiert: Installiere `alembic-app-<version>.pkg` aus den Releases wie
    jedes Spiel (zum Beispiel mit **Installieren** in Alembic selbst). Seine
    Updates ersetzen das Image, nicht ein installiertes Paket: Installiere das
-   neue Paket von Hand.
+   neue Paket von Hand. Auf einer Konsole ausprobiert: Es installiert sich und
+   startet.
 
 Starte sie. Wenn keine Engine antwortet, sendet sie ihre eigene an den
 ELF-Loader auf Port 9021 (eine App ohne eigene Engine lädt zuerst die Engine

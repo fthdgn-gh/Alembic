@@ -26,11 +26,13 @@ l'émulateur AMPR démarrent une fois celui-ci ajouté ; la console et un PC
 s'associent et convertissent l'un pour l'autre ; **Installer** confie un paquet
 debug à l'installateur de la console, y compris les paquets qu'Alembic crée à partir d'un dump ou d'une image (avec une licence
 debug générée, donc sans verrou sur le titre ; les paquets stockés démarrent,
-y compris un jeu de 35 000 fichiers ; les paquets Kraken s'installent mais ne
+y compris un jeu de 35 000 fichiers et, avec **Installer…**, un jeu de
+125 Go et 286 000 fichiers ; les paquets Kraken s'installent mais ne
 démarrent pas encore) ; une conversion en pause reprend après une mise à jour du
 moteur ; le moteur se met à jour lui-même à partir d'une version publiée (chargé
 via Payload Manager) ; l'application console démarre depuis ShadowMount+,
-démarre et redémarre le moteur, et pilote une conversion sur un PC associé ; un
+démarre et redémarre le moteur, et pilote une conversion sur un PC associé (installée depuis son propre
+paquet, elle démarre aussi) ; un
 paquet converti depuis un partage SMB ; un jeu en paquets zstd (un paquet de
 160 Go empaqueté au niveau 5 par un moteur sur PC en un exFAT de 96 Go écrit
 sur la console) démarre avec ampr-emu-ng.
@@ -39,9 +41,7 @@ ShadowMount+ 1.7beta8 (il affiche « Trophy registration failed » pour eux : un
 problème de ShadowMount+, [#97](https://github.com/drakmor/ShadowMountPlus/issues/97)).
 **Pas encore :** NFS, WebDAV, le chiffrement SMB, FTPS et HTTPS depuis une
 console, ainsi que de vrais boîtiers NAS et des partages Windows (tous ont été
-vérifiés sur un PC face à Samba, rclone, WsgiDAV et pyftpdlib) ; le lancement
-d'un jeu installé depuis un paquet Alembic (l'installation a été essayée, le
-lancement non) ; un paquet PS4 créé par Alembic ; les mises à jour PS4 (paquets
+vérifiés sur un PC face à Samba, rclone, WsgiDAV et pyftpdlib) ; un paquet PS4 créé par Alembic ; les mises à jour PS4 (paquets
 de patch) et les DLC. Les paquets de ressources LZ4 fonctionnent pour certains
 jeux et pas pour d'autres.
 
@@ -122,6 +122,10 @@ ou **PS4** (noire).
   Un paquet retire l'émulateur que le jeu contient (et dépaquette ses packs
   LZ4 ou zstd) : installé, un jeu utilise l'APR de la console. **Garder
   l'émulateur AMPR** dans Convertir (`--keep-ampr-emu` sur PC) les garde.
+  Un paquet PS5 retire aussi les dossiers `saved/` d'un jeu Unreal (à côté de
+  son `content/`), que le jeu écrit pendant qu'il tourne : installé, là où
+  rien ne peut être écrit, le jeu resterait bloqué sur son écran de démarrage
+  en essayant de les supprimer.
 - **Fausse signature :** un jeu PS5 dont les exécutables sont de simples
   fichiers ELF (non signés) ne démarre jamais. Les conversions les
   transforment au passage en SELF à fausse signature, et Convertir le signale
@@ -160,7 +164,8 @@ page affichent les mêmes choses et fonctionnent de la même façon.
    paquets factices : installez `alembic-app-<version>.pkg` depuis les versions
    publiées comme n'importe quel jeu (par exemple avec **Installer** d'Alembic
    lui-même). Ses mises à jour remplacent l'image, pas un paquet installé :
-   installez le nouveau paquet à la main.
+   installez le nouveau paquet à la main. Essayé sur une console : il
+   s'installe et démarre.
 
 Lancez-la. Si aucun moteur ne répond, elle envoie le sien au chargeur ELF sur
 le port 9021 (une application qui n'en contient pas télécharge d'abord le

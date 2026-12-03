@@ -2,7 +2,7 @@
 
 Chronological log below; **read "Where we are" and "Next session" first.**
 
-## Where we are (2026-12-01, release 0.8.0)
+## Where we are (2026-12-03, release 0.8.0)
 
 ### What works
 
@@ -5386,6 +5386,14 @@ From a user's issue: four changes, each in the page and the app.
   smaller than job 286's (the 3 files: two crashreportclient.ini, one
   manifest.ini). **The 125 GB / 286,000-file game starts from an Alembic
   package.**
+- **Then (same day):** two more images installed with the fix and started
+  (a 39 GB one, 13 min; a 132 GB one, 27.5 min, the biggest yet: planning
+  11 min, slow at first over the small files then near 300 MB/s, hashing
+  7.5, the installer 9). The app's own `.pkg` (built with the three key
+  files, uploaded by FTP, installed with Alembic's Install) installs and
+  starts on the console, with no `about/right.sprx`.
+- **Selecting a game** (6d72ea8): the game, then Install and Convert as
+  tiles (page GameSheet, app GameOverlay), no longer the ⋯ list's look.
 
 ## Next session
 

@@ -27,12 +27,13 @@ emulador AMPR arrancan una vez añadido; la consola y un PC se emparejan y
 convierten el uno para el otro; **Instalar** pasa un paquete debug al
 instalador de la consola, incluidos los paquetes que Alembic crea a partir de un volcado o de una imagen (con una
 licencia debug generada, así que el título no muestra candado; los que van sin
-comprimir arrancan, también un juego de 35.000 archivos; los Kraken se
+comprimir arrancan, también un juego de 35.000 archivos y, con **Instalar…**, uno de 125 GB
+y 286.000 archivos; los Kraken se
 instalan pero aún no arrancan); una conversión en pausa continúa después de
 actualizar el motor; el motor se actualiza solo a partir de una versión
 publicada (cargado con Payload Manager); la aplicación de la consola arranca
-desde ShadowMount+, inicia y reinicia el motor y maneja una conversión en un
-PC emparejado; un paquete convertido desde un recurso compartido SMB; un juego
+desde ShadowMount+, inicia y reinicia el motor y maneja una conversión en un PC emparejado (instalada desde su propio
+paquete, también arranca); un paquete convertido desde un recurso compartido SMB; un juego
 en paquetes zstd (un paquete de 160 GB empaquetado a nivel 5 por un motor de PC
 en un exFAT de 96 GB escrito en la consola) arranca con ampr-emu-ng.
 Los juegos de PS4 convertidos a partir de sus paquetes arrancan desde imágenes
@@ -40,8 +41,7 @@ con ShadowMount+ 1.7beta8 (muestra "Trophy registration failed" con ellos: un
 problema de ShadowMount+, [#97](https://github.com/drakmor/ShadowMountPlus/issues/97)).
 **Aún no:** NFS, WebDAV, cifrado SMB, FTPS y HTTPS desde una consola, ni NAS
 reales ni carpetas compartidas de Windows (todo ello se comprobó en un PC con
-Samba, rclone, WsgiDAV y pyftpdlib); arrancar un juego instalado desde un
-paquete de Alembic (se probó la instalación, no el arranque); un paquete de PS4
+Samba, rclone, WsgiDAV y pyftpdlib); un paquete de PS4
 creado por Alembic; actualizaciones de PS4 (paquetes de parche) y DLC. Los
 paquetes de recursos LZ4 funcionan con algunos juegos y con otros no.
 
@@ -122,6 +122,10 @@ cada juego con una etiqueta **PS5** (blanca) o **PS4** (negra).
   paquetes LZ4 o zstd): instalado, un juego usa el APR propio de la consola.
   **Conservar el emulador AMPR** en Convertir (`--keep-ampr-emu` en un PC)
   los conserva.
+  Un paquete de PS5 también omite las carpetas `saved/` de un juego Unreal
+  (junto a su `content/`), que el juego escribe mientras se ejecuta:
+  instalado, donde no se puede escribir nada, el juego se quedaría en su
+  pantalla de inicio al intentar borrarlas.
 - **Firma falsa:** un juego de PS5 cuyos ejecutables son ELF simples (sin
   firmar) nunca arranca. Las conversiones los transforman por el camino en
   SELF con firma falsa, y Convertir lo avisa antes: para una imagen o carpeta,
@@ -160,7 +164,7 @@ formas:
    falsos: instala `alembic-app-<version>.pkg` de las versiones publicadas
    como cualquier juego (por ejemplo con **Instalar** del propio Alembic). Sus
    actualizaciones sustituyen la imagen, no un paquete instalado: instala el
-   paquete nuevo a mano.
+   paquete nuevo a mano. Probado en una consola: se instala y arranca.
 
 Ábrela. Si no responde ningún motor, envía el suyo al cargador ELF en el
 puerto 9021 (una aplicación que no lo lleva descarga antes el motor de su misma

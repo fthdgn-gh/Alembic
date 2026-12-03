@@ -26,11 +26,13 @@ elindulnak, miután hozzáadtuk; a konzol és egy PC párosodnak, és egymásnak
 alakítanak át; a **Telepítés** átadja a debug csomagot a konzol
 telepítőjének, beleértve az Alembic által dumpból vagy image-ből készített csomagokat is (generált
 debug licenccel, így a címre nem kerül zárolás; a tárolt csomagok elindulnak,
-egy 35 000 fájlos játék is; a Kraken csomagok telepíthetők, de még nem
+egy 35 000 fájlos játék is, és a **Telepítés…** paranccsal egy 125 GB-os,
+286 000 fájlos játék is; a Kraken csomagok telepíthetők, de még nem
 indulnak el); a szüneteltetett átalakítás a motor frissítése után folytatódik;
 a motor egy kiadásból frissíti önmagát (Payload Manageren keresztül
 betöltve); a konzolos alkalmazás elindul a ShadowMount+-ból, elindítja és
-újraindítja a motort, és átalakítást vezérel egy párosított PC-n; egy
+újraindítja a motort, és átalakítást vezérel egy párosított PC-n (a saját csomagjából telepítve
+is elindul); egy
 SMB-megosztásról átalakított csomag; egy zstd-csomagokba tömörített játék
 (egy 160 GB-os csomag, amelyet egy PC-s motor 5-ös szinten csomagolt egy
 96 GB-os, a konzolra írt exFAT-ba) elindul az ampr-emu-ng-vel.
@@ -40,8 +42,7 @@ mutat: ez a ShadowMount+ hibája,
 [#97](https://github.com/drakmor/ShadowMountPlus/issues/97)).
 **Még nem:** NFS, WebDAV, SMB-titkosítás, FTPS és HTTPS konzolról, valamint
 valódi NAS-eszközök és Windows-megosztások (mindegyiket PC-n ellenőriztük
-Samba, rclone, WsgiDAV és pyftpdlib ellen); Alembic-csomagból telepített
-játék elindítása (a telepítést kipróbáltuk, az indítást nem); Alembic által
+Samba, rclone, WsgiDAV és pyftpdlib ellen); Alembic által
 készített PS4-csomag; PS4-frissítések (patch csomagok) és DLC-k. Az LZ4
 asset csomagok egyes játékoknál működnek, másoknál nem.
 
@@ -125,6 +126,9 @@ PS4 fake PKG. Az oldal és az alkalmazás minden játékot **PS5** (fehér) vagy
   zstd-csomagjait): telepítve a játék a konzol saját APR-jét használja. Az
   Átalakítás **AMPR-emulátor megtartása** kapcsolója (PC-n
   `--keep-ampr-emu`) megtartja őket.
+  A PS5-csomag kihagyja egy Unreal-játék `saved/` mappáit is (a `content/`
+  mellett), amelyeket a játék futás közben ír: telepítve, ahol semmi sem
+  írható, a játék a törlésükön akadna el a nyitóképernyőn.
 - **Fake aláírás:** az a PS5-játék, amelynek a futtatható fájljai sima
   (aláíratlan) ELF-ek, sosem indul el. Az átalakítás közben ezek fake
   aláírású SELF-ekké válnak, és az Átalakítás ezt előre jelzi: image vagy
@@ -162,7 +166,7 @@ amelyet a Média lapra tesz) vagy bármely böngészőben a hálózatodon a
    csomagokat: telepítsd az `alembic-app-<version>.pkg` fájlt a kiadások közül,
    mint bármely játékot (például magának az Alembicnek a **Telepítés**
    parancsával). A frissítései az image-et cserélik, nem a telepített
-   csomagot: az új csomagot kézzel telepítsd.
+   csomagot: az új csomagot kézzel telepítsd. Konzolon kipróbálva: települ és elindul.
 
 Indítsd el. Ha egyik motor sem válaszol, elküldi a sajátját az ELF-betöltőnek
 a 9021-es porton (a motor nélküli alkalmazás előbb letölti a saját

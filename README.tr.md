@@ -26,12 +26,13 @@ FFPFSC imajları ShadowMount+ ile çalışıyor; AMPR öykünücüsü gereken oy
 yapıyor; **Kur**, bir debug paketini konsolun yükleyicisine veriyor, buna
 Alembic'in bir dökümden ya da imajdan oluşturduğu paketler de dahil
 (oluşturulan bir debug lisansıyla, yani oyunda kilit yok; stored paketler
-açılıyor, 35.000 dosyalı bir oyun da; Kraken paketleri kuruluyor ama henüz
+açılıyor, 35.000 dosyalı bir oyun da, **Kur…** ile 286.000 dosyalı 125 GB'lık bir
+oyun da; Kraken paketleri kuruluyor ama henüz
 açılmıyor); duraklatılmış bir
 dönüştürme motor güncellendikten sonra devam ediyor; motor kendini bir
 sürümden güncelliyor (Payload Manager ile yüklenmiş hâlde); konsol uygulaması
 ShadowMount+'tan açılıyor, motoru başlatıp yeniden başlatıyor ve eşleştirilmiş
-bir PC'de dönüştürme yönetiyor; bir SMB paylaşımından dönüştürülen bir paket;
+bir PC'de dönüştürme yönetiyor (kendi paketinden kurulunca da açılıyor); bir SMB paylaşımından dönüştürülen bir paket;
 zstd paketlerindeki bir oyun (160 GB'lık bir paket, bir PC motoru tarafından
 5. seviyede paketlenip konsola yazılan 96 GB'lık bir exFAT'a dönüştürüldü)
 ampr-emu-ng ile açılıyor. Paketlerinden dönüştürülen PS4 oyunları
@@ -40,8 +41,7 @@ registration failed" gösteriyor: bir ShadowMount+ sorunu,
 [#97](https://github.com/drakmor/ShadowMountPlus/issues/97)).
 **Henüz denenmeyenler:** konsoldan NFS, WebDAV, SMB şifrelemesi, FTPS ve
 HTTPS, ayrıca gerçek NAS cihazları ve Windows paylaşımları (hepsi bir PC'de
-Samba, rclone, WsgiDAV ve pyftpdlib'e karşı denendi); Alembic paketinden
-kurulan bir oyunu açmak (kurulum denendi, açmak denenmedi); Alembic'in
+Samba, rclone, WsgiDAV ve pyftpdlib'e karşı denendi); Alembic'in
 oluşturduğu bir PS4 paketi; PS4 güncellemeleri (yama paketleri) ve DLC. LZ4
 varlık paketleri bazı oyunlarda çalışıyor, bazılarında çalışmıyor.
 
@@ -121,6 +121,10 @@ işaretler.
   Paket, oyunda bulunan öykünücüyü çıkarır (LZ4 ya da zstd paketlerini de
   açar): kurulu bir oyun konsolun kendi APR'sini kullanır. Dönüştür'deki
   **AMPR öykünücüsünü tut** (PC'de `--keep-ampr-emu`) onları tutar.
+  Bir PS5 paketi, bir Unreal oyununun (`content/` klasörünün yanındaki)
+  `saved/` klasörlerini de dışarıda bırakır; oyun bunları çalışırken yazar:
+  hiçbir şeyin yazılamadığı kurulu oyunda, oyun bunları silmeye çalışırken
+  açılış ekranında takılı kalırdı.
 - **Sahte imzalama:** çalıştırılabilir dosyaları düz (imzasız) ELF olan bir
   PS5 oyunu hiç açılmaz. Dönüştürmeler bunları yol üzerinde sahte imzalı
   SELF'lere çevirir ve Dönüştür bunu önceden söyler: imaj ya da klasör için
@@ -157,7 +161,7 @@ ve aynı şekilde çalışır.
 3. **Paket olarak** (deneysel), sahte paketleri kurabilen bir konsolda:
    sürümlerden `alembic-app-<version>.pkg` dosyasını herhangi bir oyun gibi
    kurun (örneğin Alembic'in kendi **Kur** komutuyla). Güncellemeleri kurulu
-   paketi değil imajı değiştirir: yeni paketi elle kurun.
+   paketi değil imajı değiştirir: yeni paketi elle kurun. Konsolda denendi: kuruluyor ve açılıyor.
 
 Uygulamayı açın. Yanıt veren bir motor yoksa kendi motorunu 9021 numaralı
 porttaki ELF yükleyicisine gönderir (motoru olmayan bir uygulama, önce kendi
