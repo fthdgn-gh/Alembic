@@ -30,7 +30,59 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-latest]
+        os: [ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      # The runner image usually has it: refresh the package lists only when not.
+      - name: Install zlib (Linux)
+        if: runner.os == 'Linux'
+        run: dpkg -s zlib1g-dev >/dev/null 2>&1 || (sudo apt-get update && sudo apt-get install -y zlib1g-dev)
+      # Compiled objects are kept between runs (ccache, pinned to v1.2.24's commit).
+      - uses: hendrikmuhs/ccache-action@f09c25b45002a07be2955cbe52e8cee55643f89d
+        with:
+          key: pc-${{ matrix.os }}
+          max-size: 500M
+      # The engine's web page is built with Node (src/engine/web/build.mjs).
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: src/engine/web/package-lock.json
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+      - name: Build
+        run: cmake --build build -j 4
+      # The page's TypeScript (the build itself only strips the types).
+      - name: Check the web page's types
+        if: runner.os == 'Linux'
+        run: cd src/engine/web && npx tsc --noEmit
+      # -v names each test as it starts, so one that hangs shows in the log.
+      - name: Unit tests
+        run: ./build/alembic_tests -v
+        timeout-minutes: 10
+      # A tarball keeps the executable bits (zipped artifacts drop them).
+      - name: Package
+        run: |
+          os=$(echo "${{ runner.os }}" | tr '[:upper:]' '[:lower:]'); arch=$(echo "${{ runner.arch }}" | tr '[:upper:]' '[:lower:]')
+          echo "PLATFORM=$os-$arch" >> "$GITHUB_ENV"
+          tar -czf "alembic-$os-$arch.tar.gz" -C build alembic alembic-engine
+      # Unzipped (archive: false): the artifact is the file, named after it.
+      - name: Upload the command-line tool and the engine
+        uses: actions/upload-artifact@v7
+        with:
+          path: alembic-${{ env.PLATFORM }}.tar.gz
+          archive: false
+          if-no-files-found: error
+
+  # macOS: optional. Its runners are often queued for a long time, so nothing
+  # waits for it: the release takes its archive only when it is done by then.
+  pc-macos:
+    name: PC (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -317,7 +369,9 @@ jobs:
         with:
           name: alembic-linux-x64.tar.gz
           path: artifacts
+      # Optional (pc-macos): only when that build finished in time.
       - uses: actions/download-artifact@v8
+        continue-on-error: true
         with:
           name: alembic-macos-arm64.tar.gz
           path: artifacts
@@ -377,6 +431,7 @@ jobs:
           # .tar.gz for Linux and macOS (it keeps the executable bits), .zip for Windows.
           packages=()
           for platform in linux-x64 macos-arm64 windows-x64; do
+            [[ -d "dist/$name/$platform" ]] || { echo "no $platform build: left out"; continue; }
             pkg="$name-$platform"
             mkdir -p "dist/pkg/$pkg"
             cp -p "dist/$name/$platform/"* "dist/pkg/$pkg/"
