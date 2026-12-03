@@ -18,3 +18,20 @@
 .menu-list button.danger:focus { background: var(--bad); color: #fff; }
 .menu-list button small { display: block; font-size: .8rem; color: var(--muted); }
 .menu-list button:focus small { color: rgba(255,255,255,.8); }
+
+/* Selecting a game (actions.tsx openGame): the game, then its actions as tiles. */
+.game-sheet { max-width: 40rem; padding: 1.4rem 1.5rem 1.5rem; }
+.gs-head { display: flex; align-items: center; margin-bottom: 1.2rem; }
+.gs-head .ico { width: 4.4rem; height: 4.4rem; margin-right: 1rem; }
+.gs-title { min-width: 0; flex: 1 1 auto; }
+.gs-title b { display: block; font-size: 1.3rem; line-height: 1.3; }
+.gs-title .muted { margin-top: .2rem; }
+.gs-acts { display: grid; grid-template-columns: 1fr 1fr; grid-gap: .75rem; }
+.gs-acts.three { grid-template-columns: 1fr 1fr 1fr; }
+.gs-act { display: flex; flex-direction: column; align-items: flex-start; text-align: left; background: #121825; border: 1px solid var(--line2); border-radius: .9rem; padding: 1.1rem 1.1rem 1rem; min-height: 9.5rem; }
+.gs-act .gs-ic { width: 2.6rem; height: 2.6rem; border-radius: .7rem; background: rgba(111,147,255,.14); color: #8fb0ff; display: flex; align-items: center; justify-content: center; margin-bottom: .8rem; }
+.gs-act .gs-ic svg { width: 1.5rem; height: 1.5rem; }
+.gs-act b { font-size: 1.1rem; }
+.gs-act small { font-size: .8rem; color: var(--muted); margin-top: .25rem; line-height: 1.35; }
+.gs-act:focus { border-color: var(--accent); background: rgba(111,147,255,.12); box-shadow: inset 0 0 0 1px var(--accent); }
+.gs-act:focus .gs-ic { background: var(--accent); color: #fff; }

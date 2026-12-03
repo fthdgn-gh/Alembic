@@ -112,6 +112,85 @@ std::vector<Choice> install_choices(App& app, const Entry& e) {
 
 } // namespace
 
+namespace {
+
+// Selecting a game (the page's GameSheet, actions.tsx): not the options list
+// but the game, then its actions as big tiles side by side.
+class GameOverlay : public Overlay {
+public:
+    Entry entry;
+    std::vector<Choice> items;
+    std::vector<draw::Icon> icons;
+    Sheet sheet;
+
+    void build(Ui& ui, App& app) override {
+        sheet.begin(ui, "", "", Sheet::Size::normal, false);
+        float y = sheet.content_top() + 0.2f * R;
+        const float x = sheet.x(), w = sheet.w();
+        // The game: its icon, title, platform and file name (.gs-head).
+        const Meta* m = app.meta(entry.path, entry.mtime, entry.size);
+        const Rect ic{x, y, 4.4f * R, 4.4f * R};
+        const std::string kind = entry.kind == "folder" && !entry.game ? "folder" : entry.game ? "game" : entry.kind;
+        static const std::map<std::string, std::string> labels = {
+            {"fpkg", "PKG"}, {"exfat", "EXFAT"}, {"ffpfsc", "FFPFSC"}, {"ffpkg", "FFPKG"}, {"ffpfs", "FFPFS"}};
+        const auto lab = labels.find(entry.kind);
+        draw::ico(ui, ic, kind, entry.game ? t("GAME") : lab != labels.end() ? lab->second : "",
+                  m && m->icon ? app.icon(entry.path, entry.mtime) : 0);
+        const float hx = ic.x + ic.w + 1.0f * R, hw = w - ic.w - 1.0f * R;
+        const bool titled = m && !m->title.empty();
+        draw::text_fit(ui, Face::semibold, titled ? m->title : entry.name, hx, draw::baseline(ic.cy() - 0.75f * R, 1.3f * R),
+                       1.3f * R, hw, style::text);
+        if (m) {
+            float ppx = draw::platform_pill(ui, m->platform, hx, ic.cy() + 0.85f * R);
+            if (ppx) ppx += 0.45f * R;
+            if (titled)
+                draw::text_fit(ui, Face::mono, entry.name, hx + ppx, draw::baseline(ic.cy() + 0.85f * R, 0.85f * R), 0.85f * R,
+                               hw - ppx, muted);
+        }
+        y += ic.h + 1.2f * R;
+        // The tiles (.gs-act): two or three to a row.
+        const std::size_t cols = items.size() > 2 ? 3 : 2;
+        const float gap = 0.75f * R, tw = (w - gap * static_cast<float>(cols - 1)) / static_cast<float>(cols);
+        const float pad = 1.1f * R, ls = 1.1f * R, ss = 0.8f * R;
+        for (std::size_t row = 0; row * cols < items.size(); ++row) {
+            float h = 9.5f * R;
+            for (std::size_t c = row * cols; c < std::min(items.size(), row * cols + cols); ++c)
+                h = std::max(h, pad + 2.6f * R + 0.8f * R + ls * 1.45f +
+                                    draw::paragraph_height(ui, Face::regular, items[c].sub, tw - 2.0f * pad, ss, ss * 1.35f) + pad);
+            for (std::size_t c = row * cols; c < std::min(items.size(), row * cols + cols); ++c) {
+                const Choice& it = items[c];
+                const Rect r{x + static_cast<float>(c - row * cols) * (tw + gap), y, tw, h};
+                const Id id = Id("game") / static_cast<std::int64_t>(c);
+                const bool f = ui.focused(id);
+                ui.list->bordered_rect(r, 0.9f * R, f ? accent.with_alpha(0.12f) : field, f ? 2.0f : 1.0f, f ? accent : line2);
+                const Rect badge{r.x + pad, r.y + pad, 2.6f * R, 2.6f * R};
+                ui.list->rounded_rect(badge, 0.7f * R, f ? accent : accent.with_alpha(0.14f));
+                draw::icon(ui, icons[c], {badge.x + 0.55f * R, badge.y + 0.55f * R, 1.5f * R, 1.5f * R},
+                           f ? Color{1, 1, 1, 1} : rgb(0x8fb0ff));
+                const float ty = badge.y + badge.h + 0.8f * R;
+                draw::text_fit(ui, Face::semibold, it.label, r.x + pad, draw::baseline(ty + ls * 0.725f, ls), ls, tw - 2.0f * pad,
+                               style::text);
+                if (!it.sub.empty())
+                    draw::paragraph(ui, Face::regular, it.sub, r.x + pad, ty + ls * 1.45f, tw - 2.0f * pad, ss, ss * 1.35f, muted);
+                if (ui.item(id, r, kNoRing | (c == 0 ? kAutofocus : 0u), 0.9f * R)) {
+                    auto act = it.act;
+                    app.close(this);
+                    if (act) act();
+                    return;
+                }
+            }
+            y += h + gap;
+        }
+        sheet.end_body(ui, y - gap + 0.3f * R);
+        sheet.end(ui);
+    }
+    std::vector<Hint> hints(App&) override {
+        return {{Glyph::dpad, t("Move")}, {Glyph::cross, t("Choose")}, {Glyph::circle, t("Cancel")}};
+    }
+};
+
+} // namespace
+
 void App::open_game(const Entry& e) {
     std::vector<Choice> items = install_choices(*this, e);
     if (items.empty()) return open_convert(e);
@@ -120,7 +199,12 @@ void App::open_game(const Entry& e) {
     c.sub = t("To FFPFSC, FFPKG, exFAT or a folder");
     c.act = [this, e] { open_convert(e); };
     items.push_back(std::move(c));
-    choose(*this, e.name, std::move(items));
+    auto o = std::make_unique<GameOverlay>();
+    o->entry = e;
+    o->icons.assign(items.size(), draw::Icon::install);
+    o->icons.back() = draw::Icon::convert;
+    o->items = std::move(items);
+    open(std::move(o));
 }
 
 void App::install_pkg(const Entry& e) {

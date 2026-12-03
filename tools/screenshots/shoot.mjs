@@ -56,6 +56,14 @@ await run(`__alembic.browse("/data/homebrew")`);
 await sleep(1500);
 await down(); await key("ArrowUp", "ArrowUp", 38);
 await shot("files");
+// 2a. Selecting that game: its Install and Convert tiles (not a README picture: `shoot.sh game`).
+if (ONLY === "game") {
+  await key("Enter", "Enter", 13);
+  await sleep(1200);
+  await shot("game");
+  await run(`__alembic.closeOverlay(null)`);
+  await sleep(500);
+}
 
 // 2b. Convert: a package on the paired PC, opened from Files, on its Review step.
 await run(`__alembic.browse(${JSON.stringify("/peer/6f3c9a1e24b74d0e8c51a7f2d9e0b318/D:/Games")})`);

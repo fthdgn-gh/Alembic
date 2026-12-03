@@ -17,7 +17,7 @@
   .row { grid-template-columns: 2.8rem minmax(0, 1fr) auto; }
   .row .sz { display: none; }
   .ico { width: 2.8rem; height: 2.8rem; }
-  .cv, .opts { grid-template-columns: minmax(0, 1fr); }
+  .cv, .opts, .gs-acts, .gs-acts.three { grid-template-columns: minmax(0, 1fr); }
   .hints { display: none; }
   #toasts { left: 1rem; right: 1rem; bottom: 1rem; }
   .overlay { padding: .75rem; }

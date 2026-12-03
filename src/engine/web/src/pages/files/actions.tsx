@@ -13,12 +13,15 @@ import { t, tMsg } from "../../lib/i18n";
 import { ask, choose } from "../../components/Dialogs";
 import type { ChoiceItem } from "../../components/Dialogs";
 import { toast } from "../../components/Toasts";
+import { openOverlay, closeOverlay } from "../../components/Overlay";
+import { EntryIco, ICONS, type IconName } from "../../components/Icons";
+import { PlatformPill } from "../../components/PlatformPill";
 import { openConvert } from "../../dialogs/ConvertDialog";
 import { openDest } from "../../dialogs/FolderPicker";
 import { getNeeds } from "../../dialogs/getNeeds";
 import { browse } from "./browse";
 import { installGames, installConsoles } from "./install";
-import { showTab } from "../../input/history";
+import { showTab, goBack } from "../../input/history";
 import { startSelecting, selectAll, selectableCount } from "../../state/selection";
 import { loadImages } from "../../state/images";
 import { updateAmpr } from "../images/ampr";
@@ -77,31 +80,58 @@ export async function openActions(e: Entry, lib?: ImageItem) {
 // that is never written (install.tsx; not a PS4 game, whose packages are only
 // written as files), on this console or, from a PC, on a paired one; a
 // package handed to the console's installer.
-function installChoices(e: Entry): { label: string; sub?: string; value: () => void }[] {
-  const out: { label: string; sub?: string; value: () => void }[] = [];
+interface GameAction { label: string; sub?: string; icon?: IconName; value: () => void }
+function installChoices(e: Entry): GameAction[] {
+  const out: GameAction[] = [];
   if (!isConvertible(e)) return out;
   const ps5 = !!info.value && info.value.platform === "ps5";
   const ps4 = (cachedMeta(e) || { platform: "" }).platform === "ps4";
   if (e.kind === "fpkg") {
-    if (ps5) out.push({ label: t("Install"), sub: t("Hand it to the console's installer"), value: () => installPkg(e) });
+    if (ps5) out.push({ label: t("Install"), sub: t("Hand it to the console's installer"), icon: "install", value: () => installPkg(e) });
     return out;
   }
   if (ps4) return out;
-  if (ps5) out.push({ label: t("Install…"), sub: t("Installs it as a package, without writing one"), value: () => installGames([e]) });
+  if (ps5) out.push({ label: t("Install…"), sub: t("Installs it as a package, without writing one"), icon: "install", value: () => installGames([e]) });
   if (!e.path.startsWith("/peer/"))
     for (const c of installConsoles())
-      out.push({ label: t("Install on {name}…", { name: c.name }), sub: t("Builds the package here while the console installs it"), value: () => installGames([e], c) });
+      out.push({ label: t("Install on {name}…", { name: c.name }), sub: t("Builds the package here while the console installs it"), icon: "install", value: () => installGames([e], c) });
   return out;
 }
 
 // Selecting a game: Install or Convert when it can be installed from here,
-// else Convert at once.
+// else Convert at once. Not the options list (⋯): the game, then its
+// actions as big tiles side by side (app: GameOverlay, actions.cpp).
 export async function openGame(e: Entry) {
   const items = installChoices(e);
   if (!items.length) return openConvert(e);
-  items.push({ label: t("Convert…"), sub: t("To FFPFSC, FFPKG, exFAT or a folder"), value: () => openConvert(e) });
-  const fn = await choose(e.name, items);
+  items.push({ label: t("Convert…"), sub: t("To FFPFSC, FFPKG, exFAT or a folder"), icon: "convert", value: () => openConvert(e) });
+  const fn = await openOverlay<() => void>(() => <GameSheet entry={e} items={items} />,
+    { hints: [["dpad", t("Move")], ["x", t("Choose")], ["o", t("Cancel"), goBack]] });
   if (fn) fn();
+}
+
+function GameSheet(props: { entry: Entry; items: GameAction[] }) {
+  const e = props.entry, m = cachedMeta(e);
+  return (
+    <div class="sheet game-sheet">
+      <div class="gs-head">
+        <EntryIco entry={e} meta={m} />
+        <div class="gs-title">
+          <b class="ellip">{m && m.title ? m.title : e.name}</b>
+          <div class="muted ellip"><PlatformPill meta={m} /><span class="mono">{m && m.title ? e.name : ""}</span></div>
+        </div>
+      </div>
+      <div class={"gs-acts" + (props.items.length > 2 ? " three" : "")}>
+        {props.items.map((it, i) => (
+          <button class="gs-act" data-autofocus={i === 0 ? "" : undefined} onClick={() => closeOverlay(it.value)}>
+            <span class="gs-ic">{ICONS[it.icon || "file"]()}</span>
+            <b>{it.label}</b>
+            {it.sub ? <small>{it.sub}</small> : null}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 export async function setPlace(path: string, add: boolean) {

@@ -231,6 +231,22 @@ void icon(Ui& ui, Icon kind, const Rect& box, Color c) {
         seg(l, box, 6, 12.5f, 10, 12.5f, sw, c);
         l.ring(box.x + 16 * k, box.y + 12.5f * k, 1.0f * k, sw * k, c);
         break;
+    case Icon::install:  // an arrow down into a tray
+        seg(l, box, 12, 3, 12, 15, sw, c);
+        seg(l, box, 7, 10, 12, 15, sw, c);
+        seg(l, box, 17, 10, 12, 15, sw, c);
+        seg(l, box, 4, 15, 4, 20, sw, c);
+        seg(l, box, 4, 20, 20, 20, sw, c);
+        seg(l, box, 20, 20, 20, 15, sw, c);
+        break;
+    case Icon::convert:  // two arrows, one each way
+        seg(l, box, 4, 8, 19, 8, sw, c);
+        seg(l, box, 15, 4, 19, 8, sw, c);
+        seg(l, box, 15, 12, 19, 8, sw, c);
+        seg(l, box, 20, 16, 5, 16, sw, c);
+        seg(l, box, 9, 12, 5, 16, sw, c);
+        seg(l, box, 9, 20, 5, 16, sw, c);
+        break;
     }
 }
 
