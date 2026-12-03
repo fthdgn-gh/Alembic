@@ -1221,6 +1221,16 @@ void report_streamed(JsonValue& r, const convert::Report& report, std::uint64_t 
         for (const std::string& p : report.ampr_removed) removed.push(p);
         r.set("ampr_removed", std::move(removed));
     }
+    if (!report.runtime_removed.empty()) {
+        JsonValue removed = JsonValue::array();
+        for (const std::string& p : report.runtime_removed) removed.push(p);
+        r.set("runtime_removed", std::move(removed));
+    }
+    if (!report.warnings.empty()) {
+        JsonValue warnings = r["warnings"].is_null() ? JsonValue::array() : r["warnings"];
+        for (const std::string& w : report.warnings) warnings.push(w);
+        r.set("warnings", std::move(warnings));
+    }
 }
 
 // An image or game folder installed as a package that is never a file: the
