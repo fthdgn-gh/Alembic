@@ -5225,6 +5225,24 @@ From a user's issue: four changes, each in the page and the app.
   game stays installed for it. The image is in `.refs/samples` for local
   rehearsals.
 
+### 2026-12-03: what a process is doing (`GET /api/process`)
+
+- For the game stuck at its splash screen: `GET /api/process?title=<ID>`
+  (or `?pid=N`; neither: the engine itself; `?list=1`: every process with
+  its title ID). Read-only, sysctl kern.proc only, nothing attaches:
+  the process record; each thread's name, state, wait message, lock, wait
+  channel, CPU and priority, with what its runtime and context switches
+  grew by over `?sample=<ms>` (default 1000; tells a thread blocked for
+  good from one polling); open files (paths, socket addresses); mapped
+  objects (neighbouring entries of a path merged); kernel stacks if the
+  kernel has them (probably refused). Each part carries its own error.
+  `?raw=1` adds the first records in hex: records are walked by their own
+  size, decoded with the SDK's FreeBSD 11 structs (`sdk_kinfo_proc_size`
+  against `kinfo_proc_size` in the reply). API only, like case_scan.
+- **To do on the console (owner):** check it on the engine itself first
+  (known thread names), then the stuck game, then the same game started
+  through ShadowMount+ at about the same time after launch, and compare.
+
 ## Next session
 
 **Settled (owner, 2026-10-22):**

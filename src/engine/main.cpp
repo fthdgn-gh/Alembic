@@ -658,6 +658,22 @@ private:
             if (auto it = r.query.find("mem"); it != r.query.end()) o.mem_cap_mb = std::strtoull(it->second.c_str(), nullptr, 10);
             return json(200, probe::run(o));
         }
+        // What a process is doing, read-only (platform::process_report):
+        // ?title=<ID> a running game, ?pid=N any process, neither this one;
+        // ?list=1 every process; ?sample=<ms> (default 1000); ?raw=1.
+        if (r.path == "/api/process" && r.method == "GET") {
+            platform::ProcessQuery q;
+            if (auto it = r.query.find("list"); it != r.query.end()) q.list = it->second != "0";
+            if (auto it = r.query.find("raw"); it != r.query.end()) q.raw = it->second != "0";
+            if (auto it = r.query.find("sample"); it != r.query.end()) q.sample_ms = std::atoi(it->second.c_str());
+            if (auto it = r.query.find("pid"); it != r.query.end()) q.pid = std::atoi(it->second.c_str());
+            if (auto it = r.query.find("title"); it != r.query.end()) {
+                q.pid = platform::game_process(it->second);
+                if (q.pid < 0) return error(501, "cannot list processes here");
+                if (q.pid == 0) return error(404, "no process runs that title");
+            }
+            return json(200, platform::process_report(q));
+        }
         if (r.path == "/api/probe/app" && r.method == "POST") {
             auto body = parse_json(r.body);
             if (!body.ok()) return error(400, "not JSON");

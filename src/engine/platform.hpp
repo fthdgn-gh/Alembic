@@ -4,6 +4,7 @@
 
 #include "alembic/result.hpp"
 #include "alembic/self_extract.hpp"
+#include "json_value.hpp"
 
 #include <cstdint>
 #include <functional>
@@ -31,6 +32,20 @@ int game_process(const std::string& title_id);
 // it stops watching when the returned object is destroyed. Null when it
 // cannot watch (a PC, or the system refused).
 std::shared_ptr<void> watch_process_exit(int pid, std::function<void()> on_exit);
+// What a process is doing, read-only (sysctl kern.proc, nothing attaches to
+// it): its record, every thread's state and what it waits on (wait message,
+// lock, wait channel) with how much each ran during `sample_ms`, its open
+// files, its mapped objects and, if the kernel offers them, kernel stacks.
+// Each part carries its own error. `pid` 0 is this process; `list` instead
+// lists every process (pid, name, title ID, state). `raw` adds the first
+// records as hex, for checking the struct layout. On a PC: {"error": ...}.
+struct ProcessQuery {
+    int pid = 0;
+    int sample_ms = 1000;
+    bool list = false;
+    bool raw = false;
+};
+JsonValue process_report(const ProcessQuery& query);
 // The icon notifications show from now on: the PNG is written to `path` (in
 // the state folder) for the console's notification service to read. Until
 // then, or when writing fails, they show the console's download icon. Does

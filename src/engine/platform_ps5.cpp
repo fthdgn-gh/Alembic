@@ -28,6 +28,11 @@
 #include <vector>
 #include <sys/stat.h>
 #include <sys/syscall.h>
+#include <sys/un.h>
+#include <sys/user.h>
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <memory>
 #include <unistd.h>
 
 #include <ps5/kernel.h>
@@ -222,6 +227,420 @@ std::shared_ptr<void> watch_process_exit(int pid, std::function<void()> on_exit)
     });
     return watch;
 }
+
+// ---- process_report: kern.proc, read-only ----
+namespace {
+
+constexpr int kMaxRecordTries = 5;
+
+// A kern.proc.* table into `out`: sized with room for what appears between
+// the two calls, retried while it grows.
+bool proc_table(int* mib, unsigned n, std::vector<std::uint8_t>& out, std::string* why) {
+    for (int attempt = 0; attempt < kMaxRecordTries; ++attempt) {
+        std::size_t size = 0;
+        if (sysctl(mib, n, nullptr, &size, nullptr, 0) != 0) {
+            *why = std::string("sysctl (size): ") + std::strerror(errno);
+            return false;
+        }
+        size += size / 4 + 16 * 1024;
+        out.assign(size, 0);
+        if (sysctl(mib, n, out.data(), &size, nullptr, 0) == 0) {
+            out.resize(size);
+            return true;
+        }
+        if (errno != ENOMEM) {
+            *why = std::string("sysctl: ") + std::strerror(errno);
+            return false;
+        }
+    }
+    *why = "sysctl: the table kept growing";
+    return false;
+}
+
+std::string hex(std::uint64_t v) {
+    char buf[24];
+    std::snprintf(buf, sizeof buf, "0x%llx", static_cast<unsigned long long>(v));
+    return buf;
+}
+
+std::string hex_bytes(const std::uint8_t* p, std::size_t n) {
+    static const char* digits = "0123456789abcdef";
+    std::string s;
+    s.reserve(n * 2);
+    for (std::size_t i = 0; i < n; ++i) {
+        s += digits[p[i] >> 4];
+        s += digits[p[i] & 15];
+    }
+    return s;
+}
+
+// A fixed char array that may lack its terminator.
+std::string cstr(const char* p, std::size_t max) { return std::string(p, strnlen(p, max)); }
+
+// Records that carry their size in their first int (kinfo_proc, kinfo_file,
+// kinfo_vmentry): each copied into a zeroed T, so a shorter record than the
+// SDK's struct reads as zeros past its end. Stops at a size that makes no sense.
+template <typename T, typename F>
+std::size_t each_record(const std::vector<std::uint8_t>& table, F&& f, std::string* why) {
+    std::size_t count = 0;
+    for (std::size_t at = 0; at + sizeof(int) <= table.size();) {
+        int record = 0;
+        std::memcpy(&record, table.data() + at, sizeof record);
+        if (record < static_cast<int>(2 * sizeof(int)) || at + static_cast<std::size_t>(record) > table.size()) {
+            *why = "record of " + std::to_string(record) + " bytes at " + std::to_string(at) + " of " +
+                   std::to_string(table.size());
+            break;
+        }
+        auto item = std::make_unique<T>();
+        std::memset(item.get(), 0, sizeof(T));
+        std::memcpy(item.get(), table.data() + at, std::min<std::size_t>(record, sizeof(T)));
+        f(*item, table.data() + at, static_cast<std::size_t>(record));
+        at += static_cast<std::size_t>(record);
+        ++count;
+    }
+    return count;
+}
+
+// ki_stat: sys/proc.h's SIDL..SLOCK (that header is the kernel's).
+const char* proc_state(char stat) {
+    switch (stat) {
+    case 1: return "idle";
+    case 2: return "run";
+    case 3: return "sleep";
+    case 4: return "stop";
+    case 5: return "zombie";
+    case 6: return "wait";
+    case 7: return "lock";
+    default: return "?";
+    }
+}
+
+std::string title_of(pid_t pid) {
+    if (!sceKernelGetAppInfo) return {};
+    AppInfo info{};
+    if (sceKernelGetAppInfo(pid, &info) != 0) return {};
+    return cstr(info.title_id, sizeof info.title_id);
+}
+
+std::int64_t usec(const struct timeval& tv) {
+    return static_cast<std::int64_t>(tv.tv_sec) * 1000000 + static_cast<std::int64_t>(tv.tv_usec);
+}
+
+JsonValue process_fields(const kinfo_proc& k) {
+    JsonValue v = JsonValue::object();
+    v.set("pid", static_cast<std::int64_t>(k.ki_pid));
+    v.set("ppid", static_cast<std::int64_t>(k.ki_ppid));
+    v.set("name", cstr(k.ki_comm, sizeof k.ki_comm));
+    v.set("title_id", title_of(k.ki_pid));
+    v.set("state", proc_state(k.ki_stat));
+    v.set("wmesg", cstr(k.ki_wmesg, sizeof k.ki_wmesg));
+    v.set("flags", hex(static_cast<std::uint32_t>(k.ki_flag)));
+    v.set("threads", static_cast<std::int64_t>(k.ki_numthreads));
+    v.set("jid", static_cast<std::int64_t>(k.ki_jid));
+    v.set("uid", static_cast<std::int64_t>(k.ki_uid));
+    v.set("vsize_mb", static_cast<std::int64_t>(k.ki_size >> 20));
+    v.set("rss_pages", static_cast<std::int64_t>(k.ki_rssize));
+    v.set("started", static_cast<std::int64_t>(k.ki_start.tv_sec));
+    v.set("runtime_us", static_cast<std::int64_t>(k.ki_runtime));
+    return v;
+}
+
+struct ThreadSample {
+    std::int64_t runtime = 0, nvcsw = 0, nivcsw = 0, utime = 0, stime = 0;
+};
+
+JsonValue thread_fields(const kinfo_proc& k) {
+    JsonValue t = JsonValue::object();
+    t.set("tid", static_cast<std::int64_t>(k.ki_tid));
+    t.set("name", cstr(k.ki_tdname, sizeof k.ki_tdname) + cstr(k.ki_moretdname, sizeof k.ki_moretdname));
+    t.set("state", proc_state(k.ki_stat));
+    t.set("wmesg", cstr(k.ki_wmesg, sizeof k.ki_wmesg));
+    if (k.ki_kiflag & KI_LOCKBLOCK) t.set("lock", cstr(k.ki_lockname, sizeof k.ki_lockname));
+    t.set("wchan", hex(reinterpret_cast<std::uintptr_t>(k.ki_wchan)));
+    t.set("tdflags", hex(static_cast<std::uint64_t>(k.ki_tdflags)));
+    t.set("kiflag", hex(static_cast<std::uint32_t>(k.ki_kiflag)));
+    t.set("pri", static_cast<std::int64_t>(k.ki_pri.pri_level));
+    t.set("pri_class", static_cast<std::int64_t>(k.ki_pri.pri_class));
+    t.set("oncpu", static_cast<std::int64_t>(k.ki_oncpu));
+    t.set("lastcpu", static_cast<std::int64_t>(k.ki_lastcpu));
+    t.set("runtime_us", static_cast<std::int64_t>(k.ki_runtime));
+    t.set("utime_us", usec(k.ki_rusage.ru_utime));
+    t.set("stime_us", usec(k.ki_rusage.ru_stime));
+    t.set("nvcsw", static_cast<std::int64_t>(k.ki_rusage.ru_nvcsw));
+    t.set("nivcsw", static_cast<std::int64_t>(k.ki_rusage.ru_nivcsw));
+    return t;
+}
+
+ThreadSample sample_of(const kinfo_proc& k) {
+    return {static_cast<std::int64_t>(k.ki_runtime), static_cast<std::int64_t>(k.ki_rusage.ru_nvcsw),
+            static_cast<std::int64_t>(k.ki_rusage.ru_nivcsw), usec(k.ki_rusage.ru_utime), usec(k.ki_rusage.ru_stime)};
+}
+
+std::string sockaddr_text(const sockaddr_storage& ss) {
+    char buf[INET6_ADDRSTRLEN + 16] = {};
+    if (ss.ss_family == AF_INET) {
+        const auto* a = reinterpret_cast<const sockaddr_in*>(&ss);
+        inet_ntop(AF_INET, &a->sin_addr, buf, sizeof buf);
+        return std::string(buf) + ":" + std::to_string(ntohs(a->sin_port));
+    }
+    if (ss.ss_family == AF_INET6) {
+        const auto* a = reinterpret_cast<const sockaddr_in6*>(&ss);
+        inet_ntop(AF_INET6, &a->sin6_addr, buf, sizeof buf);
+        return "[" + std::string(buf) + "]:" + std::to_string(ntohs(a->sin6_port));
+    }
+    if (ss.ss_family == AF_UNIX) {
+        const auto* a = reinterpret_cast<const sockaddr_un*>(&ss);
+        return "unix:" + cstr(a->sun_path, sizeof a->sun_path);
+    }
+    if (ss.ss_family == 0) return {};
+    return "family " + std::to_string(ss.ss_family);
+}
+
+const char* file_type(int t) {
+    switch (t) {
+    case KF_TYPE_VNODE: return "vnode";
+    case KF_TYPE_SOCKET: return "socket";
+    case KF_TYPE_PIPE: return "pipe";
+    case KF_TYPE_FIFO: return "fifo";
+    case KF_TYPE_KQUEUE: return "kqueue";
+    case KF_TYPE_CRYPTO: return "crypto";
+    case KF_TYPE_MQUEUE: return "mqueue";
+    case KF_TYPE_SHM: return "shm";
+    case KF_TYPE_SEM: return "sem";
+    case KF_TYPE_PTS: return "pts";
+    case KF_TYPE_PROCDESC: return "procdesc";
+    case KF_TYPE_DEV: return "dev";
+    default: return "other";
+    }
+}
+
+JsonValue files_part(int pid) {
+    JsonValue v = JsonValue::object();
+    int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_FILEDESC, pid};
+    std::vector<std::uint8_t> table;
+    std::string why;
+    if (!proc_table(mib, 4, table, &why)) {
+        v.set("error", why);
+        return v;
+    }
+    JsonValue list = JsonValue::array();
+    each_record<kinfo_file>(table, [&](const kinfo_file& f, const std::uint8_t*, std::size_t) {
+        JsonValue e = JsonValue::object();
+        e.set("fd", static_cast<std::int64_t>(f.kf_fd));
+        e.set("type", file_type(f.kf_type));
+        if (f.kf_path[0]) e.set("path", cstr(f.kf_path, sizeof f.kf_path));
+        e.set("flags", hex(static_cast<std::uint32_t>(f.kf_flags)));
+        if (f.kf_type == KF_TYPE_VNODE) e.set("offset", static_cast<std::int64_t>(f.kf_offset));
+        if (f.kf_type == KF_TYPE_SOCKET) {
+            e.set("domain", static_cast<std::int64_t>(f.kf_sock_domain));
+            e.set("sock_type", static_cast<std::int64_t>(f.kf_sock_type));
+            e.set("local", sockaddr_text(f.kf_sa_local));
+            e.set("peer", sockaddr_text(f.kf_sa_peer));
+        }
+        list.push(std::move(e));
+    }, &why);
+    v.set("files", std::move(list));
+    if (!why.empty()) v.set("error", why);
+    return v;
+}
+
+// Mapped objects: neighbouring entries of one path merged, anonymous ones
+// only counted.
+JsonValue vmmap_part(int pid) {
+    JsonValue v = JsonValue::object();
+    int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_VMMAP, pid};
+    std::vector<std::uint8_t> table;
+    std::string why;
+    if (!proc_table(mib, 4, table, &why)) {
+        v.set("error", why);
+        return v;
+    }
+    JsonValue list = JsonValue::array();
+    std::string last_path;
+    std::uint64_t start = 0, end = 0;
+    std::string prot;
+    std::int64_t anonymous = 0, entries = 0, resident = 0;
+    auto flush = [&] {
+        if (last_path.empty()) return;
+        JsonValue e = JsonValue::object();
+        e.set("path", last_path);
+        e.set("start", hex(start));
+        e.set("end", hex(end));
+        e.set("prot", prot);
+        list.push(std::move(e));
+        last_path.clear();
+    };
+    entries = static_cast<std::int64_t>(each_record<kinfo_vmentry>(table, [&](const kinfo_vmentry& e, const std::uint8_t*, std::size_t) {
+        resident += e.kve_resident;
+        std::string path = cstr(e.kve_path, sizeof e.kve_path);
+        if (path.empty()) {
+            ++anonymous;
+            return;
+        }
+        std::string p;
+        p += (e.kve_protection & KVME_PROT_READ) ? 'r' : '-';
+        p += (e.kve_protection & KVME_PROT_WRITE) ? 'w' : '-';
+        p += (e.kve_protection & KVME_PROT_EXEC) ? 'x' : '-';
+        if (path == last_path && e.kve_start == end) {
+            end = e.kve_end;
+            if (prot.find(p) == std::string::npos) prot += "," + p;
+            return;
+        }
+        flush();
+        last_path = path;
+        start = e.kve_start;
+        end = e.kve_end;
+        prot = p;
+    }, &why));
+    flush();
+    v.set("entries", entries);
+    v.set("anonymous", anonymous);
+    v.set("resident_pages", resident);
+    v.set("objects", std::move(list));
+    if (!why.empty()) v.set("error", why);
+    return v;
+}
+
+// Kernel stacks need the kernel's stack(9) support; most likely refused.
+JsonValue kstack_part(int pid) {
+    JsonValue v = JsonValue::object();
+    int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_KSTACK, pid};
+    std::vector<std::uint8_t> table;
+    std::string why;
+    if (!proc_table(mib, 4, table, &why)) {
+        v.set("error", why);
+        return v;
+    }
+    JsonValue list = JsonValue::array();
+    for (std::size_t at = 0; at + sizeof(kinfo_kstack) <= table.size(); at += sizeof(kinfo_kstack)) {
+        kinfo_kstack k;
+        std::memcpy(&k, table.data() + at, sizeof k);
+        JsonValue e = JsonValue::object();
+        e.set("tid", static_cast<std::int64_t>(k.kkst_tid));
+        e.set("state", static_cast<std::int64_t>(k.kkst_state));
+        e.set("trace", cstr(k.kkst_trace, sizeof k.kkst_trace));
+        list.push(std::move(e));
+    }
+    v.set("bytes", static_cast<std::int64_t>(table.size()));
+    v.set("stacks", std::move(list));
+    return v;
+}
+
+bool thread_table(int pid, std::vector<std::uint8_t>& table, std::string* why) {
+    int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PID | KERN_PROC_INC_THREAD, pid};
+    return proc_table(mib, 4, table, why);
+}
+
+JsonValue list_processes() {
+    JsonValue v = JsonValue::object();
+    int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PROC, 0};
+    std::vector<std::uint8_t> table;
+    std::string why;
+    if (!proc_table(mib, 4, table, &why)) {
+        v.set("error", why);
+        return v;
+    }
+    JsonValue list = JsonValue::array();
+    each_record<kinfo_proc>(table, [&](const kinfo_proc& k, const std::uint8_t*, std::size_t) {
+        JsonValue p = JsonValue::object();
+        p.set("pid", static_cast<std::int64_t>(k.ki_pid));
+        p.set("name", cstr(k.ki_comm, sizeof k.ki_comm));
+        p.set("title_id", title_of(k.ki_pid));
+        p.set("state", proc_state(k.ki_stat));
+        p.set("wmesg", cstr(k.ki_wmesg, sizeof k.ki_wmesg));
+        p.set("threads", static_cast<std::int64_t>(k.ki_numthreads));
+        list.push(std::move(p));
+    }, &why);
+    v.set("processes", std::move(list));
+    if (!why.empty()) v.set("error", why);
+    return v;
+}
+
+} // namespace
+
+JsonValue process_report(const ProcessQuery& q) {
+    if (q.list) return list_processes();
+    const int pid = q.pid > 0 ? q.pid : static_cast<int>(getpid());
+    JsonValue v = JsonValue::object();
+    v.set("pid", static_cast<std::int64_t>(pid));
+    v.set("self", pid == static_cast<int>(getpid()));
+    v.set("sdk_kinfo_proc_size", static_cast<std::int64_t>(sizeof(kinfo_proc)));
+
+    // The process record.
+    {
+        int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PID, pid};
+        std::vector<std::uint8_t> table;
+        std::string why;
+        if (!proc_table(mib, 4, table, &why)) {
+            v.set("process_error", why);
+        } else if (table.empty()) {
+            v.set("process_error", "no such process");
+        } else {
+            each_record<kinfo_proc>(table, [&](const kinfo_proc& k, const std::uint8_t* raw, std::size_t size) {
+                v.set("kinfo_proc_size", static_cast<std::int64_t>(size));
+                v.set("process", process_fields(k));
+                if (q.raw) v.set("process_raw", hex_bytes(raw, size));
+            }, &why);
+            if (!why.empty()) v.set("process_error", why);
+        }
+    }
+
+    // Threads, twice `sample_ms` apart: what grew in between ran.
+    {
+        std::vector<std::uint8_t> before, after;
+        std::string why;
+        if (!thread_table(pid, before, &why)) {
+            v.set("threads_error", why);
+        } else {
+            std::vector<std::pair<lwpid_t, ThreadSample>> first;
+            each_record<kinfo_proc>(before, [&](const kinfo_proc& k, const std::uint8_t*, std::size_t) {
+                first.emplace_back(k.ki_tid, sample_of(k));
+            }, &why);
+            const int ms = std::clamp(q.sample_ms, 0, 30000);
+            if (ms > 0) std::this_thread::sleep_for(std::chrono::milliseconds(ms));
+            if (!thread_table(pid, after, &why)) {
+                v.set("threads_error", why);
+                after = before;
+            }
+            JsonValue list = JsonValue::array();
+            bool raw_done = false;
+            each_record<kinfo_proc>(after, [&](const kinfo_proc& k, const std::uint8_t* raw, std::size_t size) {
+                JsonValue t = thread_fields(k);
+                const ThreadSample now = sample_of(k);
+                auto it = std::find_if(first.begin(), first.end(), [&](const auto& p) { return p.first == k.ki_tid; });
+                if (it == first.end()) {
+                    t.set("new", true);
+                } else {
+                    JsonValue d = JsonValue::object();
+                    d.set("runtime_us", now.runtime - it->second.runtime);
+                    d.set("utime_us", now.utime - it->second.utime);
+                    d.set("stime_us", now.stime - it->second.stime);
+                    d.set("nvcsw", now.nvcsw - it->second.nvcsw);
+                    d.set("nivcsw", now.nivcsw - it->second.nivcsw);
+                    t.set("during_sample", std::move(d));
+                    first.erase(it);
+                }
+                if (q.raw && !raw_done) {
+                    t.set("raw", hex_bytes(raw, size));
+                    raw_done = true;
+                }
+                list.push(std::move(t));
+            }, &why);
+            JsonValue gone = JsonValue::array();
+            for (const auto& p : first) gone.push(static_cast<std::int64_t>(p.first));
+            v.set("sample_ms", static_cast<std::int64_t>(ms));
+            v.set("threads", std::move(list));
+            v.set("threads_gone", std::move(gone));
+            if (!why.empty()) v.set("threads_error", why);
+        }
+    }
+
+    v.set("files", files_part(pid));
+    v.set("vmmap", vmmap_part(pid));
+    v.set("kstack", kstack_part(pid));
+    return v;
+}
+
 
 void keep_awake() {
     // At most once every 20 seconds.

@@ -76,6 +76,11 @@ void notify(const std::string& message) { std::fprintf(stderr, "[notify] %s\n", 
 void debug_notify(const std::string& message) { std::fprintf(stderr, "[debug notify] %s\n", message.c_str()); }
 int game_process(const std::string&) { return -1; }
 std::shared_ptr<void> watch_process_exit(int, std::function<void()>) { return nullptr; }
+JsonValue process_report(const ProcessQuery&) {
+    JsonValue v = JsonValue::object();
+    v.set("error", "only on the console");
+    return v;
+}
 void set_notification_icon(const std::string&, const std::uint8_t*, std::size_t) {}
 
 void keep_awake() {}
