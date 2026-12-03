@@ -5360,6 +5360,26 @@ From a user's issue: four changes, each in the page and the app.
 - Checked on SceDiscordDaemon: the same calls and libraries as the ptrace
   snapshot, stacks down into its eboot.bin, 0.5 s, nothing stopped.
 
+### 2026-12-03: **found**: the big game hangs in unlink() of a file UE4 wrote at run time
+
+- `?kthreads=` on the stuck game (all 43 threads; tids below the first
+  listed thread's too, hence the window on both sides): every thread idle
+  (`_umtx_op`, event flags, `kevent` in FAPREventQueueListener) except
+  **UE4 Main Thread, in syscall 10 (unlink)**, the same in both reads, its
+  argument `/app0/<project>/saved/config/crashreportclient/ue4cc-ps5-<id>/crashre...`,
+  called from deep in the game's eboot.bin (crash-report cleanup at start).
+- The image carries a runtime `saved/` tree: two
+  `saved/config/crashreportclient/ue4cc-ps5-<id>/crashreportclient.ini`
+  (107 bytes each), `saved/config/ps5/manifest.ini` (22 bytes) and an empty
+  `saved/imgui/`. UE writes Saved/ at run time; shipped builds have none. The
+  dump picked them up from a run on a writable image. Through ShadowMount+
+  (writable) the unlink succeeds; in a retail install there is no such file
+  (ENOENT at once); in our read-only package PFS the file exists and the
+  kernel never comes back from removing it (why it loops rather than
+  failing with EROFS is not known: Sony's PFS).
+- **Next:** package the game without those runtime files (the test: does
+  it start?), then decide the rule for package output.
+
 ## Next session
 
 **Settled (owner, 2026-10-22):**

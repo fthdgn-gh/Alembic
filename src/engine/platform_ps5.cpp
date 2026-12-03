@@ -1698,8 +1698,8 @@ JsonValue process_kthreads(int pid, int scan_bytes, int tid_window) {
     }
     if (pid <= 0) return v; // calibration only
 
-    // The threads: the process's first thread's tid (kern.proc), then every
-    // tid in a window above it the SDK finds in this process.
+    // The threads: every tid in a window around the process's first thread's
+    // (kern.proc) the SDK finds in this process.
     // (The console's record is 8 bytes longer than the SDK's: a table read.)
     int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PID, pid};
     std::vector<std::uint8_t> table;
@@ -1732,7 +1732,8 @@ JsonValue process_kthreads(int pid, int scan_bytes, int tid_window) {
     JsonValue threads = JsonValue::array();
     std::int64_t found = 0;
     const int window = std::clamp(tid_window, 1, 200000);
-    for (std::int64_t tid = kp.ki_tid; tid < kp.ki_tid + window && found < want; ++tid) {
+    // Threads can have lower tids than the first one listed: both sides.
+    for (std::int64_t tid = std::max<std::int64_t>(100000, kp.ki_tid - window); tid < kp.ki_tid + window && found < want; ++tid) {
         const std::uint64_t td = static_cast<std::uint64_t>(kernel_get_proc_thread(pid, static_cast<pid_t>(tid)));
         if (!kernel_pointer(td)) continue;
         ++found;
