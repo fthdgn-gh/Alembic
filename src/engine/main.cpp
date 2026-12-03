@@ -674,13 +674,18 @@ private:
                 if (q.pid < 0) return error(501, "cannot list processes here");
                 if (q.pid == 0) return error(404, "no process runs that title");
             }
-            // ?stacks=<bytes>: a ptrace snapshot instead (the process stops for it).
+            // ?stacks=<bytes>: a ptrace snapshot instead (the process stops for
+            // it). Experiments builds only: it attaches to any process.
+#ifdef ALEMBIC_EXPERIMENTS
             if (auto it = r.query.find("stacks"); it != r.query.end()) {
                 if (q.pid <= 0) return error(400, "stacks need ?title= or ?pid=");
                 int stop_ms = 30000;
                 if (auto w = r.query.find("stop_wait"); w != r.query.end()) stop_ms = std::atoi(w->second.c_str());
                 return json(200, platform::process_stacks(q.pid, std::atoi(it->second.c_str()), stop_ms));
             }
+#else
+            if (r.query.count("stacks")) return error(404, "stacks need an experiments build (ALEMBIC_EXPERIMENTS)");
+#endif
             return json(200, platform::process_report(q));
         }
         if (r.path == "/api/probe/app" && r.method == "POST") {

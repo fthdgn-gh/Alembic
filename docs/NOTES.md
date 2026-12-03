@@ -5271,6 +5271,8 @@ From a user's issue: four changes, each in the page and the app.
     `_umtx_op`, `ipmimgr_call` under libSceIpmi, `evf_wait` under
     libSceUserService, every stack down to libkernel_sys+0x834d, the
     thread start). `tools/probe/threads.py IP --title ID --stacks`.
+  - Experiments payloads only (`ALEMBIC_EXPERIMENTS`, build-ps5-exp): it
+    attaches to any process for anyone on the network.
   - The snapshot can disturb the game (calls that do not restart return
     EINTR): take it once the game is stuck, not to watch it run.
 
