@@ -91,8 +91,9 @@ işaretler.
   --no-compress`) ile; `fpkg-build`'in FPKG çıktısı
   [ProsperoPkgTool](https://github.com/pearlxcore/ProsperoPkgTool)
   (`img_create`, stored ya da `--compression kraken`, aynı sabit seed ile)
-  ile, `convert` ise konsolun gerektirdiği yerlerde ondan ayrılır (tek bir
-  PlayGo parçası, şifrelenmemiş dış PFS, konsolun okuduğu NAPS düzeni ve
+  ile, `convert` ise konsolun gerektirdiği yerlerde ondan ayrılır (oyunun kendi
+  PlayGo parçaları, dilleri ve dosya–parça eşlemesi konsolun yükleyicisinin
+  kabul ettiği düzende, şifrelenmemiş dış PFS, konsolun okuduğu NAPS düzeni ve
   inode tablosu); PS4 paketleri
   [LibOrbisPkg](https://github.com/maxton/LibOrbisPkg)'nin `pkg_build`
   komutuyla aynıdır; bir paket, `pkg_makegp4` komutunun çıkardığı projeden

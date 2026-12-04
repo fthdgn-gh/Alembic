@@ -2,7 +2,7 @@
 
 Chronological log below; **read "Where we are" and "Next session" first.**
 
-## Where we are (2026-12-03, release 0.8.0)
+## Where we are (2026-12-05, release 0.8.1)
 
 ### What works
 
@@ -80,16 +80,17 @@ Chronological log below; **read "Where we are" and "Next session" first.**
   main and wait for CI before tagging. Catalog PR from the fork branch
   update-alembic-0.5.0: darkxex/ps5-homebrew-catalog#1084 (opened by the
   owner: auto mode refuses it).
-- **Unreleased (after 0.8.0):** packages keep a game's PlayGo chunks again,
-  in the layout the console takes, and carry its playgo-scenario.json
-  (log 2026-12-04), name the game's languages rather than all of them, and
-  keep its own file-to-chunk map (log 2026-12-05; console test pending). Install hands a package that is
-  not on the internal drive to the installer over HTTP: given a path on
-  /mnt/ext1 it refused with 0x80b2150f, over HTTP it installed (2026-12-05).
-  Installing a game that has a ShadowMount+
-  backport asks whether to remove it once installed (owner, 2026-12-04:
-  with kstuff next to ShadowMount+, installed games started with the
-  backport). Not tried on the console. For the release notes.
+- **In 0.8.1 (2026-12-05):** packages keep a game's PlayGo chunks again,
+  in the layout the console takes, carry its playgo-scenario.json (log
+  2026-12-04), name the game's languages rather than all of them, and keep
+  its own file-to-chunk map (log 2026-12-05): a game that waited for
+  "resources" and could not resume its save, installed from its image,
+  resumes it (owner). Install hands a package that is not on the internal
+  drive to the installer over HTTP: given a path on /mnt/ext1 it refused
+  with 0x80b2150f, over HTTP it installed. Installing a game that has a
+  ShadowMount+ backport asks whether to remove it once installed (owner,
+  2026-12-04: with kstuff next to ShadowMount+, installed games started
+  with the backport); not tried on the console.
 - **Unreleased (after 0.6.5):** folder outputs, engine copies and the
   emulator added in place now get the execute bit (every file on the
   console). Up to 0.6.5 a folder written by Alembic had 0644 files and
@@ -5841,5 +5842,7 @@ writers, the downloader for third-party files) are done; see the log above.
   nptitle and npbind entries (ours protected).
 - Install of a package on `/mnt/ext1` by path: refused, 0x80b2150f; over
   HTTP it installs. Install now sends packages off `/data` over HTTP.
-- **To do:** install the image again with this engine and resume; then
-  README and CLAUDE.md (still "one PlayGo chunk").
+- **Result (owner):** installed from the image with this engine, the game
+  resumes its save. Which of the three (chunks, languages, file map) it
+  needed alone was not narrowed down: all three match the original's.
+  README and CLAUDE.md updated (0.8.1).

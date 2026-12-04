@@ -93,7 +93,9 @@ PS4 fake PKG. Az oldal és az alkalmazás minden játékot **PS5** (fehér) vagy
   [ProsperoPkgTool](https://github.com/pearlxcore/ProsperoPkgTool) kimenetével
   (`img_create`, tárolt vagy `--compression kraken`, ugyanazzal a rögzített
   seeddel), a `convert` viszont eltér tőle ott, ahol a konzolnak erre van
-  szüksége (egyetlen PlayGo-chunk, titkosítatlan külső PFS, a konzol által
+  szüksége (a játék saját PlayGo-chunkjai, nyelvei és fájl–chunk
+  hozzárendelése a konzol telepítője által elfogadott elrendezésben,
+  titkosítatlan külső PFS, a konzol által
   olvasott NAPS-elrendezés és inode-tábla); a PS4-csomagok a
   [LibOrbisPkg](https://github.com/maxton/LibOrbisPkg) `pkg_build` kimenetével,
   akkor is, ha a csomag abból a projektből épül újra, amelyet a `pkg_makegp4`

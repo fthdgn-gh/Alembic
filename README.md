@@ -82,8 +82,9 @@ and the app mark each game with a **PS5** (white) or **PS4** (black) pill.
   --no-compress`); FPKG output of `fpkg-build` matches
   [ProsperoPkgTool](https://github.com/pearlxcore/ProsperoPkgTool)
   (`img_create`, stored or `--compression kraken`, with the same fixed
-  seed), while `convert` departs from it where the console needs it (one
-  PlayGo chunk, an unencrypted outer PFS, the NAPS layout and inode table
+  seed), while `convert` departs from it where the console needs it (the
+  game's own PlayGo chunks, languages and file-to-chunk map in the layout
+  the console's installer takes, an unencrypted outer PFS, the NAPS layout and inode table
   the console reads); PS4 packages match
   [LibOrbisPkg](https://github.com/maxton/LibOrbisPkg)'s `pkg_build`, also
   when rebuilding a package from the project its `pkg_makegp4` extracts.

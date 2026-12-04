@@ -93,7 +93,9 @@ mit einer Plakette **PS5** (weiß) oder **PS4** (schwarz).
   [ProsperoPkgTool](https://github.com/pearlxcore/ProsperoPkgTool)
   (`img_create`, unkomprimiert oder `--compression kraken`, mit demselben
   festen Seed), während `convert` davon abweicht, wo die Konsole es braucht
-  (ein PlayGo-Chunk, ein unverschlüsseltes äußeres PFS, das NAPS-Layout und
+  (die eigenen PlayGo-Chunks, Sprachen und Datei-Chunk-Zuordnung des Spiels
+  im Layout, das der Installer der Konsole annimmt, ein unverschlüsseltes
+  äußeres PFS, das NAPS-Layout und
   die Inode-Tabelle, die die Konsole liest); PS4-Pakete mit `pkg_build` von
   [LibOrbisPkg](https://github.com/maxton/LibOrbisPkg), auch beim Neubau eines
   Pakets aus dem Projekt, das dessen `pkg_makegp4` extrahiert.

@@ -92,7 +92,9 @@ cada juego con una etiqueta **PS5** (blanca) o **PS4** (negra).
   [ProsperoPkgTool](https://github.com/pearlxcore/ProsperoPkgTool)
   (`img_create`, sin comprimir o con `--compression kraken`, con la misma
   semilla fija), mientras que `convert` se aparta de ella donde la consola lo
-  necesita (un solo chunk de PlayGo, un PFS exterior sin cifrar, el formato
+  necesita (los chunks de PlayGo del propio juego, sus idiomas y su asignación de
+  archivos a chunks, con el formato que acepta el instalador de la consola,
+  un PFS exterior sin cifrar, el formato
   NAPS y la tabla de inodos que lee la consola); los paquetes de PS4 coinciden con `pkg_build` de
   [LibOrbisPkg](https://github.com/maxton/LibOrbisPkg), también al recrear un
   paquete a partir del proyecto que extrae su `pkg_makegp4`.

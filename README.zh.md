@@ -71,7 +71,7 @@ LZ4 资源包对部分游戏有效，对另一些无效。
   --no-compress`）一致；`fpkg-build` 的 FPKG 输出与
   [ProsperoPkgTool](https://github.com/pearlxcore/ProsperoPkgTool)
   （`img_create`，stored 或 `--compression kraken`，使用相同的固定种子）一致，
-  而 `convert` 在主机需要的地方与之不同（单个 PlayGo 块、未加密的外层 PFS、
+  而 `convert` 在主机需要的地方与之不同（保留游戏自己的 PlayGo 块、语言和文件到块的对应，采用主机安装程序接受的布局、未加密的外层 PFS、
   主机读取的 NAPS 布局和 inode 表）；
   PS4 安装包与 [LibOrbisPkg](https://github.com/maxton/LibOrbisPkg) 的 `pkg_build`
   一致，用其 `pkg_makegp4` 提取的项目重建安装包时也一致。

@@ -90,7 +90,9 @@ rclone, WsgiDAV и pyftpdlib); пакет PS4, собранный Alembic;
   [ProsperoPkgTool](https://github.com/pearlxcore/ProsperoPkgTool)
   (`img_create`, без сжатия или `--compression kraken`, с тем же
   фиксированным seed), а `convert` отступает от него там, где этого требует
-  консоль (один чанк PlayGo, незашифрованный внешний PFS, раскладка NAPS и
+  консоль (собственные чанки PlayGo игры, её языки и
+  распределение файлов по чанкам в раскладке, которую принимает установщик
+  консоли, незашифрованный внешний PFS, раскладка NAPS и
   таблица инодов, которые читает консоль); пакеты PS4 совпадают с `pkg_build` из
   [LibOrbisPkg](https://github.com/maxton/LibOrbisPkg), в том числе при
   пересборке пакета из проекта, который извлекает его `pkg_makegp4`.

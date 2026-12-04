@@ -81,8 +81,12 @@ environment in `.refs/mkpfs-venv`).
   byte-identical to ProsperoPkgTool `img_create --seed S --no_right_sprx [--compression kraken]`
   through `fpkg-build` (the oracles' path). `convert --to fpkg` (the engine,
   page and app) departs from it where the console needs it (owner,
-  2026-11-30): one PlayGo chunk and an unencrypted (`PPRPLAIN-NOAUTH!`) outer
-  PFS; `--keep-playgo-chunks --encrypt-outer-pfs` gives img_create's again.
+  2026-11-30, 2026-12-05): the game's own PlayGo chunks, languages
+  (`playgo-chunk.dat` 0x38) and file-to-chunk map (its hash table and
+  ficm) in the layout the installer takes (with the three, a game that
+  waited for "resources" resumed its save; NOTES 2026-12-05), and an unencrypted
+  (`PPRPLAIN-NOAUTH!`) outer PFS; `--one-playgo-chunk` gives 0.8.0's one
+  chunk, `--keep-playgo-chunks --encrypt-outer-pfs` img_create's again.
 - **Design:** every input is a `tree::Source` and every writer takes one, so
   conversions stream without temporary copies.
 - **AMPR index:** a game's own `ampr_emu.index` is kept by default (byte-exact

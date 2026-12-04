@@ -91,8 +91,10 @@ ou **PS4** (noire).
   --no-compress`) ; la sortie FPKG de `fpkg-build` correspond à
   [ProsperoPkgTool](https://github.com/pearlxcore/ProsperoPkgTool)
   (`img_create`, stocké ou `--compression kraken`, avec la même graine fixe),
-  tandis que `convert` s'en écarte là où la console l'exige (un seul chunk
-  PlayGo, un PFS externe non chiffré, la structure NAPS et la table d'inodes
+  tandis que `convert` s'en écarte là où la console l'exige (les chunks
+  PlayGo du jeu, ses langues et sa répartition des fichiers par chunk, dans
+  la structure qu'accepte l'installateur de la console, un PFS externe non
+  chiffré, la structure NAPS et la table d'inodes
   que lit la console) ;
   les paquets PS4 correspondent au `pkg_build` de
   [LibOrbisPkg](https://github.com/maxton/LibOrbisPkg), y compris quand on

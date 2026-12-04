@@ -83,7 +83,8 @@ PS5 のデバッグ FPKG に、PS4 ゲーム（`sce_sys/param.sfo`）は PS4 の
   [ProsperoPkgTool](https://github.com/pearlxcore/ProsperoPkgTool)
   （`img_create`、非圧縮または `--compression kraken`、同じ固定
   シード）と一致します。`convert` は本体が必要とする点でそこから外れます
-  （PlayGo チャンクを 1 つにし、外側 PFS を暗号化せず、本体が読む NAPS
+  （ゲーム自身の PlayGo チャンク・言語・ファイルとチャンクの対応を本体の
+  インストーラーが受け付ける形で残し、外側 PFS を暗号化せず、本体が読む NAPS
   レイアウトと inode テーブルにする）。PS4 パッケージは
   [LibOrbisPkg](https://github.com/maxton/LibOrbisPkg) の `pkg_build` と一致し、
   `pkg_makegp4` が取り出したプロジェクトからパッケージを作り直す場合も同じです。
