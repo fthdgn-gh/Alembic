@@ -479,10 +479,10 @@ TEST_CASE(fpkg_playgo_chunks) {
     masks[0] = 0xFFFFFFFF00000000ULL;
     masks[13] = 0x00000000FFFFFFFFULL;
     test::write_file(game + "/sce_sys/playgo-chunk.dat", multi_chunk_playgo("UP0000-TEST00000_00-0000000000000000", masks));
-    auto chunk_dat = [](const std::string& package) -> std::vector<std::uint8_t> {
+    auto sce_sys_dat = [](const std::string& package, const std::string& name) -> std::vector<std::uint8_t> {
         auto in = convert::open(package);
         if (!in.ok()) return {};
-        const tree::Node* node = tree::find(in->tree->root(), "sce_sys/playgo-chunk.dat");
+        const tree::Node* node = tree::find(in->tree->root(), "sce_sys/" + name);
         if (!node) return {};
         auto file = in->tree->open(*node);
         if (!file.ok()) return {};
@@ -490,6 +490,7 @@ TEST_CASE(fpkg_playgo_chunks) {
         if (!(*file)->read_at(0, data).ok()) return {};
         return data;
     };
+    auto chunk_dat = [&](const std::string& package) { return sce_sys_dat(package, "playgo-chunk.dat"); };
 
     convert::Options one = pkg;
     one.one_playgo_chunk = true;
@@ -541,6 +542,59 @@ TEST_CASE(fpkg_playgo_chunks) {
         if (data.size() < 0x120) return;
         CHECK(get_u64(&data[0x38]) == 1ULL << 62);
         CHECK(get_u64(&data[0x110]) == 1ULL << 62); // chunk 0
+    }
+
+    // The game's own file tables put data/c.bin in chunk 13 and name a file
+    // the package does not have: the package's tables keep its chunk, leave
+    // the missing file out, and chunk 13 owns a 64 KiB extent before the
+    // tail (NOTES 2026-12-05).
+    const std::uint64_t c_bin = inner_path_hash("DATA/C.BIN"), eboot = inner_path_hash("EBOOT.BIN"),
+                        gone = inner_path_hash("DATA/GONE.BIN");
+    std::vector<std::uint64_t> named = {c_bin, eboot, gone};
+    std::sort(named.begin(), named.end());
+    std::vector<std::uint8_t> hash_table(0x38 + named.size() * 8, 0), ficm(0x10 + named.size() * 2, 0);
+    put_u32(&hash_table[0], 1);
+    put_u32(&hash_table[8], 0x38);
+    put_u32(&hash_table[0x24], static_cast<std::uint32_t>(named.size()));
+    put_u32(&ficm[0], 1);
+    put_u32(&ficm[8], 0x10);
+    for (std::size_t i = 0; i < named.size(); ++i) {
+        put_u64(&hash_table[0x38 + i * 8], named[i]);
+        put_u16(&ficm[0x10 + i * 2], named[i] == c_bin ? 13 : 0);
+    }
+    test::write_file(game + "/sce_sys/playgo-hash-table.dat", hash_table);
+    test::write_file(game + "/sce_sys/playgo-ficm.dat", ficm);
+    std::string owned = tmp + "/owned.pkg";
+    REQUIRE_OK(convert::run(game, owned, convert::Format::fpkg, pkg));
+    {
+        // The package's CNT entries (the game's own copies are in the image).
+        auto entry = [&](std::uint32_t id) -> std::vector<std::uint8_t> {
+            auto file = File::open(owned, File::Mode::read);
+            if (!file.ok()) return {};
+            auto package = fpkg::read_package(*file);
+            if (!package.ok()) return {};
+            for (const auto& e : package->entries)
+                if (e.id == id)
+                    if (auto data = fpkg::read_entry(*file, *package, e); data.ok()) return *data;
+            return {};
+        };
+        auto map = parse_playgo_files(entry(0x2010), entry(0x2011));
+        REQUIRE_OK(map);
+        CHECK(map->count(c_bin) == 1 && map->at(c_bin) == 13);
+        CHECK(map->count(eboot) == 1 && map->at(eboot) == 0);
+        CHECK(map->count(gone) == 0);
+        CHECK(map->count(inner_path_hash("DATA/A.BIN")) == 1); // not named: chunk 0
+        CHECK(map->count(inner_path_hash("SCE_SYS/PARAM.JSON")) == 0); // not named, in sce_sys: left out
+        auto data = entry(0x1001);
+        CHECK(data.size() >= 0x100);
+        if (data.size() < 0x100) return;
+        CHECK_EQ(get_u32(&data[0x20]), 3u);
+        const std::uint32_t c0 = get_u32(&data[0xC0]), c8 = get_u32(&data[0xC8]), d8 = get_u32(&data[0xD8]);
+        CHECK_EQ(get_u32(&data[c0 + 4]), 2u);             // chunk 0: two extents
+        CHECK_EQ(get_u32(&data[c0 + 13 * 0x20 + 4]), 1u); // chunk 13: one
+        CHECK_EQ(get_u32(&data[c8 + get_u32(&data[c0 + 13 * 0x20 + 0x18])]), 1u);
+        CHECK(get_u64(&data[d8 + 16 + 8]) == 0x10000);
+        CHECK(get_u64(&data[d8 + 16]) + 0x10000 == get_u64(&data[d8 + 32])); // just before the tail
     }
 }
 

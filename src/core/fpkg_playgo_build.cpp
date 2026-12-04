@@ -110,8 +110,13 @@ struct Extent {
 // other chunks own nothing, as in such packages). img_create's serializer
 // (below) writes the count 4 at 0x20 and 0x85 at 0x1C and packs its
 // sections, which the installer refuses (0x80b21103, NOTES 2026-11-30).
+// `owners`: the chunks other than 0 that own files (the game's own map), in
+// order; each gets one 64 KiB extent at the end of the image, before the
+// tail, as the original packages have it (NOTES 2026-12-05). Extent ids:
+// chunk 0's [0, last], then one per owner.
 std::vector<std::uint8_t> console_chunk(const std::string& content_id, const PlayGoProject& project,
-                                        std::uint64_t mchunk0, std::uint64_t mchunk1) {
+                                        std::uint64_t mchunk0, std::uint64_t mchunk1, std::vector<int> owners) {
+    if (mchunk0 <= owners.size() * kOuterBlock) owners.clear();
     auto align16 = [](std::size_t v) { return (v + 15) & ~static_cast<std::size_t>(15); };
     std::vector<std::uint8_t> chunk_labels, scenario_labels;
     std::vector<std::uint32_t> chunk_label_off, scenario_label_off;
@@ -127,7 +132,7 @@ std::vector<std::uint8_t> console_chunk(const std::string& content_id, const Pla
     }
     std::size_t items = 0;
     for (const auto& s : project.scenarios) items += s.chunks.size();
-    const std::size_t rec = 0x20, extent_count = 2;
+    const std::size_t rec = 0x20, extent_count = 2 + owners.size();
     const std::size_t c0 = 0x100, c0_size = project.chunks.size() * rec;
     const std::size_t c8 = align16(c0 + c0_size), c8_size = extent_count * 4;
     const std::size_t d0 = align16(c8 + c8_size);
@@ -160,22 +165,32 @@ std::vector<std::uint8_t> console_chunk(const std::string& content_id, const Pla
     section(d, 0xE0, e0, e0_size);
     section(d, 0xE8, e8, e8_size);
     section(d, 0xF0, f0, scenario_labels.size());
+    const std::size_t last = extent_count - 1;
     for (std::size_t i = 0; i < project.chunks.size(); ++i) {
         const std::size_t at = c0 + i * rec;
+        auto owner = std::find(owners.begin(), owners.end(), static_cast<int>(i));
+        const bool owns = owner != owners.end();
         put_u32(&d[at], 0x00030080);
-        put_u32(&d[at + 4], i == 0 ? static_cast<std::uint32_t>(extent_count) : 0);
+        put_u32(&d[at + 4], i == 0 ? 2u : owns ? 1u : 0u);
         put_u32(&d[at + 8], 0x11);
         put_u64(&d[at + 0x10], project.chunks[i].language_mask);
-        put_u32(&d[at + 0x18], i == 0 ? 0 : static_cast<std::uint32_t>(c8_size));
+        const std::size_t list = i == 0 ? 0 : owns ? 8 + 4 * static_cast<std::size_t>(owner - owners.begin()) : c8_size;
+        put_u32(&d[at + 0x18], static_cast<std::uint32_t>(list));
         put_u32(&d[at + 0x1C], chunk_label_off[i]);
     }
     put_u32(&d[c8], 0);
-    put_u32(&d[c8 + 4], 1);
+    put_u32(&d[c8 + 4], static_cast<std::uint32_t>(last));
+    for (std::size_t j = 0; j < owners.size(); ++j) put_u32(&d[c8 + 8 + 4 * j], static_cast<std::uint32_t>(1 + j));
     std::memcpy(&d[d0], chunk_labels.data(), chunk_labels.size());
+    const std::uint64_t first = mchunk0 - owners.size() * kOuterBlock;
     put_u64(&d[d8], 0);
-    put_u64(&d[d8 + 8], mchunk0);
-    put_u64(&d[d8 + 16], mchunk0);
-    put_u64(&d[d8 + 24], mchunk1);
+    put_u64(&d[d8 + 8], first);
+    for (std::size_t j = 0; j < owners.size(); ++j) {
+        put_u64(&d[d8 + 16 * (1 + j)], first + j * kOuterBlock);
+        put_u64(&d[d8 + 16 * (1 + j) + 8], kOuterBlock);
+    }
+    put_u64(&d[d8 + 16 * last], mchunk0);
+    put_u64(&d[d8 + 16 * last + 8], mchunk1);
     std::size_t seq = 0;
     for (std::size_t i = 0; i < project.scenarios.size(); ++i) {
         const auto& s = project.scenarios[i];
@@ -196,7 +211,7 @@ std::vector<std::uint8_t> console_chunk(const std::string& content_id, const Pla
 
 Result<std::vector<std::uint8_t>> build_chunk(const std::string& content_id, const PlayGoProject& project,
                                               const InnerImage& inner, std::uint64_t pfs_offset, std::uint64_t cnt_offset,
-                                              bool console) {
+                                              bool console, const std::vector<int>& owners = {}) {
     ALEMBIC_TRY(validate(content_id, project));
     if (pfs_offset % kOuterBlock != 0 || cnt_offset <= pfs_offset) return bad("PLGX needs ordered, aligned offsets");
     // Every file is in chunk 0 (no per-file assignments), so the extents are
@@ -220,7 +235,7 @@ Result<std::vector<std::uint8_t>> build_chunk(const std::string& content_id, con
         std::uint64_t m0 = aligned > 0 && aligned < total ? aligned : total - kOuterBlock;
         if (project.chunks.size() == 1 && project.scenarios.size() == 1)
             return single_chunk_profile(content_id, project.chunks[0].language_mask, m0, total - m0);
-        return console_chunk(content_id, project, m0, total - m0);
+        return console_chunk(content_id, project, m0, total - m0, owners);
     }
 
     // The general serializer.
@@ -419,7 +434,35 @@ Result<PlayGoProject> parse_playgo_chunk(const std::vector<std::uint8_t>& data_i
 PlayGoFiles build_playgo(const std::string& content_id, const PlayGoProject& project, const InnerImage& inner,
                          std::uint64_t fih_pfs_offset, std::uint64_t fih_cnt_offset, bool console) {
     PlayGoFiles out;
-    auto chunk = build_chunk(content_id, project, inner, fih_pfs_offset, fih_cnt_offset, console);
+    // The game's own file-to-chunk map (console layout only): the files it
+    // names that the package has, with its chunks. Files it does not name
+    // stay out of the table, as its own tables leave out some of sce_sys,
+    // except files outside sce_sys, which go to chunk 0. Without a map (or
+    // without the console layout) every file is in chunk 0.
+    std::vector<std::pair<std::uint64_t, std::uint16_t>> files;
+    std::vector<int> owners;
+    {
+        const bool own = console && project.chunks.size() > 1 && !project.file_chunks.empty();
+        std::map<std::uint64_t, bool> ours; // hash -> outside sce_sys
+        for (const MetaNode& n : inner.nodes) {
+            if (n.is_directory || n.full_path.empty()) continue;
+            const std::string path = normalize_path(n.full_path);
+            ours[inner_path_hash(path)] = path.rfind("SCE_SYS/", 0) != 0;
+        }
+        std::set<int> owning;
+        for (const auto& [h, outside] : ours) {
+            auto it = own ? project.file_chunks.find(h) : project.file_chunks.end();
+            if (it != project.file_chunks.end()) {
+                const std::uint16_t c = it->second < project.chunks.size() ? it->second : 0;
+                files.push_back({h, c});
+                if (c != 0) owning.insert(c);
+            } else if (!own || outside) {
+                files.push_back({h, 0});
+            }
+        }
+        owners.assign(owning.begin(), owning.end());
+    }
+    auto chunk = build_chunk(content_id, project, inner, fih_pfs_offset, fih_cnt_offset, console, owners);
     if (!chunk.ok()) {
         out.fell_back = true;
         out.warning = chunk.error().message;
@@ -427,12 +470,9 @@ PlayGoFiles build_playgo(const std::string& content_id, const PlayGoProject& pro
     }
     if (chunk.ok()) out.chunk = std::move(*chunk);
 
-    // Hash table and ficm: every regular file, by path hash (all in chunk 0).
+    // Hash table and ficm: the files above, by path hash, and their chunks.
     std::vector<std::uint64_t> hashes;
-    for (const MetaNode& n : inner.nodes)
-        if (!n.is_directory && !n.full_path.empty()) hashes.push_back(inner_path_hash(normalize_path(n.full_path)));
-    std::sort(hashes.begin(), hashes.end());
-    hashes.erase(std::unique(hashes.begin(), hashes.end()), hashes.end());
+    for (const auto& f : files) hashes.push_back(f.first);
     out.hash_table.assign(0x38 + hashes.size() * 8, 0);
     put_u32(&out.hash_table[0], 1);
     put_u32(&out.hash_table[4], 0x08000000);
@@ -447,6 +487,21 @@ PlayGoFiles build_playgo(const std::string& content_id, const PlayGoProject& pro
     put_u32(&out.ficm[0], 1);
     put_u32(&out.ficm[8], 0x10);
     put_u32(&out.ficm[0xC], static_cast<std::uint32_t>(hashes.size() * 2));
+    for (std::size_t i = 0; i < files.size(); ++i) put_u16(&out.ficm[0x10 + i * 2], files[i].second);
+    return out;
+}
+
+Result<std::map<std::uint64_t, std::uint16_t>> parse_playgo_files(const std::vector<std::uint8_t>& hash_table,
+                                                                  const std::vector<std::uint8_t>& ficm) {
+    if (hash_table.size() < 0x38 || ficm.size() < 0x10) return bad("playgo-hash-table.dat or playgo-ficm.dat is too short");
+    const std::uint32_t count = get_u32(hash_table.data() + 0x24);
+    const std::uint32_t table = get_u32(hash_table.data() + 8), values = get_u32(ficm.data() + 8);
+    if (static_cast<std::uint64_t>(table) + count * 8ULL > hash_table.size() ||
+        static_cast<std::uint64_t>(values) + count * 2ULL > ficm.size())
+        return bad("playgo-hash-table.dat and playgo-ficm.dat do not agree");
+    std::map<std::uint64_t, std::uint16_t> out;
+    for (std::uint32_t i = 0; i < count; ++i)
+        out[get_u64(hash_table.data() + table + i * 8)] = get_u16(ficm.data() + values + i * 2);
     return out;
 }
 

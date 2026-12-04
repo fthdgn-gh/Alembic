@@ -82,9 +82,8 @@ Chronological log below; **read "Where we are" and "Next session" first.**
   owner: auto mode refuses it).
 - **Unreleased (after 0.8.0):** packages keep a game's PlayGo chunks again,
   in the layout the console takes, and carry its playgo-scenario.json
-  (log 2026-12-04), and say which languages the game has: they said all of
-  them, and a one-language game waited for the rest (log 2026-12-05;
-  console test pending). Install hands a package that is
+  (log 2026-12-04), name the game's languages rather than all of them, and
+  keep its own file-to-chunk map (log 2026-12-05; console test pending). Install hands a package that is
   not on the internal drive to the installer over HTTP: given a path on
   /mnt/ext1 it refused with 0x80b2150f, over HTTP it installed (2026-12-05).
   Installing a game that has a ShadowMount+
@@ -5799,7 +5798,7 @@ writers, the downloader for third-party files) are done; see the log above.
   chunk. README and CLAUDE.md still say "one PlayGo chunk": change them
   once the console takes it.
 
-### 2026-12-05: the cause was the language mask (playgo-chunk.dat 0x38)
+### 2026-12-05: the language mask and the game's own file-to-chunk map
 
 - The 100-chunk package (2026-12-04 change, plus playgo-scenario.json as
   CNT entry 0x3000) installed, the game still said it was finishing its
@@ -5811,16 +5810,36 @@ writers, the downloader for third-party files) are done; see the log above.
   console takes it from `playgo-chunk.dat` 0x38, which both our writers set
   to all FF. In every sample 0x38 is the OR of the chunks' language masks;
   this game's chunks (and 0x38) name only language 1 (en-US; bit 63-n),
-  the one language pack it has. Recorded as installed in every language,
-  it waits for the others. Its exFAT carries the same playgo-chunk.dat as
-  the package (read over FTP), so the conversion has what it needs.
+  the one language pack it has. Its exFAT carries the same playgo-chunk.dat
+  as the package (read over FTP), so the conversion has what it needs.
 - **Change:** both `console_chunk` and the one-chunk profile write the OR of
   the chunks' masks at 0x38 (all FF stays all FF, so `fpkg-build` and the
   oracles are unchanged). Test: `fpkg_playgo_chunks`, a one-language game.
-- 0.8.0's one-chunk packages had the same fault: any game whose chunks do
-  not name every language got "all languages" when installed.
+- 0.8.0's one-chunk packages wrote "all languages" too, for any game whose
+  chunks do not name every language.
+- **Not enough on its own:** reinstalled with this, app.xml was byte for byte
+  the original install's, and the game still waited. The compare job
+  (installed app.pkg against the original package): all 283 files the
+  same but playgo-chunk.dat. appmeta (param.json, nptitle.dat, npbind.dat)
+  the same too; app.crc/app.pbm/app.json follow the package size.
+- The package's own PlayGo entries still differed: its hash table and ficm
+  (CNT 0x2010/0x2011) named 7 sce_sys files the game's own leave out, and
+  put the language pack in chunk 0 where the game's put it in chunk 1; and
+  chunk 1 owned no extent. The original's chunk 1 owns the last 64 KiB of
+  pfs_image.dat (extents: chunk 0 [0, image-64K) and the tail, chunk 1 the
+  64 KiB between; ids [0, 2, 1]; 0x20 = 3).
+- **Change:** with the console layout, `PlayGoProject::file_chunks` (the
+  game's playgo-hash-table.dat + playgo-ficm.dat) gives each file its
+  chunk; files the game does not name stay out unless outside sce_sys
+  (chunk 0). Every other chunk owning files gets one 64 KiB extent before
+  the tail, in chunk order. Checked with a stand-in of the game (its sce_sys
+  and every path): hash table, ficm and playgo-scenario.json byte for byte
+  the original's, chunk table the same but for offsets. `fpkg-build` and
+  `--keep-playgo-chunks` unchanged (oracle the same).
+- If it still waits, the next difference is the CNT header: DRM type 0x10,
+  content flags 0x0A020000 (ours 0x02020000) and the plain licence,
+  nptitle and npbind entries (ours protected).
 - Install of a package on `/mnt/ext1` by path: refused, 0x80b2150f; over
   HTTP it installs. Install now sends packages off `/data` over HTTP.
 - **To do:** install the image again with this engine and resume; then
-  find out which of 2026-12-04's changes are still needed (one chunk with
-  the right mask may be enough) before changing README and CLAUDE.md.
+  README and CLAUDE.md (still "one PlayGo chunk").

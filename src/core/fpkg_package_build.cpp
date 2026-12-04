@@ -685,6 +685,17 @@ Result<PackageResult> build_package(const tree::Source& source, const tree::Node
                           : std::move(*parsed);
         else result.warnings.push_back("sce_sys/playgo-chunk.dat could not be parsed (" + parsed.error().message + "); using the default PlayGo project");
     }
+    // Which chunk each file is in, by the game's own tables (console layout).
+    if (options.console_playgo && project.chunks.size() > 1) {
+        const tree::Node* h = sce_sys_file("playgo-hash-table.dat");
+        const tree::Node* f = sce_sys_file("playgo-ficm.dat");
+        if (h && f) {
+            ALEMBIC_ASSIGN(std::vector<std::uint8_t> hash_table, read_node(source, *h));
+            ALEMBIC_ASSIGN(std::vector<std::uint8_t> ficm, read_node(source, *f));
+            if (auto map = parse_playgo_files(hash_table, ficm); map.ok()) project.file_chunks = std::move(*map);
+            else result.warnings.push_back("the game's PlayGo file tables could not be read (" + map.error().message + "); every file is in chunk 0");
+        }
+    }
 
     // ---- A checkpoint to continue from. ----
     // State: format, written (inner bytes), blocks (outer blocks written),

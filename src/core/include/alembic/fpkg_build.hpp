@@ -21,6 +21,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -302,6 +303,10 @@ struct PlayGoProject {
     std::vector<Chunk> chunks;
     std::vector<Scenario> scenarios;
     int default_scenario = 0;
+    // The game's own file-to-chunk map (its playgo-hash-table.dat and
+    // playgo-ficm.dat: path hash -> chunk); empty puts every file in chunk 0.
+    // Used by the console layout only.
+    std::map<std::uint64_t, std::uint16_t> file_chunks;
 };
 // One chunk, one scenario: what a package gets without a playgo-chunk.dat.
 PlayGoProject default_playgo_project();
@@ -310,6 +315,9 @@ PlayGoProject default_playgo_project();
 PlayGoProject single_chunk_project(const PlayGoProject& project);
 // A source sce_sys/playgo-chunk.dat (PLGX).
 Result<PlayGoProject> parse_playgo_chunk(const std::vector<std::uint8_t>& data);
+// A source's playgo-hash-table.dat and playgo-ficm.dat: path hash -> chunk.
+Result<std::map<std::uint64_t, std::uint16_t>> parse_playgo_files(const std::vector<std::uint8_t>& hash_table,
+                                                                  const std::vector<std::uint8_t>& ficm);
 struct PlayGoFiles {
     std::vector<std::uint8_t> chunk, hash_table, ficm;
     bool fell_back = false; // the project did not fit; the default one was used
