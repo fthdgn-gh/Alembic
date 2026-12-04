@@ -7,7 +7,7 @@
 .sheet.wide { max-width: 64rem; }
 .sheet.narrow { max-width: 26rem; }
 .sh-head { padding: 1.2rem 1.5rem .2rem; font-size: 1.3rem; font-weight: 700; }
-.sh-sub { padding: 0 1.5rem; color: var(--muted); font-size: .9rem; white-space: pre-line; overflow-wrap: anywhere; }
+.sh-sub { padding: 0 1.5rem; color: var(--muted); font-size: .9rem; white-space: pre-line; word-break: break-word; }
 .sh-body { padding: 1rem 1.5rem; overflow-y: auto; min-height: 0; flex: 1 1 auto; }
 .sh-foot { padding: .9rem 1.5rem 1.2rem; display: flex; align-items: center; justify-content: flex-end; border-top: 1px solid var(--line); flex-wrap: wrap; }
 .sh-foot .msg { margin-right: auto; font-size: .88rem; padding-right: 1rem; }

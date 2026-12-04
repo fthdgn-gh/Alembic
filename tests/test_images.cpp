@@ -202,6 +202,31 @@ TEST_CASE(images_backports_of_a_title_are_found_and_removed) {
     CHECK(is_regular_file(config.backports_root + "/PPSA05678/x.bin"));
 }
 
+TEST_CASE(install_job_keeps_the_backport_when_the_install_fails) {
+    const std::string root = test::make_temp_dir();
+    EngineConfig config;
+    config.state_dir = root + "/state";
+    config.backports_root = root + "/state/backports";
+    test::make_dir(config.state_dir);
+    test::make_dir(config.state_dir + "/homebrew");
+    make_game(config.state_dir + "/homebrew/Game", "PPSA01234", true);
+    test::make_dir(config.backports_root);
+    test::make_dir(config.backports_root + "/PPSA01234");
+    test::write_file(config.backports_root + "/PPSA01234/x.bin", std::vector<std::uint8_t>(8, 1));
+    config.roots = {root};
+    JobSpec spec;
+    spec.kind = "install";
+    spec.input = config.state_dir + "/homebrew/Game";
+    spec.remove_backport = true;
+    // No package keys here (and no installer off the console): the install fails.
+    auto r = run_job(spec, config, {});
+    CHECK(!r.ok());
+    CHECK(is_regular_file(config.backports_root + "/PPSA01234/x.bin"));
+    // The spec keeps the choice through the queue's JSON.
+    auto back = JobSpec::from_json(spec.to_json());
+    CHECK(back.ok() && back->remove_backport);
+}
+
 TEST_CASE(ampr_emu_job_refuses_titles_that_do_not_use_the_apr) {
     const std::string root = test::make_temp_dir();
     EngineConfig config;

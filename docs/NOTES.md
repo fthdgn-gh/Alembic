@@ -5750,5 +5750,12 @@ writers, the downloader for third-party files) are done; see the log above.
   not known here) nor when another engine converts. The queue card says
   what was removed. Pictures: app/preview.sh and the page against the mock
   (Quiet Orbit has a backport there).
+- A package file's install job ends when the installer has it, so its
+  backport goes then, before the console has installed it: a package the
+  installer later refuses has lost its backport anyway.
+- Checked: the engine's own plans list the backport (a folder game, PC
+  engine, `<state>/backports/<TITLE_ID>`); a failed install job keeps it
+  (test). Packages get their title ID the same way (GameMetaCache reads
+  param.json through convert::open).
 - Not tried on the console yet: ShadowMount+'s own `backport_path` from its
   API is not consulted, only the folders it scans by convention.

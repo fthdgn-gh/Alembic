@@ -36,14 +36,14 @@ export async function backportsToRemove(list: Entry[], plans: Record<string, Pla
   const folders: string[] = [];
   for (const f of found) for (const d of f.folders) folders.push(d);
   const one = list.length === 1;
-  const keep = await choose(one ? t("ShadowMount+ backport found")
+  const answer = await choose<"remove" | "keep">(one ? t("ShadowMount+ backport found")
     : plural(found.length, "{n} game has a backport", "{n} games have backports"), [
-    { label: one ? t("Remove it once installed") : t("Remove them once installed"), value: false,
+    { label: one ? t("Remove it once installed") : t("Remove them once installed"), value: "remove",
       sub: t("With kstuff running next to ShadowMount+, the installed game starts with the backport too. An image of the game that ShadowMount+ still mounts loses it as well.") },
-    { label: one ? t("Keep it") : t("Keep them"), value: true, sub: t("The installed game may start with it") },
+    { label: one ? t("Keep it") : t("Keep them"), value: "keep", sub: t("The installed game may start with it") },
   ], folders.map((d) => shownPath(d)).join("\n"));
-  if (keep === null) return null;
-  return keep ? [] : found.map((f) => f.path);
+  if (answer === null) return null;
+  return answer === "remove" ? found.map((f) => f.path) : [];
 }
 
 // Paired consoles that can install a game of this engine's (not when this is one).
