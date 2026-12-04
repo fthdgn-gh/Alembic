@@ -10,13 +10,40 @@ import { api } from "../../api/client";
 import { info, peers } from "../../state/engine";
 import { refreshJobs } from "../../state/jobs";
 import { t, tMsg, plural } from "../../lib/i18n";
-import { ask } from "../../components/Dialogs";
+import { ask, choose } from "../../components/Dialogs";
 import { toast } from "../../components/Toasts";
 import { getNeeds } from "../../dialogs/getNeeds";
+import { shownPath } from "../../state/paths";
 
 function names(list: Entry[], max = 6) {
   const shown = list.slice(0, max).map((e) => e.name).join("\n");
   return list.length > max ? shown + "\n" + t("and {n} more", { n: list.length - max }) : shown;
+}
+
+// ShadowMount+'s backports of games about to be installed: with kstuff running
+// next to it, ShadowMount+ lays a backport over the installed game of that
+// title too, not only over its image. Asks whether to delete them once
+// installed. Resolves with the paths whose jobs get remove_backport (none
+// when no game has one), or null when cancelled. `plans`: those already asked for.
+export async function backportsToRemove(list: Entry[], plans: Record<string, Plan> = {}): Promise<string[] | null> {
+  const found: { path: string; folders: string[] }[] = [];
+  for (const e of list) {
+    let plan = plans[e.path];
+    if (!plan) try { plan = await api<Plan>("POST", "/api/plan", { kind: "install", input: e.path }); } catch (err) { continue; }
+    if (plan.backports && plan.backports.length) found.push({ path: e.path, folders: plan.backports });
+  }
+  if (!found.length) return [];
+  const folders: string[] = [];
+  for (const f of found) for (const d of f.folders) folders.push(d);
+  const one = list.length === 1;
+  const keep = await choose(one ? t("ShadowMount+ backport found")
+    : plural(found.length, "{n} game has a backport", "{n} games have backports"), [
+    { label: one ? t("Remove it once installed") : t("Remove them once installed"), value: false,
+      sub: t("With kstuff running next to ShadowMount+, the installed game starts with the backport too. An image of the game that ShadowMount+ still mounts loses it as well.") },
+    { label: one ? t("Keep it") : t("Keep them"), value: true, sub: t("The installed game may start with it") },
+  ], folders.map((d) => shownPath(d)).join("\n"));
+  if (keep === null) return null;
+  return keep ? [] : found.map((f) => f.path);
 }
 
 // Paired consoles that can install a game of this engine's (not when this is one).
@@ -31,9 +58,10 @@ export async function installGames(list: Entry[], on?: Peer): Promise<boolean> {
   if (!list.length) return false;
   // The package keys, as for a conversion to FPKG (asked for once; this engine's
   // also when a console installs it, since this one builds the package).
+  let first: Plan;
   try {
-    const plan = await api<Plan>("POST", "/api/plan", { kind: "install", input: list[0].path });
-    if (!await getNeeds(plan, "Installing needs {name}, which isn't downloaded yet.")) return false;
+    first = await api<Plan>("POST", "/api/plan", { kind: "install", input: list[0].path });
+    if (!await getNeeds(first, "Installing needs {name}, which isn't downloaded yet.")) return false;
   } catch (err: any) { toast(tMsg(err.message), "bad"); return false; }
   const body = <div><div class="mono" style="white-space:pre-line">{names(list)}</div>
     <p class="muted">{on
@@ -42,10 +70,14 @@ export async function installGames(list: Entry[], on?: Peer): Promise<boolean> {
   const title = on ? (list.length === 1 ? t("Install this game on {name}?", { name: on.name }) : t("Install {n} games on {name}?", { n: list.length, name: on.name }))
     : list.length === 1 ? t("Install this game?") : plural(list.length, "Install {n} game?", "Install {n} games?");
   if (!await ask({ title, body, ok: t("Install") })) return false;
+  // Backports are the installing console's: only this engine's are known here.
+  const drop = on ? [] : await backportsToRemove(list, { [list[0].path]: first });
+  if (drop === null) return false;
   const failed: string[] = [];
   let queued = 0;
   for (const e of list) {
-    try { await api("POST", on ? "/api/peers/" + encodeURIComponent(on.id) + "/jobs" : "/api/jobs", { kind: "install", input: e.path }); queued++; }
+    const job = { kind: "install", input: e.path, ...(drop.indexOf(e.path) >= 0 ? { remove_backport: true } : {}) };
+    try { await api("POST", on ? "/api/peers/" + encodeURIComponent(on.id) + "/jobs" : "/api/jobs", job); queued++; }
     catch (err: any) { failed.push(e.name + ": " + tMsg(err.message)); }
   }
   if (queued) { toast(plural(queued, "{n} install queued", "{n} installs queued"), "ok"); refreshJobs(); }

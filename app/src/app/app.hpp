@@ -275,6 +275,11 @@ public:
     // Install… on images and game folders: each installed with no package file
     // (the page's install.tsx); `done` once some were queued.
     void install_games(const std::vector<Entry>& list, std::function<void()> done = {});
+    // ShadowMount+'s backports of games about to be installed (install.tsx
+    // backportsToRemove): asks whether to delete them once installed, then
+    // calls `go` with the paths whose jobs get remove_backport (none when no
+    // game has one); not at all when cancelled.
+    void backports_to_remove(const std::vector<Entry>& list, std::function<void(std::vector<std::string>)> go);
 
     float time = 0.0f;
 

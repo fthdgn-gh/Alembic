@@ -208,6 +208,11 @@ float card(Ui& ui, App& app, const JsonValue& j, float x, float y, float w) {
         for (const auto& p : r["ampr_removed"].items()) list += (list.empty() ? "" : ", ") + p.str();
         lines.push_back({t("AMPR emulator left out: {list}", {{"list", list}}), muted});
     }
+    if (!r["backports_removed"].items().empty()) {
+        std::string list;
+        for (const auto& p : r["backports_removed"].items()) list += (list.empty() ? "" : ", ") + app.shown_path(p.str());
+        lines.push_back({t("ShadowMount+ backport removed: {list}", {{"list", list}}), muted});
+    }
     if (!r["source_hidden"].str().empty())
         lines.push_back({t("Source hidden from ShadowMount+ as {name}", {{"name", base(r["source_hidden"].str())}}), muted});
     if (!r["smp_source"].str().empty())

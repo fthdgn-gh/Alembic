@@ -23,7 +23,7 @@ import { openConvert } from "../../dialogs/ConvertDialog";
 import { openDestMany } from "../../dialogs/FolderPicker";
 import { getNeeds } from "../../dialogs/getNeeds";
 import { browse } from "./browse";
-import { installGames, installConsoles } from "./install";
+import { installGames, installConsoles, backportsToRemove } from "./install";
 
 type Item = { label: string; sub?: string; danger?: boolean; value: () => void };
 
@@ -90,10 +90,13 @@ async function installMany(list: Entry[]) {
   const body = <div><div class="mono" style="white-space:pre-line">{names(list)}</div>
     <p class="muted">{t("The console installs them in the background, one after another; follow them in Downloads. Keep the files until the installs have finished.")}</p></div>;
   if (!await ask({ title: plural(list.length, "Install {n} package?", "Install {n} packages?"), body, ok: t("Install") })) return;
+  const drop = await backportsToRemove(list);
+  if (drop === null) return;
   const failed: string[] = [];
   let queued = 0;
   for (const e of list) {
-    try { await api("POST", "/api/jobs", { kind: "install", input: e.path }); queued++; } catch (err: any) { failed.push(e.name + ": " + tMsg(err.message)); }
+    const job = { kind: "install", input: e.path, ...(drop.indexOf(e.path) >= 0 ? { remove_backport: true } : {}) };
+    try { await api("POST", "/api/jobs", job); queued++; } catch (err: any) { failed.push(e.name + ": " + tMsg(err.message)); }
   }
   if (queued) { toast(plural(queued, "{n} install queued", "{n} installs queued"), "ok"); refreshJobs(); done(); }
   failures(failed);

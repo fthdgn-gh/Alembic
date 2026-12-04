@@ -367,8 +367,11 @@ http.createServer((req, res) => {
       const ext = { ffpfsc: ".ffpfsc", exfat: ".exfat", ffpkg: ".ffpkg", ffpfs: ".ffpfs", fpkg: ".pkg", folder: "" }[json.to] || "";
       const name = json.output_name || path.posix.basename(json.input || "").replace(/\.[a-z]+$/, "") + ext;
       const dir = json.output_dir || path.posix.dirname(json.input || "/");
+      // One game has a ShadowMount+ backport (install plans list it, and plans to FPKG).
+      const bp = titleOf(json.input || "") === "Quiet Orbit" && (json.kind === "install" || json.to === "fpkg")
+        ? { backports: ["/data/homebrew/backports/" + GAMES["Quiet Orbit"][0]] } : {};
       return send(res, 200, Object.assign({}, spec(json), { output: dir + "/" + name, needs: [], ampr_needed: true, ships_emulator: false, warnings: [] },
-        UNSIGNED[json.input] ? { unsigned_executables: UNSIGNED[json.input] } : {}));
+        UNSIGNED[json.input] ? { unsigned_executables: UNSIGNED[json.input] } : {}, bp));
     }
     send(res, 404, { error: "not found" });
   });

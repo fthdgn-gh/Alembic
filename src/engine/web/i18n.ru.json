@@ -1064,5 +1064,18 @@
  "Install on {name}…": "Установить на {name}…",
  "Builds the package here while the console installs it": "Собирает пакет здесь, пока консоль его устанавливает",
  "Builds the packages here while the console installs them": "Собирает пакеты здесь, пока консоль их устанавливает",
- "Package for another engine's install": "Пакет для установки другим движком"
+ "Package for another engine's install": "Пакет для установки другим движком",
+ "ShadowMount+ backport found": "Найден бэкпорт ShadowMount+",
+ "{n} game has a backport": "У {n} игры есть бэкпорт",
+ "{n} games have backports": "У {n} игр есть бэкпорты|У {n} игр есть бэкпорты",
+ "Remove it once installed": "Удалить после установки",
+ "Remove them once installed": "Удалить их после установки",
+ "With kstuff running next to ShadowMount+, the installed game starts with the backport too. An image of the game that ShadowMount+ still mounts loses it as well.": "Когда kstuff работает вместе с ShadowMount+, установленная игра тоже запускается с бэкпортом. Образ игры, который ShadowMount+ ещё монтирует, тоже его лишится.",
+ "Keep it": "Оставить",
+ "Keep them": "Оставить их",
+ "The installed game may start with it": "Установленная игра может запуститься с ним",
+ "Remove the ShadowMount+ backport": "Удалить бэкпорт ShadowMount+",
+ "The ShadowMount+ backport is removed": "Бэкпорт ShadowMount+ удаляется",
+ "ShadowMount+ backport removed: {list}": "Бэкпорт ShadowMount+ удалён: {list}",
+ "the ShadowMount+ backport was not removed: {reason}": "бэкпорт ShadowMount+ не удалён: {reason}"
 }

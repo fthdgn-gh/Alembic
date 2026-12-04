@@ -126,6 +126,7 @@ export interface Spec {
   pkg_compression?: string; // "stored" or "kraken"
   install_after?: boolean; // FPKG: install it, then delete it
   keep_package?: boolean; // with install_after: do not delete it
+  remove_backport?: boolean; // install, install_after: delete the game's ShadowMount+ backports once installed
   lz4: boolean;
   lz4_profile: string;
   lz4_level: number;
@@ -150,6 +151,7 @@ export interface JobResult {
   smp_source?: string;
   ampr_emulator?: string;
   ampr_removed?: string[]; // a package left these AMPR emulator files out (issue #7)
+  backports_removed?: string[]; // install with remove_backport: the ShadowMount+ backport folders deleted
   warnings?: string[];
   lz4?: { files_packed: number; files_total: number; packed_bytes: number; volume_bytes: number; profile?: { notes?: string[] } };
   zstd?: { level: number; files_packed: number; files_total: number; packed_bytes: number; volume_bytes: number; warnings?: string[] };
@@ -238,6 +240,8 @@ export interface Plan {
   zstd_packs?: boolean;
   lz4_packs?: boolean;
   emulators?: PlanEmulator[]; // every AMPR emulator, to switch the game to another (0.4.3)
+  // "install" plans, and "convert" ones to FPKG: the game's ShadowMount+ backport folders (0.8.1)
+  backports?: string[];
 }
 
 // GET /api/names (name_formats.hpp): the formats Rename suggests names with.

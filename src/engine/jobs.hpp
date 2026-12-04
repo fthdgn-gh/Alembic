@@ -45,6 +45,10 @@ struct JobSpec {
     // wait until it has read it all, and delete it (installing an image).
     bool install_after = false;
     bool keep_package = false; // install_after: leave the package instead of deleting it
+    // Install (and install_after): once the console has the game, delete its
+    // ShadowMount+ backport folders (images::backports_of). With kstuff
+    // running too, ShadowMount+ lays them over the installed game as well.
+    bool remove_backport = false;
     bool overwrite = false;
     bool rebuild = false; // exFAT input → rebuilt exFAT
     std::string passcode; // FPKG; empty = 32 zeros

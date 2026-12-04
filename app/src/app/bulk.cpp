@@ -213,6 +213,45 @@ public:
 bool App::is_selected(const std::string& path) const {
     return std::find(selected.begin(), selected.end(), path) != selected.end();
 }
+void App::backports_to_remove(const std::vector<Entry>& list, std::function<void(std::vector<std::string>)> go) {
+    struct Found {
+        std::vector<std::string> paths, folders;
+    };
+    auto found = std::make_shared<Found>();
+    each(*this, list,
+         [this, found](const Entry& e, Done d) {
+             JsonValue body = JsonValue::object();
+             body.set("kind", "install");
+             body.set("input", e.path);
+             const std::string path = e.path;
+             post("/api/plan", body, [found, path, d](const Reply& r) {
+                 if (r.ok() && !r.json["backports"].items().empty()) {
+                     found->paths.push_back(path);
+                     for (const auto& f : r.json["backports"].items()) found->folders.push_back(f.str());
+                 }
+                 d(r);
+             });
+         },
+         [this, found, one = list.size() == 1, go](std::size_t, const std::vector<std::string>&) {
+             if (found->paths.empty()) return go({});
+             std::string sub;
+             for (const std::string& f : found->folders) sub += (sub.empty() ? "" : ", ") + shown_path(f);
+             std::vector<Choice> items(2);
+             items[0].label = one ? t("Remove it once installed") : t("Remove them once installed");
+             items[0].sub = t("With kstuff running next to ShadowMount+, the installed game starts with the backport too. An image of "
+                              "the game that ShadowMount+ still mounts loses it as well.");
+             items[0].act = [found, go] { go(found->paths); };
+             items[1].label = one ? t("Keep it") : t("Keep them");
+             items[1].sub = t("The installed game may start with it");
+             items[1].act = [go] { go({}); };
+             choose(*this,
+                    one ? t("ShadowMount+ backport found")
+                        : plural(static_cast<long long>(found->paths.size()), "{n} game has a backport",
+                                 "{n} games have backports"),
+                    std::move(items), sub);
+         });
+}
+
 void App::install_games(const std::vector<Entry>& list, std::function<void()> done) {
     if (!is_ps5()) return toast(t("Installing needs the engine running on a PS5"), Toast::bad);
     if (list.empty()) return;
@@ -232,11 +271,13 @@ void App::install_games(const std::vector<Entry>& list, std::function<void()> do
                             "written, so it takes only the installed game's space. It reads the game three times; keep the engine "
                             "running until it has finished (Queue, then Downloads).")),
                 t("Install"), false, [this, list, done] {
+                    backports_to_remove(list, [this, list, done](std::vector<std::string> drop) {
                     each(*this, list,
-                         [this](const Entry& e, Done d) {
+                         [this, drop](const Entry& e, Done d) {
                              JsonValue job = JsonValue::object();
                              job.set("kind", "install");
                              job.set("input", e.path);
+                             if (std::find(drop.begin(), drop.end(), e.path) != drop.end()) job.set("remove_backport", true);
                              post("/api/jobs", job, d);
                          },
                          [this, done](std::size_t ok, const std::vector<std::string>& failed) {
@@ -247,6 +288,7 @@ void App::install_games(const std::vector<Entry>& list, std::function<void()> do
                              }
                              if (!failed.empty()) toast(failures_text(failed), Toast::bad);
                          });
+                    });
                 });
         });
     }));
@@ -334,21 +376,24 @@ void App::open_bulk_actions() {
                           t("The console installs them in the background, one after another; follow them in Downloads. Keep the "
                             "files until the installs have finished.")),
                 t("Install"), false, [this, packages, done] {
-                    each(*this, packages,
-                         [this](const Entry& e, Done d) {
-                             JsonValue body = JsonValue::object();
-                             body.set("kind", "install");
-                             body.set("input", e.path);
-                             post("/api/jobs", body, d);
-                         },
-                         [this, done](std::size_t ok, const std::vector<std::string>& failed) {
-                             if (ok) {
-                                 toast(plural(static_cast<long long>(ok), "{n} install queued", "{n} installs queued"), Toast::ok);
-                                 refresh_jobs();
-                                 done();
-                             }
-                             if (!failed.empty()) toast(failures_text(failed), Toast::bad);
-                         });
+                    backports_to_remove(packages, [this, packages, done](std::vector<std::string> drop) {
+                        each(*this, packages,
+                             [this, drop](const Entry& e, Done d) {
+                                 JsonValue body = JsonValue::object();
+                                 body.set("kind", "install");
+                                 body.set("input", e.path);
+                                 if (std::find(drop.begin(), drop.end(), e.path) != drop.end()) body.set("remove_backport", true);
+                                 post("/api/jobs", body, d);
+                             },
+                             [this, done](std::size_t ok, const std::vector<std::string>& failed) {
+                                 if (ok) {
+                                     toast(plural(static_cast<long long>(ok), "{n} install queued", "{n} installs queued"), Toast::ok);
+                                     refresh_jobs();
+                                     done();
+                                 }
+                                 if (!failed.empty()) toast(failures_text(failed), Toast::bad);
+                             });
+                    });
                 });
         });
     if (lib) {

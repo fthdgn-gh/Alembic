@@ -6,6 +6,7 @@
 #include "fs_ops.hpp"
 #include "game_meta.hpp"
 #include "games.hpp"
+#include "images.hpp"
 #include "platform.hpp"
 #include "smp.hpp"
 #include "served_packages.hpp"
@@ -492,6 +493,7 @@ Result<JsonValue> run_streamed_install(const JobSpec& spec, const std::string& i
 Result<JsonValue> run_serve_package(const JobSpec& spec, const EngineConfig& config, const ProgressFn& progress);
 Result<JsonValue> run_remote_install(const JobSpec& spec, const std::string& input, const EngineConfig& config,
                                      const ProgressFn& progress);
+void drop_backports(const JobSpec& spec, const std::string& title_id, const EngineConfig& config, JsonValue& r);
 }
 
 Result<JsonValue> run_conversion(const JobSpec& spec, const EngineConfig& config, const ProgressFn& progress) {
@@ -781,7 +783,11 @@ Result<JsonValue> run_conversion(const JobSpec& spec, const EngineConfig& config
 
     if (spec.install_after) {
         if (to != convert::Format::fpkg) return make_error(Errc::invalid_argument, "only a package can be installed");
+        std::string title_id; // read before the package goes
+        if (spec.remove_backport)
+            if (auto m = GameMetaCache(config.state_dir).meta(output); m.ok()) title_id = m->title_id;
         ALEMBIC_TRY(install_then_remove(output, config, progress, r, spec.keep_package));
+        drop_backports(spec, title_id, config, r);
     }
     if (spec.delete_source) {
         if (spec.verify) {
@@ -1075,6 +1081,25 @@ Result<JsonValue> run_transfer(const JobSpec& spec, const EngineConfig& config, 
     return r;
 }
 
+namespace {
+// spec.remove_backport, once the install went through: the title's
+// ShadowMount+ backports go (images::remove_backports). A failure only warns:
+// the game is installed either way.
+void drop_backports(const JobSpec& spec, const std::string& title_id, const EngineConfig& config, JsonValue& r) {
+    if (!spec.remove_backport || title_id.empty()) return;
+    std::string error;
+    JsonValue removed = JsonValue::array();
+    for (const std::string& folder : images::remove_backports(title_id, config, images::scan_dirs(config), &error))
+        removed.push(folder);
+    if (!removed.items().empty()) r.set("backports_removed", std::move(removed));
+    if (!error.empty()) {
+        JsonValue warnings = r["warnings"].type() == JsonValue::Type::array ? r["warnings"] : JsonValue::array();
+        warnings.push("the ShadowMount+ backport was not removed: " + error);
+        r.set("warnings", std::move(warnings));
+    }
+}
+} // namespace
+
 Result<JsonValue> run_install(const JobSpec& spec, const EngineConfig& config, const ProgressFn& progress) {
     std::string input = strip_slashes(spec.input);
     if (!path_allowed(input, config.available_roots())) return make_error(Errc::invalid_argument, "outside the allowed folders");
@@ -1089,9 +1114,9 @@ Result<JsonValue> run_install(const JobSpec& spec, const EngineConfig& config, c
     // Only packages Alembic can read: a debug FPKG (the console refuses others anyway).
     if (progress) progress({"Checking the package", 0, 0});
     // Its name in Downloads; the installer reads the package itself either way.
-    std::string content_id, title;
+    std::string content_id, title, title_id;
     GameMetaCache cache(config.state_dir);
-    if (auto m = cache.meta(input); m.ok()) { content_id = m->content_id; title = m->title; }
+    if (auto m = cache.meta(input); m.ok()) { content_id = m->content_id; title = m->title; title_id = m->title_id; }
     // The installer sees the console's own drives only: a package elsewhere
     // (a network server, a paired engine, a browser) goes over HTTP.
     const bool elsewhere = input.rfind("/peer/", 0) == 0 || netfs::Servers::handles(input) || convert::is_provided(input);
@@ -1106,6 +1131,7 @@ Result<JsonValue> run_install(const JobSpec& spec, const EngineConfig& config, c
     JsonValue r = JsonValue::object();
     r.set("method", "handed to the system installer; it installs in the background (see Downloads)");
     if (uri != input) r.set("url", uri); // its requests: /api/pkg-sources
+    drop_backports(spec, title_id, config, r);
     return r;
 }
 
@@ -1239,9 +1265,9 @@ void report_streamed(JsonValue& r, const convert::Report& report, std::uint64_t 
 // Nothing is written but what the installer writes: peak space is the installed game.
 Result<JsonValue> run_streamed_install(const JobSpec& spec, const std::string& input, const EngineConfig& config,
                                        const ProgressFn& progress) {
-    std::string title;
+    std::string title, title_id;
     GameMetaCache cache(config.state_dir);
-    if (auto m = cache.meta(input); m.ok()) title = m->title;
+    if (auto m = cache.meta(input); m.ok()) { title = m->title; title_id = m->title_id; }
     std::uint64_t package_bytes = 0;
     ALEMBIC_ASSIGN(convert::Report report, build_streamed(spec, input, config, progress,
         [&](std::shared_ptr<const RandomAccess> package, const fpkg::build::StreamedPackage& plan,
@@ -1261,6 +1287,7 @@ Result<JsonValue> run_streamed_install(const JobSpec& spec, const std::string& i
     r.set("installed", true);
     r.set("method", "built a package from the game as the console's installer read it (no package file)");
     report_streamed(r, report, package_bytes);
+    drop_backports(spec, title_id, config, r);
     return r;
 }
 
@@ -1270,11 +1297,12 @@ Result<JsonValue> run_streamed_install(const JobSpec& spec, const std::string& i
 // package crosses the network, once.
 Result<JsonValue> run_remote_install(const JobSpec& spec, const std::string& input, const EngineConfig& config,
                                      const ProgressFn& progress) {
-    std::string content_id, title;
+    std::string content_id, title, title_id;
     GameMetaCache cache(config.state_dir);
     if (auto m = cache.meta(input); m.ok()) {
         content_id = m->content_id;
         title = m->title;
+        title_id = m->title_id;
     }
     ALEMBIC_ASSIGN(EngineConfig::ServedElsewhere served, config.serve_elsewhere(input, spec, progress));
     bool finished = false;
@@ -1302,6 +1330,7 @@ Result<JsonValue> run_remote_install(const JobSpec& spec, const std::string& inp
     r.set("method", "built a package from the game on another engine as the console's installer read it (no package file)");
     r.set("built_on", served.engine_name);
     r.set("content_id", content_id);
+    drop_backports(spec, title_id, config, r);
     return r;
 }
 

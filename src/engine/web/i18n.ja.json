@@ -1064,5 +1064,18 @@
  "Install on {name}…": "{name} にインストール…",
  "Builds the package here while the console installs it": "本体がインストールする間、ここでパッケージを作成します",
  "Builds the packages here while the console installs them": "本体がインストールする間、ここでパッケージを作成します",
- "Package for another engine's install": "別のエンジンのインストール用パッケージ"
+ "Package for another engine's install": "別のエンジンのインストール用パッケージ",
+ "ShadowMount+ backport found": "ShadowMount+ の backport があります",
+ "{n} game has a backport": "{n} 本のゲームに backport があります",
+ "{n} games have backports": "{n} 本のゲームに backport があります",
+ "Remove it once installed": "インストール後に削除する",
+ "Remove them once installed": "インストール後に削除する",
+ "With kstuff running next to ShadowMount+, the installed game starts with the backport too. An image of the game that ShadowMount+ still mounts loses it as well.": "kstuff を ShadowMount+ と一緒に動かしていると、インストールしたゲームも backport 付きで起動します。ShadowMount+ がまだマウントしているこのゲームのイメージからも消えます。",
+ "Keep it": "残す",
+ "Keep them": "残す",
+ "The installed game may start with it": "インストールしたゲームが backport 付きで起動することがあります",
+ "Remove the ShadowMount+ backport": "ShadowMount+ の backport を削除",
+ "The ShadowMount+ backport is removed": "ShadowMount+ の backport を削除します",
+ "ShadowMount+ backport removed: {list}": "ShadowMount+ の backport を削除しました: {list}",
+ "the ShadowMount+ backport was not removed: {reason}": "ShadowMount+ の backport を削除できませんでした: {reason}"
 }

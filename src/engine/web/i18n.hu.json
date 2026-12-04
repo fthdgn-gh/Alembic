@@ -1064,5 +1064,18 @@
  "Install on {name}…": "Telepítés ide: {name}…",
  "Builds the package here while the console installs it": "Itt készíti el a csomagot, miközben a konzol telepíti",
  "Builds the packages here while the console installs them": "Itt készíti el a csomagokat, miközben a konzol telepíti őket",
- "Package for another engine's install": "Csomag egy másik motor telepítéséhez"
+ "Package for another engine's install": "Csomag egy másik motor telepítéséhez",
+ "ShadowMount+ backport found": "ShadowMount+ backport található",
+ "{n} game has a backport": "{n} játéknak van backportja",
+ "{n} games have backports": "{n} játéknak van backportja",
+ "Remove it once installed": "Eltávolítás telepítés után",
+ "Remove them once installed": "Eltávolításuk telepítés után",
+ "With kstuff running next to ShadowMount+, the installed game starts with the backport too. An image of the game that ShadowMount+ still mounts loses it as well.": "Ha a kstuff a ShadowMount+ mellett fut, a telepített játék is a backporttal indul. A játék ShadowMount+ által még csatolt image-e is elveszíti.",
+ "Keep it": "Megtartás",
+ "Keep them": "Megtartásuk",
+ "The installed game may start with it": "A telepített játék ezzel indulhat",
+ "Remove the ShadowMount+ backport": "ShadowMount+ backport eltávolítása",
+ "The ShadowMount+ backport is removed": "A ShadowMount+ backport eltávolításra kerül",
+ "ShadowMount+ backport removed: {list}": "ShadowMount+ backport eltávolítva: {list}",
+ "the ShadowMount+ backport was not removed: {reason}": "a ShadowMount+ backport nem lett eltávolítva: {reason}"
 }

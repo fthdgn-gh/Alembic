@@ -2,6 +2,7 @@
 #include "images.hpp"
 
 #include "deps.hpp"
+#include "fs_ops.hpp"
 #include "platform.hpp"
 #include "smp.hpp"
 #include "text_file.hpp"
@@ -339,23 +340,64 @@ std::string title_of_folder(const std::string& dir) {
 
 } // namespace
 
+std::vector<std::string> backport_roots(const EngineConfig& config, const std::vector<std::string>& dirs) {
+    std::vector<std::string> roots;
+    auto add = [&](const std::string& root) {
+        if (std::find(roots.begin(), roots.end(), root) == roots.end()) roots.push_back(root);
+    };
+    if (!config.backports_root.empty()) add(without_trailing_slashes(config.backports_root));
+    for (const std::string& d : dirs) {
+        add(d + "/backports");
+        if (auto sub = list_directory_entries(d); sub.ok())
+            for (const DirEntry& e : *sub)
+                if (e.stat.kind == PathKind::directory && !e.name.empty() && e.name[0] != '.' && e.name != "backports")
+                    add(join_path(d, e.name) + "/backports");
+    }
+    return roots;
+}
+
+namespace {
+// ^[A-Z]{4}[0-9]{5}$, as ShadowMount+ names a backport folder: never empty,
+// '.', '..' or a path, so <root>/<id> is always one folder inside a root.
+bool plain_title_id(const std::string& id) {
+    if (id.size() != 9) return false;
+    for (int i = 0; i < 4; ++i)
+        if (id[i] < 'A' || id[i] > 'Z') return false;
+    for (int i = 4; i < 9; ++i)
+        if (id[i] < '0' || id[i] > '9') return false;
+    return true;
+}
+} // namespace
+
+std::vector<std::string> backports_of(const std::string& title_id, const EngineConfig& config,
+                                      const std::vector<std::string>& dirs) {
+    std::vector<std::string> out;
+    if (!plain_title_id(title_id)) return out;
+    for (const std::string& root : backport_roots(config, dirs)) {
+        const std::string folder = root + "/" + title_id;
+        // A real folder only (a link is not followed into: remove_tree would not either).
+        if (stat_path(folder, false).kind == PathKind::directory) out.push_back(folder);
+    }
+    return out;
+}
+
+std::vector<std::string> remove_backports(const std::string& title_id, const EngineConfig& config,
+                                          const std::vector<std::string>& dirs, std::string* error) {
+    std::vector<std::string> removed;
+    for (const std::string& folder : backports_of(title_id, config, dirs)) {
+        if (Status s = remove_tree(folder); s.ok()) removed.push_back(folder);
+        else if (error && error->empty()) *error = s.error().message;
+    }
+    return removed;
+}
+
 std::vector<std::string> repair_alembic_app(const EngineConfig& config, const std::vector<std::string>& dirs) {
     std::vector<std::string> removed;
     auto remove = [&](const std::string& path) {
         if (remove_file(path).ok()) removed.push_back(path);
     };
-    // Backport folders the job may have written: config.backports_root, and
-    // backports/ in each scan folder or a folder below one (backports_root_for).
-    std::vector<std::string> roots;
-    if (!config.backports_root.empty()) roots.push_back(config.backports_root);
-    for (const std::string& d : dirs) {
-        roots.push_back(d + "/backports");
-        if (auto sub = list_directory_entries(d); sub.ok())
-            for (const DirEntry& e : *sub)
-                if (e.stat.kind == PathKind::directory && !e.name.empty() && e.name[0] != '.' && e.name != "backports")
-                    roots.push_back(join_path(d, e.name) + "/backports");
-    }
-    for (const std::string& root : roots) {
+    // Backport folders the job may have written (backports_root_for).
+    for (const std::string& root : backport_roots(config, dirs)) {
         auto entries = list_directory_entries(root);
         if (!entries.ok()) continue;
         for (const DirEntry& e : *entries) {

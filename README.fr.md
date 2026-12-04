@@ -473,6 +473,10 @@ cet ordinateur ; les autres moteurs ne peuvent alors plus l'atteindre.
   un jeu PS4 est d'abord converti en paquet. Choisir un jeu dans Fichiers ou
   Images propose **Installer…** à côté de **Convertir…** (pour un paquet,
   **Installer** le confie à l'installateur de la console).
+  Quand le jeu a un backport ShadowMount+, Alembic demande s'il faut le
+  supprimer une fois le jeu installé : quand kstuff tourne à côté de
+  ShadowMount+, le jeu installé démarre lui aussi avec le backport (une image
+  du jeu que ShadowMount+ monte encore le perd aussi).
 - **Installer sur la console un jeu de votre PC :** associez les moteurs,
   puis utilisez **Installer sur <console>…** sur l'image ou le dossier du jeu
   dans la page du PC (ou **Installer…** sur le jeu du PC dans Images ou

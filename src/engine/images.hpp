@@ -65,6 +65,20 @@ JsonValue ampr_of(const Found& found, const EngineConfig& config);
 // game, size, mtime) plus folder, hidden, allowed and ampr (ampr_of).
 JsonValue entry_json(const Found& found, const EngineConfig& config);
 
+// The folders ShadowMount+ takes backports from: config.backports_root, and
+// backports/ in each scan folder `dirs` or in a folder below one
+// (backports_root_for writes into one of them).
+std::vector<std::string> backport_roots(const EngineConfig& config, const std::vector<std::string>& dirs);
+// The backport folders <root>/<title_id> that exist for a title. With kstuff
+// running next to ShadowMount+, it lays them over the installed game of that
+// title too, not only over its image. Nothing for a malformed title ID.
+std::vector<std::string> backports_of(const std::string& title_id, const EngineConfig& config,
+                                      const std::vector<std::string>& dirs);
+// Deletes them (install jobs with remove_backport, after the install).
+// Returns those removed; `error` gets the first failure.
+std::vector<std::string> remove_backports(const std::string& title_id, const EngineConfig& config,
+                                          const std::vector<std::string>& dirs, std::string* error);
+
 // Undoes what adding the AMPR emulator to Alembic's own app did (0.6.0: the
 // app then no longer started): a PPSA99594 backport holding only
 // fakelib/libSceAmpr.sprx and ampr_emu.index (in config.backports_root or a

@@ -449,6 +449,10 @@ başlatın; o zaman diğer motorlar ona ulaşamaz.
   okunur). PS5 oyunları; bir PS4 oyunu önce pakete dönüştürülür. Dosyalar'da
   ya da İmajlar'da bir oyun seçildiğinde **Dönüştür…** yanında **Kur…** çıkar
   (bir pakette **Kur**, onu konsolun yükleyicisine verir).
+  Oyunun bir ShadowMount+ backport'u varsa Alembic, oyun kurulduktan sonra
+  onu kaldırıp kaldırmayacağını sorar: kstuff ShadowMount+ ile birlikte
+  çalışırken kurulu oyun da backport ile başlar (ShadowMount+'ın hâlâ
+  bağladığı oyun imajı da onu kaybeder).
 - **PC'deki bir oyunu konsola kurmak:** motorları eşleştirin, ardından PC'nin
   sayfasında oyunun imajında ya da klasöründe **<konsol> cihazına kur…**
   komutunu kullanın (ya da konsolda, İmajlar veya Dosyalar'da PC'nin oyununda

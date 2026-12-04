@@ -2898,6 +2898,7 @@ private:
                 JsonValue v = spec->to_json();
                 v.set("needs", std::move(needs));
                 v.set("streamed", streamed_install(*spec));
+                v.set("backports", backports_json(strip_slashes(spec->input)));
                 return json(200, v);
             }
             if (!needs_text.empty()) return error(409, "this install needs " + needs_text + "; get it in Components first");
@@ -2978,6 +2979,8 @@ private:
                 // Unsigned executables: fake-signed on the way (packages as img_create signs them).
                 if (a->unsigned_executables) v.set("unsigned_executables", a->unsigned_executables);
             }
+            // Installed afterwards (install_after), ShadowMount+'s backports for it can go too.
+            if (*target == "fpkg") v.set("backports", backports_json(strip_slashes(spec->input)));
             JsonValue warnings = JsonValue::array();
             if (std::string w = mount_name_warning(*output); !w.empty()) warnings.push(w);
             v.set("warnings", std::move(warnings));
@@ -2993,6 +2996,17 @@ private:
         if (!job.ok()) return error(500, job.error().message);
         log_line("job " + std::to_string(job->id) + " queued by " + r.peer + ": " + job->spec.input + " -> " + job->spec.output);
         return json(201, job->to_json());
+    }
+
+    // The game's ShadowMount+ backport folders (images::backports_of), which an
+    // install with remove_backport deletes: install plans list them, so the page
+    // and the app offer that only when there is one.
+    JsonValue backports_json(const std::string& input) {
+        JsonValue list = JsonValue::array();
+        auto m = meta_.meta(input);
+        if (!m.ok()) return list;
+        for (const std::string& folder : images::backports_of(m->title_id, config_, images::scan_dirs(config_))) list.push(folder);
+        return list;
     }
 
     HttpResponse job_action(const HttpRequest& r) {

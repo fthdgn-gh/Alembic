@@ -188,5 +188,6 @@
  "dumping a game works only on the console",
  "another engine cannot dump this console's games",
  "no game {id} on this console",
- "no game is running any more"
+ "no game is running any more",
+ "the ShadowMount+ backport was not removed: {reason}"
 ]

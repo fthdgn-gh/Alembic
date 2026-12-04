@@ -145,6 +145,8 @@ function Convert(props: { entries: Entry[]; ctl: Control; dump?: DumpGame }) {
   const [step, setStep] = useState<Step>("format");
   const [installWant, setInstall] = useState(!!L.install);
   const [keepPkg, setKeepPkg] = useState(!!L.keepPkg);
+  // Installed, the game's ShadowMount+ backports go too (on by default; shown when it has one).
+  const [dropBp, setDropBp] = useState(true);
   const [dest, setDest] = useState(() => initialDest(entry, !!dump));
   // What each source is (format, size, packs), and the ones that could not be read.
   // (A dump has nothing to read: the game is read once it runs.)
@@ -262,7 +264,8 @@ function Convert(props: { entries: Entry[]; ctl: Control; dump?: DumpGame }) {
   async function go() {
     if (busy || !planReady || problem) return;
     // The games the engine has a plan for (the others say why in the list).
-    const ready = specs.map((sp, i) => ({ sp, key: keyOf(i) })).filter((x) => !!planned!.plans[x.key]);
+    const ready = specs.map((sp, i) => ({ sp, key: keyOf(i) })).filter((x) => !!planned!.plans[x.key])
+      .map((x) => backportShown && dropBp && hasBackport(planned!.plans[x.key]) ? { sp: { ...x.sp, remove_backport: true }, key: x.key } : x);
     setBusy(true);
     try {
       const on = whereHidden ? "" : where, engine = paired.find((e) => e.id === on);
@@ -358,6 +361,9 @@ function Convert(props: { entries: Entry[]; ctl: Control; dump?: DumpGame }) {
   // What each step holds; empty ones are left out.
   const compShown = target === "ffpfsc" || (target === "fpkg" && !anyPs4);
   const installShown = installable;
+  // The backports are this engine's: not offered when another engine converts.
+  const hasBackport = (p?: Plan | null) => !!p && !!p.backports && p.backports.length > 0;
+  const backportShown = installable && installWant && (whereHidden || !where) && Object.keys(plans).some((k) => hasBackport(plans[k]));
   const delShown = !anyShared && !dump && !(installable && installWant);
   const has: Record<Step, boolean> = {
     format: true, options: compShown || lz4 || zstd || amprShown || keepAmprShown || !anyPs4, where: true, // PS5 games: the pictures switch
@@ -386,6 +392,7 @@ function Convert(props: { entries: Entry[]; ctl: Control; dump?: DumpGame }) {
   if (bc1) optionBits.push(t("Smaller home-screen pictures"));
   const afterBits: string[] = [];
   if (installable && installWant) afterBits.push(keepPkg ? t("Installed; the package is kept") : t("Installed, then the package is deleted"));
+  if (backportShown && dropBp) afterBits.push(t("The ShadowMount+ backport is removed"));
   if (del) afterBits.push(verify ? t("The output is checked, then the source is deleted") : t("The source is deleted"));
   else if (!hideHidden && hideWant) afterBits.push(t("The source is hidden from ShadowMount+"));
   if (!afterBits.length) afterBits.push(many ? t("The sources are kept") : t("The source is kept"));
@@ -508,6 +515,8 @@ function Convert(props: { entries: Entry[]; ctl: Control; dump?: DumpGame }) {
         on={installWant} onChange={setInstall} hidden={!installShown} dataKey="cv:install" />
       <div class="indent" hidden={!installShown || !installWant}>
         <SwitchRow label={t("Keep the package")} hint={t("Leaves the .pkg after installing, to install again or elsewhere")} on={keepPkg} onChange={setKeepPkg} dataKey="cv:keep" />
+        <SwitchRow label={t("Remove the ShadowMount+ backport")} hint={t("With kstuff running next to ShadowMount+, the installed game starts with the backport too. An image of the game that ShadowMount+ still mounts loses it as well.")}
+          on={dropBp} onChange={setDropBp} hidden={!backportShown} dataKey="cv:backport" />
       </div>
       <SwitchRow label={many ? t("Delete the sources when done") : t("Delete the source when done")}
         hint={many ? t("Each one after its conversion succeeds") : entry.kind === "fpkg" || entry.kind === "ffpkg" ? t("Frees {size} after a successful conversion", { size: bytes(entry.size) }) : t("Frees its space after a successful conversion")}

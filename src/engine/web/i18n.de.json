@@ -1064,5 +1064,18 @@
  "Install on {name}…": "Auf {name} installieren…",
  "Builds the package here while the console installs it": "Erstellt das Paket hier, während die Konsole es installiert",
  "Builds the packages here while the console installs them": "Erstellt die Pakete hier, während die Konsole sie installiert",
- "Package for another engine's install": "Paket für die Installation einer anderen Engine"
+ "Package for another engine's install": "Paket für die Installation einer anderen Engine",
+ "ShadowMount+ backport found": "ShadowMount+-Backport gefunden",
+ "{n} game has a backport": "{n} Spiel hat einen Backport",
+ "{n} games have backports": "{n} Spiele haben Backports",
+ "Remove it once installed": "Nach der Installation entfernen",
+ "Remove them once installed": "Nach der Installation entfernen",
+ "With kstuff running next to ShadowMount+, the installed game starts with the backport too. An image of the game that ShadowMount+ still mounts loses it as well.": "Läuft kstuff neben ShadowMount+, startet auch das installierte Spiel mit dem Backport. Ein Image des Spiels, das ShadowMount+ noch einbindet, verliert ihn ebenfalls.",
+ "Keep it": "Behalten",
+ "Keep them": "Behalten",
+ "The installed game may start with it": "Das installierte Spiel startet womöglich damit",
+ "Remove the ShadowMount+ backport": "ShadowMount+-Backport entfernen",
+ "The ShadowMount+ backport is removed": "Der ShadowMount+-Backport wird entfernt",
+ "ShadowMount+ backport removed: {list}": "ShadowMount+-Backport entfernt: {list}",
+ "the ShadowMount+ backport was not removed: {reason}": "der ShadowMount+-Backport wurde nicht entfernt: {reason}"
 }

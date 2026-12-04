@@ -80,6 +80,10 @@ Chronological log below; **read "Where we are" and "Next session" first.**
   main and wait for CI before tagging. Catalog PR from the fork branch
   update-alembic-0.5.0: darkxex/ps5-homebrew-catalog#1084 (opened by the
   owner: auto mode refuses it).
+- **Unreleased (after 0.8.0):** installing a game that has a ShadowMount+
+  backport asks whether to remove it once installed (owner, 2026-12-04:
+  with kstuff next to ShadowMount+, installed games started with the
+  backport). Not tried on the console. For the release notes.
 - **Unreleased (after 0.6.5):** folder outputs, engine copies and the
   emulator added in place now get the execute bit (every file on the
   console). Up to 0.6.5 a folder written by Alembic had 0644 files and
@@ -5718,3 +5722,33 @@ were deleted (2026-11-27); the snapshots stay in `.refs/snapshots/` here.
 
 Older plan items (faster reading, PS5 build, LZ4 packs, FPKG, UFS2 and PFS
 writers, the downloader for third-party files) are done; see the log above.
+
+### 2026-12-04: removing a game's ShadowMount+ backport when it is installed
+
+- Owner: with kstuff and ShadowMount+ running side by side, an installed
+  game picks up the backport of its title (ShadowMount+ lays
+  `<backports>/<TITLE_ID>` over the installed game too, not only over the
+  image). Asked for an option or an alert on package and image installs,
+  removing the backport when chosen.
+- Engine: `JobSpec::remove_backport` (install jobs, and convert with
+  `install_after`). `images::backports_of` finds `<root>/<TITLE_ID>` in
+  every backports folder (`backport_roots`: `config.backports_root`, each
+  scan folder's `backports/` and one folder below; shared with
+  `repair_alembic_app`); title IDs must be `^[A-Z]{4}[0-9]{5}$`, so an empty
+  or odd one never names a whole backports folder (unit test). The folders
+  are deleted only after the install succeeded: once the installer has the
+  package (package files), after the installer has read it all (streamed and
+  remote installs), after `install_then_remove` (convert). A failure is a
+  job warning; `backports_removed` lists what went. Install plans, and
+  convert plans to FPKG, carry `backports` (this engine's).
+- Page and app: when a plan lists backports, Install (packages, one or
+  several), Install… (images and folders) and Convert's "Install when done"
+  ask. Install asks after its confirmation with a choice ("Remove it once
+  installed", focused first / "Keep it"; ○ cancels the install); Convert
+  shows a "Remove the ShadowMount+ backport" switch (on) under "Install when
+  done". Not offered for an install on a paired console (its backports are
+  not known here) nor when another engine converts. The queue card says
+  what was removed. Pictures: app/preview.sh and the page against the mock
+  (Quiet Orbit has a backport there).
+- Not tried on the console yet: ShadowMount+'s own `backport_path` from its
+  API is not consulted, only the folders it scans by convention.

@@ -478,6 +478,10 @@ számítógépre akarod korlátozni; ekkor más motorok sem érik el.
   játék előbb csomaggá alakul. Ha a Fájlok vagy az Image-ek lapon kiválasztasz
   egy játékot, a **Telepítés…** az **Átalakítás…** mellett jelenik meg
   (csomagnál a **Telepítés** átadja a konzol telepítőjének).
+  Ha a játéknak van ShadowMount+ backportja, az Alembic megkérdezi, hogy a
+  telepítés után eltávolítsa-e: ha a kstuff a ShadowMount+ mellett fut, a
+  telepített játék is a backporttal indul (a játék ShadowMount+ által még
+  csatolt image-e is elveszíti).
 - **A PC-n lévő játék telepítése a konzolra:** párosítsd a motorokat, majd a
   PC oldalán használd a **Telepítés ide: <konzol>…** parancsot a játék
   képfájlján vagy mappáján (vagy a konzolon a **Telepítés…** parancsot a PC

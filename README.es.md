@@ -463,6 +463,10 @@ entonces los demás motores no pueden contactar con él.
   de PS5; un juego de PS4 se convierte antes en paquete. Al elegir un juego
   en Archivos o Imágenes aparece **Instalar…** junto a **Convertir…** (con un
   paquete, **Instalar** lo pasa al instalador de la consola).
+  Si el juego tiene un backport de ShadowMount+, Alembic pregunta si quitarlo
+  una vez instalado: con kstuff funcionando junto a ShadowMount+, el juego
+  instalado también arranca con el backport (una imagen del juego que
+  ShadowMount+ aún monta también lo pierde).
 - **Instalar en la consola un juego del PC:** empareja los motores y usa
   **Instalar en <consola>…** en la imagen o carpeta del juego en la página
   del PC (o **Instalar…** en el juego del PC en Imágenes o Archivos de la

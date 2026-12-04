@@ -1064,5 +1064,18 @@
  "Install on {name}…": "{name} cihazına kur…",
  "Builds the package here while the console installs it": "Konsol kurarken paketi burada oluşturur",
  "Builds the packages here while the console installs them": "Konsol kurarken paketleri burada oluşturur",
- "Package for another engine's install": "Başka bir motorun kurulumu için paket"
+ "Package for another engine's install": "Başka bir motorun kurulumu için paket",
+ "ShadowMount+ backport found": "ShadowMount+ backport'u bulundu",
+ "{n} game has a backport": "{n} oyunun backport'u var",
+ "{n} games have backports": "{n} oyunun backport'u var",
+ "Remove it once installed": "Kurulduktan sonra kaldır",
+ "Remove them once installed": "Kurulduktan sonra kaldır",
+ "With kstuff running next to ShadowMount+, the installed game starts with the backport too. An image of the game that ShadowMount+ still mounts loses it as well.": "kstuff ShadowMount+ ile birlikte çalışırken kurulu oyun da backport ile başlar. ShadowMount+'ın hâlâ bağladığı oyun imajı da onu kaybeder.",
+ "Keep it": "Sakla",
+ "Keep them": "Sakla",
+ "The installed game may start with it": "Kurulu oyun onunla başlayabilir",
+ "Remove the ShadowMount+ backport": "ShadowMount+ backport'unu kaldır",
+ "The ShadowMount+ backport is removed": "ShadowMount+ backport'u kaldırılır",
+ "ShadowMount+ backport removed: {list}": "ShadowMount+ backport'u kaldırıldı: {list}",
+ "the ShadowMount+ backport was not removed: {reason}": "ShadowMount+ backport'u kaldırılamadı: {reason}"
 }

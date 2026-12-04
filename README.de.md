@@ -470,6 +470,10 @@ beschränken; andere Engines erreichen sie dann nicht.
   in Dateien oder Images auszuwählen bietet **Installieren…** neben
   **Umwandeln…** an (bei einem Paket übergibt **Installieren** es dem
   Installer der Konsole).
+  Hat das Spiel einen ShadowMount+-Backport, fragt Alembic, ob er nach der
+  Installation entfernt werden soll: Läuft kstuff neben ShadowMount+, startet
+  auch das installierte Spiel mit dem Backport (ein Image des Spiels, das
+  ShadowMount+ noch einbindet, verliert ihn ebenfalls).
 - **Ein Spiel vom PC auf der Konsole installieren:** Kopple die Engines und
   nutze dann auf der Seite des PCs **Auf <Konsole> installieren…** beim Image
   oder Ordner des Spiels (oder auf der Konsole **Installieren…** beim Spiel

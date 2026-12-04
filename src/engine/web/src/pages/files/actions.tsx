@@ -20,7 +20,7 @@ import { openConvert } from "../../dialogs/ConvertDialog";
 import { openDest } from "../../dialogs/FolderPicker";
 import { getNeeds } from "../../dialogs/getNeeds";
 import { browse } from "./browse";
-import { installGames, installConsoles } from "./install";
+import { installGames, installConsoles, backportsToRemove } from "./install";
 import { showTab, goBack } from "../../input/history";
 import { startSelecting, selectAll, selectableCount } from "../../state/selection";
 import { loadImages } from "../../state/images";
@@ -151,7 +151,9 @@ async function installPkg(e: Entry) {
       ? t("The console installs it in the background; follow it in Downloads. The engine serves it to the installer: keep the engine running and the file in place until the install has finished.")
       : t("The console installs it in the background; follow it in Downloads. Keep the file until the install has finished.")}</p></div>;
   if (!await ask({ title: t("Install this package?"), body, ok: t("Install") })) return;
-  try { await api("POST", "/api/jobs", { kind: "install", input: e.path }); toast(t("Install queued"), "ok"); refreshJobs(); }
+  const drop = await backportsToRemove([e]);
+  if (drop === null) return;
+  try { await api("POST", "/api/jobs", { kind: "install", input: e.path, ...(drop.length ? { remove_backport: true } : {}) }); toast(t("Install queued"), "ok"); refreshJobs(); }
   catch (err: any) { toast(tMsg(err.message), "bad"); }
 }
 

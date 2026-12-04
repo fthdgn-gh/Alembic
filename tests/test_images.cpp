@@ -165,6 +165,43 @@ TEST_CASE(images_repair_alembic_app_removes_only_what_the_job_wrote) {
     CHECK(!removed.empty());
 }
 
+TEST_CASE(images_backports_of_a_title_are_found_and_removed) {
+    const std::string root = test::make_temp_dir();
+    EngineConfig config;
+    config.state_dir = root + "/state";
+    config.backports_root = root + "/data-backports";
+    const std::string scan = root + "/homebrew";
+    test::make_dir(scan);
+    test::make_dir(scan + "/games");
+    // The title's backports: in the fallback folder and below a scan folder.
+    test::make_dir(config.backports_root);
+    test::make_dir(config.backports_root + "/PPSA01234");
+    test::make_dir(config.backports_root + "/PPSA01234/fakelib");
+    test::write_file(config.backports_root + "/PPSA01234/fakelib/libSceAmpr.sprx", std::vector<std::uint8_t>(8, 1));
+    test::make_dir(scan + "/games/backports");
+    test::make_dir(scan + "/games/backports/PPSA01234");
+    test::write_file(scan + "/games/backports/PPSA01234/eboot.bin", std::vector<std::uint8_t>(8, 2));
+    // Another title's: stays.
+    test::make_dir(config.backports_root + "/PPSA05678");
+    test::write_file(config.backports_root + "/PPSA05678/x.bin", std::vector<std::uint8_t>(8, 3));
+
+    CHECK(images::backports_of("PPSA01234", config, {scan}).size() == 2);
+    // A malformed title ID never names a whole backports folder (or anything else).
+    for (const char* bad : {"", ".", "..", "PPSA0123", "ppsa01234", "PPSA0123/", "../PPSA01"})
+        CHECK(images::backports_of(bad, config, {scan}).empty());
+    std::string error;
+    CHECK(images::remove_backports("", config, {scan}, &error).empty());
+    CHECK(path_exists(config.backports_root + "/PPSA01234"));
+
+    const auto removed = images::remove_backports("PPSA01234", config, {scan}, &error);
+    CHECK(removed.size() == 2);
+    CHECK(error.empty());
+    CHECK(!path_exists(config.backports_root + "/PPSA01234"));
+    CHECK(!path_exists(scan + "/games/backports/PPSA01234"));
+    CHECK(is_directory(scan + "/games/backports"));
+    CHECK(is_regular_file(config.backports_root + "/PPSA05678/x.bin"));
+}
+
 TEST_CASE(ampr_emu_job_refuses_titles_that_do_not_use_the_apr) {
     const std::string root = test::make_temp_dir();
     EngineConfig config;

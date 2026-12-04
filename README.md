@@ -417,6 +417,10 @@ engines can't reach it then.
   to a package first. Choosing a game in Files or Images offers **Install…**
   next to **Convert…** (for a package, **Install** hands it to the console's
   installer).
+  When the game has a ShadowMount+ backport, Alembic asks whether to remove
+  it once the game is installed: with kstuff running next to ShadowMount+,
+  the installed game starts with the backport too (an image of the game that
+  ShadowMount+ still mounts loses it as well).
 - **Install a game on your PC on the console:** pair the engines, then use
   **Install on <console>…** on the game's image or folder in the PC's page
   (or **Install…** on the PC's game in Images or Files on the console). The

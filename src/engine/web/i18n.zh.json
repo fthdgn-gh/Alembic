@@ -1064,5 +1064,18 @@
  "Install on {name}…": "在 {name} 上安装…",
  "Builds the package here while the console installs it": "主机安装时在此构建安装包",
  "Builds the packages here while the console installs them": "主机安装时在此构建安装包",
- "Package for another engine's install": "供另一个引擎安装的安装包"
+ "Package for another engine's install": "供另一个引擎安装的安装包",
+ "ShadowMount+ backport found": "发现 ShadowMount+ backport",
+ "{n} game has a backport": "{n} 个游戏有 backport",
+ "{n} games have backports": "{n} 个游戏有 backport",
+ "Remove it once installed": "安装后删除",
+ "Remove them once installed": "安装后删除",
+ "With kstuff running next to ShadowMount+, the installed game starts with the backport too. An image of the game that ShadowMount+ still mounts loses it as well.": "kstuff 与 ShadowMount+ 同时运行时，已安装的游戏启动时也会带上此 backport。ShadowMount+ 仍在挂载的此游戏映像也会失去它。",
+ "Keep it": "保留",
+ "Keep them": "保留",
+ "The installed game may start with it": "已安装的游戏可能会带着它启动",
+ "Remove the ShadowMount+ backport": "删除 ShadowMount+ backport",
+ "The ShadowMount+ backport is removed": "将删除 ShadowMount+ backport",
+ "ShadowMount+ backport removed: {list}": "已删除 ShadowMount+ backport：{list}",
+ "the ShadowMount+ backport was not removed: {reason}": "未能删除 ShadowMount+ backport：{reason}"
 }
