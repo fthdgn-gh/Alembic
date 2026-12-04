@@ -422,7 +422,8 @@ struct PackageOptions {
     bool single_playgo_chunk = false;
     // Several chunks kept in the console's layout (build_playgo's `console`):
     // a game asking PlayGo about its own chunk IDs finds them (NOTES
-    // 2026-12-04). convert turns it on.
+    // 2026-12-04); and the game's playgo-scenario.json as CNT entry 0x3000.
+    // convert turns it on.
     bool console_playgo = false;
     // The outer PFS unencrypted (kPlaintextSeed, `seed` ignored), which the
     // console mounts; off, AES-XTS as img_create writes it, which it does not.

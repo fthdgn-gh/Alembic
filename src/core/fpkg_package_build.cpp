@@ -891,6 +891,14 @@ Result<PackageResult> build_package(const tree::Source& source, const tree::Node
         if (std::none_of(entries.begin(), entries.end(), [&](const CntEntry& e) { return e.id == m.id; })) entries.push_back(std::move(m));
     add(0x2010, "playgo-hash-table.dat", playgo.hash_table, 0x08000000);
     add(0x2011, "playgo-ficm.dat", playgo.ficm, 0x08000000);
+    // The game's playgo-scenario.json, as packages made from retail games
+    // carry it (last, flags as the other PlayGo entries); ProsperoPkgTool
+    // leaves it out (NOTES 2026-12-04).
+    if (options.console_playgo)
+        if (const tree::Node* n = sce_sys_file("playgo-scenario.json")) {
+            ALEMBIC_ASSIGN(std::vector<std::uint8_t> scenario, read_node(source, *n));
+            add(0x3000, "playgo-scenario.json", std::move(scenario), 0x08000000);
+        }
     CntParameters cnt_parameters;
     cnt_parameters.content_id = param.content_id;
     cnt_parameters.passcode = options.passcode;
