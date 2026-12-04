@@ -82,7 +82,9 @@ Chronological log below; **read "Where we are" and "Next session" first.**
   owner: auto mode refuses it).
 - **Unreleased (after 0.8.0):** packages keep a game's PlayGo chunks again,
   in the layout the console takes, and carry its playgo-scenario.json
-  (log 2026-12-04; console test pending). Install hands a package that is
+  (log 2026-12-04), and say which languages the game has: they said all of
+  them, and a one-language game waited for the rest (log 2026-12-05;
+  console test pending). Install hands a package that is
   not on the internal drive to the installer over HTTP: given a path on
   /mnt/ext1 it refused with 0x80b2150f, over HTTP it installed (2026-12-05).
   Installing a game that has a ShadowMount+
@@ -5796,3 +5798,29 @@ writers, the downloader for third-party files) are done; see the log above.
   multi-chunk package the installer refuses again means going back to one
   chunk. README and CLAUDE.md still say "one PlayGo chunk": change them
   once the console takes it.
+
+### 2026-12-05: the cause was the language mask (playgo-chunk.dat 0x38)
+
+- The 100-chunk package (2026-12-04 change, plus playgo-scenario.json as
+  CNT entry 0x3000) installed, the game still said it was finishing its
+  setup and downloading resources. The original package, installed over
+  HTTP, **resumes the save**: so it is the package, not installing.
+- The two installs' `app.json` aside, their PlayGo status records
+  (`/user/app/<title>/app.xml`) differ in one value: `language_mask`,
+  0x4000000000000000 for the original, 0xFFFFFFFFFFFFFFFF for ours. The
+  console takes it from `playgo-chunk.dat` 0x38, which both our writers set
+  to all FF. In every sample 0x38 is the OR of the chunks' language masks;
+  this game's chunks (and 0x38) name only language 1 (en-US; bit 63-n),
+  the one language pack it has. Recorded as installed in every language,
+  it waits for the others. Its exFAT carries the same playgo-chunk.dat as
+  the package (read over FTP), so the conversion has what it needs.
+- **Change:** both `console_chunk` and the one-chunk profile write the OR of
+  the chunks' masks at 0x38 (all FF stays all FF, so `fpkg-build` and the
+  oracles are unchanged). Test: `fpkg_playgo_chunks`, a one-language game.
+- 0.8.0's one-chunk packages had the same fault: any game whose chunks do
+  not name every language got "all languages" when installed.
+- Install of a package on `/mnt/ext1` by path: refused, 0x80b2150f; over
+  HTTP it installs. Install now sends packages off `/data` over HTTP.
+- **To do:** install the image again with this engine and resume; then
+  find out which of 2026-12-04's changes are still needed (one chunk with
+  the right mask may be enough) before changing README and CLAUDE.md.

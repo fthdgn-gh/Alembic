@@ -42,7 +42,10 @@ std::vector<std::uint8_t> single_chunk_profile(const std::string& content_id, st
     d[0x20] = 0x02;
     d[0x24] = 0x01;
     d[0x30] = 0x11;
-    std::fill(d.begin() + 0x38, d.begin() + 0x40, 0xFF);
+    // The package's languages: the console records them as the installed
+    // ones (app.xml's language_mask), so all of them makes a game that
+    // names one language wait for the others (NOTES 2026-12-05).
+    put_u64(&d[0x38], language_mask);
     std::memcpy(&d[0x40], content_id.data(), std::min<std::size_t>(content_id.size(), 0x80));
     section(d, 0xC0, 0x100, 0x20);
     section(d, 0xC8, 0x120, 0x08);
@@ -101,8 +104,9 @@ struct Extent {
 
 // The console's layout of a project with several chunks (`console`), as
 // packages the console installs have it (NOTES 2026-12-04): every section
-// 16-byte aligned, 0x85 at 0x1E, the extent count at 0x20, all languages at
-// 0x38, and the two extents of the one-chunk profile (both chunk 0's; the
+// 16-byte aligned, 0x85 at 0x1E, the extent count at 0x20, at 0x38 the OR of
+// the chunks' languages (every sample has it so; the console takes it as the
+// installed languages, NOTES 2026-12-05), and the two extents of the one-chunk profile (both chunk 0's; the
 // other chunks own nothing, as in such packages). img_create's serializer
 // (below) writes the count 4 at 0x20 and 0x85 at 0x1C and packs its
 // sections, which the installer refuses (0x80b21103, NOTES 2026-11-30).
@@ -145,7 +149,9 @@ std::vector<std::uint8_t> console_chunk(const std::string& content_id, const Pla
     put_u32(&d[0x20], static_cast<std::uint32_t>(extent_count));
     d[0x24] = 0x01;
     d[0x30] = 0x11;
-    std::fill(d.begin() + 0x38, d.begin() + 0x40, 0xFF);
+    std::uint64_t languages = 0;
+    for (const auto& c : project.chunks) languages |= c.language_mask;
+    put_u64(&d[0x38], languages);
     std::memcpy(&d[0x40], content_id.data(), std::min<std::size_t>(content_id.size(), 0x80));
     section(d, 0xC0, c0, c0_size);
     section(d, 0xC8, c8, c8_size);

@@ -525,6 +525,23 @@ TEST_CASE(fpkg_playgo_chunks) {
     REQUIRE_OK(parsed);
     CHECK_EQ(parsed->chunks.size(), 14u);
     CHECK(chunk_dat(kept) != chunk_dat(console));
+
+    // A game whose chunks all name one language: the header (0x38) names
+    // that one too, in both layouts, as the console records it as the
+    // installed languages (NOTES 2026-12-05).
+    test::write_file(game + "/sce_sys/playgo-chunk.dat",
+                     multi_chunk_playgo("UP0000-TEST00000_00-0000000000000000", std::vector<std::uint64_t>(14, 1ULL << 62)));
+    for (bool single_chunk : {false, true}) {
+        convert::Options o = pkg;
+        o.one_playgo_chunk = single_chunk;
+        std::string out = tmp + (single_chunk ? "/one-language-1.pkg" : "/one-language.pkg");
+        REQUIRE_OK(convert::run(game, out, convert::Format::fpkg, o));
+        auto data = chunk_dat(out);
+        CHECK(data.size() >= 0x120);
+        if (data.size() < 0x120) return;
+        CHECK(get_u64(&data[0x38]) == 1ULL << 62);
+        CHECK(get_u64(&data[0x110]) == 1ULL << 62); // chunk 0
+    }
 }
 
 namespace {
