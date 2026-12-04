@@ -1117,9 +1117,13 @@ Result<JsonValue> run_install(const JobSpec& spec, const EngineConfig& config, c
     std::string content_id, title, title_id;
     GameMetaCache cache(config.state_dir);
     if (auto m = cache.meta(input); m.ok()) { content_id = m->content_id; title = m->title; title_id = m->title_id; }
-    // The installer sees the console's own drives only: a package elsewhere
-    // (a network server, a paired engine, a browser) goes over HTTP.
-    const bool elsewhere = input.rfind("/peer/", 0) == 0 || netfs::Servers::handles(input) || convert::is_provided(input);
+    // The installer opens a path only on the internal drive (/data, which it
+    // sees as /user/data): it refused a package on an M.2/USB drive
+    // (/mnt/ext1) with 0x80b2150f and took it over HTTP (owner, 2026-12-05).
+    // So a package anywhere else (another drive, a network server, a paired
+    // engine, a browser) goes over HTTP.
+    const bool elsewhere = input.rfind("/data/", 0) != 0 || input.rfind("/peer/", 0) == 0 ||
+                           netfs::Servers::handles(input) || convert::is_provided(input);
     std::string uri = input, token;
     if (spec.install_via == "http" || elsewhere) {
         ALEMBIC_ASSIGN(token, pkg_sources::add(input));

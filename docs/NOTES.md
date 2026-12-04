@@ -81,7 +81,10 @@ Chronological log below; **read "Where we are" and "Next session" first.**
   update-alembic-0.5.0: darkxex/ps5-homebrew-catalog#1084 (opened by the
   owner: auto mode refuses it).
 - **Unreleased (after 0.8.0):** packages keep a game's PlayGo chunks again,
-  in the layout the console takes (log 2026-12-04; console test pending).
+  in the layout the console takes, and carry its playgo-scenario.json
+  (log 2026-12-04; console test pending). Install hands a package that is
+  not on the internal drive to the installer over HTTP: given a path on
+  /mnt/ext1 it refused with 0x80b2150f, over HTTP it installed (2026-12-05).
   Installing a game that has a ShadowMount+
   backport asks whether to remove it once installed (owner, 2026-12-04:
   with kstuff next to ShadowMount+, installed games started with the
