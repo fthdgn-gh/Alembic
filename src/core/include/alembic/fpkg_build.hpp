@@ -316,8 +316,10 @@ struct PlayGoFiles {
     std::string warning;
 };
 // `fih_pfs_offset`/`fih_cnt_offset`: where the outer PFS and the CNT start in the package.
+// `console`: several chunks in the layout the console's installer takes
+// (aligned sections; chunk 0 owns both extents); off, img_create's bytes.
 PlayGoFiles build_playgo(const std::string& content_id, const PlayGoProject& project, const InnerImage& inner,
-                         std::uint64_t fih_pfs_offset, std::uint64_t fih_cnt_offset);
+                         std::uint64_t fih_pfs_offset, std::uint64_t fih_cnt_offset, bool console = false);
 
 // ---- the CNT container (fpkg_cnt_build.cpp) ----
 
@@ -418,6 +420,10 @@ struct PackageOptions {
     // other chunks owning nothing, and the console's installer refuses such a
     // package with 0x80b21103 (NOTES 2026-11-30). convert turns it on.
     bool single_playgo_chunk = false;
+    // Several chunks kept in the console's layout (build_playgo's `console`):
+    // a game asking PlayGo about its own chunk IDs finds them (NOTES
+    // 2026-12-04). convert turns it on.
+    bool console_playgo = false;
     // The outer PFS unencrypted (kPlaintextSeed, `seed` ignored), which the
     // console mounts; off, AES-XTS as img_create writes it, which it does not.
     // convert turns it on.

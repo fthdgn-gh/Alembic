@@ -99,8 +99,98 @@ struct Extent {
     int chunk;
 };
 
+// The console's layout of a project with several chunks (`console`), as
+// packages the console installs have it (NOTES 2026-12-04): every section
+// 16-byte aligned, 0x85 at 0x1E, the extent count at 0x20, all languages at
+// 0x38, and the two extents of the one-chunk profile (both chunk 0's; the
+// other chunks own nothing, as in such packages). img_create's serializer
+// (below) writes the count 4 at 0x20 and 0x85 at 0x1C and packs its
+// sections, which the installer refuses (0x80b21103, NOTES 2026-11-30).
+std::vector<std::uint8_t> console_chunk(const std::string& content_id, const PlayGoProject& project,
+                                        std::uint64_t mchunk0, std::uint64_t mchunk1) {
+    auto align16 = [](std::size_t v) { return (v + 15) & ~static_cast<std::size_t>(15); };
+    std::vector<std::uint8_t> chunk_labels, scenario_labels;
+    std::vector<std::uint32_t> chunk_label_off, scenario_label_off;
+    for (const auto& c : project.chunks) {
+        chunk_label_off.push_back(static_cast<std::uint32_t>(chunk_labels.size()));
+        chunk_labels.insert(chunk_labels.end(), c.label.begin(), c.label.end());
+        chunk_labels.push_back(0);
+    }
+    for (const auto& s : project.scenarios) {
+        scenario_label_off.push_back(static_cast<std::uint32_t>(scenario_labels.size()));
+        scenario_labels.insert(scenario_labels.end(), s.label.begin(), s.label.end());
+        scenario_labels.push_back(0);
+    }
+    std::size_t items = 0;
+    for (const auto& s : project.scenarios) items += s.chunks.size();
+    const std::size_t rec = 0x20, extent_count = 2;
+    const std::size_t c0 = 0x100, c0_size = project.chunks.size() * rec;
+    const std::size_t c8 = align16(c0 + c0_size), c8_size = extent_count * 4;
+    const std::size_t d0 = align16(c8 + c8_size);
+    const std::size_t d8 = align16(d0 + chunk_labels.size()), d8_size = extent_count * 16;
+    const std::size_t e0 = align16(d8 + d8_size), e0_size = project.scenarios.size() * rec;
+    const std::size_t e8 = align16(e0 + e0_size), e8_size = items * 2;
+    const std::size_t f0 = align16(e8 + e8_size);
+    const std::size_t total = align16(f0 + scenario_labels.size());
+    std::vector<std::uint8_t> d(total, 0);
+    put_u32(&d[0], kPlgx);
+    put_u16(&d[4], 0x1000);
+    put_u16(&d[8], 1);
+    put_u16(&d[0xA], static_cast<std::uint16_t>(project.chunks.size()));
+    put_u16(&d[0xE], static_cast<std::uint16_t>(project.scenarios.size()));
+    put_u32(&d[0x10], static_cast<std::uint32_t>(total));
+    put_u16(&d[0x14], static_cast<std::uint16_t>(project.default_scenario));
+    put_u16(&d[0x16], 1);
+    d[0x1E] = 0x85;
+    put_u32(&d[0x20], static_cast<std::uint32_t>(extent_count));
+    d[0x24] = 0x01;
+    d[0x30] = 0x11;
+    std::fill(d.begin() + 0x38, d.begin() + 0x40, 0xFF);
+    std::memcpy(&d[0x40], content_id.data(), std::min<std::size_t>(content_id.size(), 0x80));
+    section(d, 0xC0, c0, c0_size);
+    section(d, 0xC8, c8, c8_size);
+    section(d, 0xD0, d0, chunk_labels.size());
+    section(d, 0xD8, d8, d8_size);
+    section(d, 0xE0, e0, e0_size);
+    section(d, 0xE8, e8, e8_size);
+    section(d, 0xF0, f0, scenario_labels.size());
+    for (std::size_t i = 0; i < project.chunks.size(); ++i) {
+        const std::size_t at = c0 + i * rec;
+        put_u32(&d[at], 0x00030080);
+        put_u32(&d[at + 4], i == 0 ? static_cast<std::uint32_t>(extent_count) : 0);
+        put_u32(&d[at + 8], 0x11);
+        put_u64(&d[at + 0x10], project.chunks[i].language_mask);
+        put_u32(&d[at + 0x18], i == 0 ? 0 : static_cast<std::uint32_t>(c8_size));
+        put_u32(&d[at + 0x1C], chunk_label_off[i]);
+    }
+    put_u32(&d[c8], 0);
+    put_u32(&d[c8 + 4], 1);
+    std::memcpy(&d[d0], chunk_labels.data(), chunk_labels.size());
+    put_u64(&d[d8], 0);
+    put_u64(&d[d8 + 8], mchunk0);
+    put_u64(&d[d8 + 16], mchunk0);
+    put_u64(&d[d8 + 24], mchunk1);
+    std::size_t seq = 0;
+    for (std::size_t i = 0; i < project.scenarios.size(); ++i) {
+        const auto& s = project.scenarios[i];
+        const std::size_t at = e0 + i * rec;
+        put_u32(&d[at], 0x21);
+        put_u16(&d[at + 0x14], static_cast<std::uint16_t>(s.initial_chunk_count));
+        put_u16(&d[at + 0x16], static_cast<std::uint16_t>(s.chunks.size()));
+        put_u32(&d[at + 0x18], static_cast<std::uint32_t>(seq));
+        put_u32(&d[at + 0x1C], scenario_label_off[i]);
+        for (int c : s.chunks) {
+            put_u16(&d[e8 + seq], static_cast<std::uint16_t>(c));
+            seq += 2;
+        }
+    }
+    std::memcpy(&d[f0], scenario_labels.data(), scenario_labels.size());
+    return d;
+}
+
 Result<std::vector<std::uint8_t>> build_chunk(const std::string& content_id, const PlayGoProject& project,
-                                              const InnerImage& inner, std::uint64_t pfs_offset, std::uint64_t cnt_offset) {
+                                              const InnerImage& inner, std::uint64_t pfs_offset, std::uint64_t cnt_offset,
+                                              bool console) {
     ALEMBIC_TRY(validate(content_id, project));
     if (pfs_offset % kOuterBlock != 0 || cnt_offset <= pfs_offset) return bad("PLGX needs ordered, aligned offsets");
     // Every file is in chunk 0 (no per-file assignments), so the extents are
@@ -118,11 +208,13 @@ Result<std::vector<std::uint8_t>> build_chunk(const std::string& content_id, con
     std::vector<std::vector<std::uint32_t>> ids(project.chunks.size());
     for (std::size_t i = 0; i < extents.size(); ++i) ids[static_cast<std::size_t>(extents[i].chunk)].push_back(static_cast<std::uint32_t>(i));
 
-    if (project.chunks.size() == 1 && project.scenarios.size() == 1) {
+    if ((project.chunks.size() == 1 && project.scenarios.size() == 1) || console) {
         std::uint64_t aligned = inner.image_length == 0 ? 0 : align_up(inner.image_length, kOuterBlock);
         std::uint64_t total = cnt_offset;
         std::uint64_t m0 = aligned > 0 && aligned < total ? aligned : total - kOuterBlock;
-        return single_chunk_profile(content_id, project.chunks[0].language_mask, m0, total - m0);
+        if (project.chunks.size() == 1 && project.scenarios.size() == 1)
+            return single_chunk_profile(content_id, project.chunks[0].language_mask, m0, total - m0);
+        return console_chunk(content_id, project, m0, total - m0);
     }
 
     // The general serializer.
@@ -319,13 +411,13 @@ Result<PlayGoProject> parse_playgo_chunk(const std::vector<std::uint8_t>& data_i
 }
 
 PlayGoFiles build_playgo(const std::string& content_id, const PlayGoProject& project, const InnerImage& inner,
-                         std::uint64_t fih_pfs_offset, std::uint64_t fih_cnt_offset) {
+                         std::uint64_t fih_pfs_offset, std::uint64_t fih_cnt_offset, bool console) {
     PlayGoFiles out;
-    auto chunk = build_chunk(content_id, project, inner, fih_pfs_offset, fih_cnt_offset);
+    auto chunk = build_chunk(content_id, project, inner, fih_pfs_offset, fih_cnt_offset, console);
     if (!chunk.ok()) {
         out.fell_back = true;
         out.warning = chunk.error().message;
-        chunk = build_chunk(content_id, default_playgo_project(), inner, fih_pfs_offset, fih_cnt_offset);
+        chunk = build_chunk(content_id, default_playgo_project(), inner, fih_pfs_offset, fih_cnt_offset, console);
     }
     if (chunk.ok()) out.chunk = std::move(*chunk);
 

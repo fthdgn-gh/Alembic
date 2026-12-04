@@ -861,7 +861,7 @@ Result<PackageResult> build_package(const tree::Source& source, const tree::Node
     std::vector<std::uint8_t> header = fih_header(fih);
 
     // ---- PlayGo and the CNT. ----
-    PlayGoFiles playgo = build_playgo(param.content_id, project, inner, kHeaderRegion, kHeaderRegion + outer_length);
+    PlayGoFiles playgo = build_playgo(param.content_id, project, inner, kHeaderRegion, kHeaderRegion + outer_length, options.console_playgo);
     if (playgo.fell_back) result.warnings.push_back("the PlayGo project did not fit (" + playgo.warning + "); using the default one");
     std::vector<CntEntry> entries;
     auto add = [&](std::uint32_t id, std::string name, std::vector<std::uint8_t> data, std::uint32_t flags1) {

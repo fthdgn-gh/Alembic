@@ -80,7 +80,9 @@ Chronological log below; **read "Where we are" and "Next session" first.**
   main and wait for CI before tagging. Catalog PR from the fork branch
   update-alembic-0.5.0: darkxex/ps5-homebrew-catalog#1084 (opened by the
   owner: auto mode refuses it).
-- **Unreleased (after 0.8.0):** installing a game that has a ShadowMount+
+- **Unreleased (after 0.8.0):** packages keep a game's PlayGo chunks again,
+  in the layout the console takes (log 2026-12-04; console test pending).
+  Installing a game that has a ShadowMount+
   backport asks whether to remove it once installed (owner, 2026-12-04:
   with kstuff next to ShadowMount+, installed games started with the
   backport). Not tried on the console. For the release notes.
@@ -5759,3 +5761,35 @@ writers, the downloader for third-party files) are done; see the log above.
   param.json through convert::open).
 - Not tried on the console yet: ShadowMount+'s own `backport_path` from its
   API is not consulted, only the folders it scans by convention.
+
+### 2026-12-04: an installed game could not resume its save (one PlayGo chunk)
+
+- Owner: a 96 GB zstd exFAT, installed with Install… (job 293), starts but
+  cannot resume its save; the image through ShadowMount+ resumes the same
+  save. Not the Unreal `saved/` rule (job 293 left out only the AMPR
+  emulator) and not the save data (same title ID and version).
+- The installed `app.pkg` has the original package's 283 files; its total
+  is 4,352 bytes smaller, all of it `sce_sys/playgo-chunk.dat` (4,768 bytes
+  → 416): the original declares 100 chunks, all in the initial set; ours
+  one. Suspect: the game asks PlayGo about its own chunk IDs; installed,
+  PlayGo answers (a mounted image does not) and the chunks do not exist.
+- The original's table: chunk 0 owns [0, 0x1423170000) and the tail, chunk 1
+  one 64 KiB extent, **chunks 2-99 own nothing**; sections 16-byte aligned;
+  0x85 at 0x1E; **0x20 = the extent count** (3; other samples: 15 for 15
+  extents, 33 for 33; our one-chunk profile writes 2 for its 2). Two other
+  samples have 68 empty chunks. So 2026-11-30's refusal was more likely
+  img_create's serializer (0x20 = 4, 0x85 at 0x1C, sections packed) than the
+  empty chunks.
+- **Change:** `PackageOptions::console_playgo` (`build_playgo`'s `console`,
+  `console_chunk`): every chunk and scenario kept, aligned sections, those
+  header fields, and the one-chunk profile's two extents, both chunk 0's;
+  ficm and hash table unchanged (every file in chunk 0). `convert` uses it
+  by default; `--one-playgo-chunk` gives 0.8.0's single chunk,
+  `--keep-playgo-chunks` img_create's bytes (round trips). `fpkg-build`
+  unchanged: `compare.sh` byte for byte; `roundtrip.sh` on a 100-chunk
+  sample P2 == P1. (The 14-chunk sample's round trip stops at its
+  `ampr_emu.index` check of p2.pkg, the same before this change.)
+- **To do:** install the game again with this engine and resume the save; a
+  multi-chunk package the installer refuses again means going back to one
+  chunk. README and CLAUDE.md still say "one PlayGo chunk": change them
+  once the console takes it.

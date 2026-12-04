@@ -126,10 +126,15 @@ struct Options {
     // `keep_ampr_emulator` packages the game as it is; LZ4 packing (`lz4`)
     // keeps it too, since the packs need their runtime.
     bool keep_ampr_emulator = false;
-    // FPKG output: keep a game's own PlayGo chunks as img_create does
-    // (PackageOptions::single_playgo_chunk off), which the console's installer
-    // refuses when there is more than one. Round trips against fpkg-build.
+    // FPKG output: a game's own PlayGo chunks are kept in the layout the
+    // console's installer takes (PackageOptions::console_playgo): a game that
+    // asks PlayGo about its chunks finds them (NOTES 2026-12-04; with one
+    // chunk, a game could not resume its save). `keep_playgo_chunks` keeps
+    // them as img_create writes them instead (round trips against
+    // fpkg-build; the installer refuses that with more than one), and
+    // `one_playgo_chunk` makes them one (single_playgo_chunk, 0.8.0's way).
     bool keep_playgo_chunks = false;
+    bool one_playgo_chunk = false;
     // FPKG output: an AES-XTS outer PFS as img_create writes it (the console
     // does not mount it; PackageOptions::plaintext_outer off). Round trips.
     bool encrypt_outer_pfs = false;

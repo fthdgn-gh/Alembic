@@ -777,7 +777,8 @@ Result<Report> run(const std::string& input_path, const std::string& output, For
         o.overwrite = options.overwrite;
         if (!o.threads) o.threads = options.ffpfsc.compression.threads;
         o.fake_sign = options.fake_sign;
-        o.single_playgo_chunk = !options.keep_playgo_chunks;
+        o.single_playgo_chunk = options.one_playgo_chunk && !options.keep_playgo_chunks;
+        o.console_playgo = !options.keep_playgo_chunks;
         o.plaintext_outer = !options.encrypt_outer_pfs;
         o.console_naps = !options.encrypt_outer_pfs;
         o.np_files_inside = !options.encrypt_outer_pfs;

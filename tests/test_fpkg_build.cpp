@@ -458,10 +458,11 @@ TEST_CASE(playgo_single_chunk_project_joins_languages) {
     CHECK(one.scenarios[0].chunks == std::vector<int>{0});
 }
 
-// The console's installer refuses a package whose PlayGo chunks own nothing
-// (0x80b21103), which a game's own multi-chunk playgo-chunk.dat gave: convert
-// makes it one chunk, the same package as a game without one (NOTES 2026-11-30).
-TEST_CASE(fpkg_makes_one_playgo_chunk) {
+// A game's own PlayGo chunks: kept by default in the layout the console's
+// installer takes (aligned sections, the extent count at 0x20; NOTES
+// 2026-12-04), one chunk with one_playgo_chunk (0.8.0's way, the same package
+// as a game without the file), img_create's layout with keep_playgo_chunks.
+TEST_CASE(fpkg_playgo_chunks) {
     std::string keys = keys_folder();
     if (keys.empty()) {
         std::printf("  (skipped: no ProsperoPkgTool key moduli in .refs)\n");
@@ -478,26 +479,52 @@ TEST_CASE(fpkg_makes_one_playgo_chunk) {
     masks[0] = 0xFFFFFFFF00000000ULL;
     masks[13] = 0x00000000FFFFFFFFULL;
     test::write_file(game + "/sce_sys/playgo-chunk.dat", multi_chunk_playgo("UP0000-TEST00000_00-0000000000000000", masks));
-    std::string out = tmp + "/one.pkg";
-    REQUIRE_OK(convert::run(game, out, convert::Format::fpkg, pkg));
-    CHECK(test::read_file(out) == test::read_file(reference));
+    auto chunk_dat = [](const std::string& package) -> std::vector<std::uint8_t> {
+        auto in = convert::open(package);
+        if (!in.ok()) return {};
+        const tree::Node* node = tree::find(in->tree->root(), "sce_sys/playgo-chunk.dat");
+        if (!node) return {};
+        auto file = in->tree->open(*node);
+        if (!file.ok()) return {};
+        std::vector<std::uint8_t> data(static_cast<std::size_t>(node->size));
+        if (!(*file)->read_at(0, data).ok()) return {};
+        return data;
+    };
+
+    convert::Options one = pkg;
+    one.one_playgo_chunk = true;
+    std::string single = tmp + "/one.pkg";
+    REQUIRE_OK(convert::run(game, single, convert::Format::fpkg, one));
+    CHECK(test::read_file(single) == test::read_file(reference));
+
+    std::string console = tmp + "/console.pkg";
+    REQUIRE_OK(convert::run(game, console, convert::Format::fpkg, pkg));
+    {
+        auto data = chunk_dat(console);
+        CHECK(data.size() >= 0x100);
+        if (data.size() < 0x100) return;
+        auto parsed = parse_playgo_chunk(data);
+        REQUIRE_OK(parsed);
+        CHECK_EQ(parsed->chunks.size(), 14u);
+        CHECK_EQ(parsed->scenarios.size(), 2u);
+        CHECK_EQ(data.size() % 16, 0u);
+        CHECK_EQ(get_u32(&data[0x10]), data.size());
+        CHECK_EQ(data[0x1E], 0x85);
+        CHECK_EQ(get_u32(&data[0x20]), get_u32(&data[0xDC]) / 16); // the extent count
+        for (std::size_t at = 0xC0; at < 0xF8; at += 8) CHECK_EQ(get_u32(&data[at]) % 16, 0u);
+        // Chunk 0 owns both extents; they cover the package up to the CNT.
+        CHECK_EQ(get_u32(&data[0x100 + 4]), 2u);
+        CHECK_EQ(get_u32(&data[0x100 + 0x20 + 4]), 0u);
+    }
 
     convert::Options keep = pkg;
     keep.keep_playgo_chunks = true;
     std::string kept = tmp + "/kept.pkg";
     REQUIRE_OK(convert::run(game, kept, convert::Format::fpkg, keep));
-    auto in = convert::open(kept);
-    REQUIRE_OK(in);
-    const tree::Node* node = tree::find(in->tree->root(), "sce_sys/playgo-chunk.dat");
-    CHECK(node != nullptr);
-    if (!node) return;
-    auto file = in->tree->open(*node);
-    REQUIRE_OK(file);
-    std::vector<std::uint8_t> data(static_cast<std::size_t>(node->size));
-    REQUIRE_OK((*file)->read_at(0, data));
-    auto parsed = parse_playgo_chunk(data);
+    auto parsed = parse_playgo_chunk(chunk_dat(kept));
     REQUIRE_OK(parsed);
     CHECK_EQ(parsed->chunks.size(), 14u);
+    CHECK(chunk_dat(kept) != chunk_dat(console));
 }
 
 namespace {
