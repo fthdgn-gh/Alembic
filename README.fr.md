@@ -165,8 +165,10 @@ page affichent les mêmes choses et fonctionnent de la même façon.
 3. **Comme paquet** (expérimental), sur une console qui installe les
    paquets factices : installez `alembic-app-<version>.pkg` depuis les versions
    publiées comme n'importe quel jeu (par exemple avec **Installer** d'Alembic
-   lui-même). Ses mises à jour remplacent l'image, pas un paquet installé :
-   installez le nouveau paquet à la main. Essayé sur une console : il
+   lui-même). Réglages → Mises à jour installe le nouveau paquet : le moteur le
+   télécharge, l'application se ferme et la console l'installe (une copie de
+   l'application pour ShadowMount+ est masquée, pour qu'elle ne prenne pas la
+   place de celle installée). Essayé sur une console : il
    s'installe et démarre.
 
 Lancez-la. Si aucun moteur ne répond, elle envoie le sien au chargeur ELF sur

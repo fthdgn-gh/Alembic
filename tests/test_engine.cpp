@@ -22,6 +22,7 @@ using namespace alembic::engine;
 #include <atomic>
 #include <cctype>
 #include <chrono>
+#include <mutex>
 #include <thread>
 #include <cstring>
 
@@ -582,6 +583,121 @@ TEST_CASE(update_replaces_the_console_app_image) {
     CHECK(path_exists(homebrew + "/some-game.ffpkg"));
     CHECK_EQ(rescans.load(), 1);
     CHECK(u.status()["app"]["current"].boolean());
+}
+
+// Installed from its package: the release's package is downloaded, installed
+// once the app is closed (its mount gone), and ShadowMount+'s copies hidden.
+TEST_CASE(update_installs_the_console_app_package) {
+    using namespace alembic::engine::update;
+    std::string root = test::make_temp_dir(), homebrew = root + "/homebrew", state = root + "/state";
+    REQUIRE_OK(make_directory(homebrew));
+    REQUIRE_OK(make_directory(homebrew + "/PPSA99594"));
+    REQUIRE_OK(alembic::engine::write_text(homebrew + "/some-game.ffpkg", "a game"));
+    std::string package = "new package";
+    auto sha = [](const std::string& d) {
+        Sha256 h;
+        h.update(Bytes(reinterpret_cast<const std::uint8_t*>(d.data()), d.size()));
+        return Sha256::hex(h.finish());
+    };
+    const std::string sums = sha("new package") + "  alembic-app-v0.8.2.pkg\n" + sha("image") + "  alembic-app-v0.8.2.ffpkg\n";
+    std::atomic<bool> running{true};
+    std::atomic<int> rescans{0};
+    std::mutex m;
+    std::string installed_version = "00.008.001";
+    std::vector<std::string> installs;
+    Updater::Options o;
+    o.state_dir = state;
+    o.current_version = "0.8.2";
+    o.release_url = "release";
+    o.loader = "127.0.0.1:9";
+    o.get = [&](const std::string& url, std::size_t) -> Result<std::vector<std::uint8_t>> {
+        std::string body = url == "release" ? R"({"tag_name":"v0.8.2","assets":[
+            {"name":"alembic-app-v0.8.2.ffpkg","browser_download_url":"image","size":5},
+            {"name":"alembic-app-v0.8.2.pkg","browser_download_url":"pkg","size":11},
+            {"name":"alembic-v0.8.2.elf","browser_download_url":"elf","size":1},
+            {"name":"SHA256SUMS","browser_download_url":"sums","size":1}]})"
+                       : url == "sums" ? sums : url == "pkg" ? package : url == "image" ? "image" : "";
+        return std::vector<std::uint8_t>(body.begin(), body.end());
+    };
+    o.smp_rescan = [&] { ++rescans; };
+    o.scan_dirs = [&] { return std::vector<std::string>{homebrew}; };
+    o.game_info = [](const std::string& path, std::string* id, std::string* version) {
+        *id = path.find("PPSA99594") != std::string::npos ? kAppTitleId : "PPSA00001";
+        *version = "00.008.000";
+        return true;
+    };
+    o.app_quiet = [] { return 100.0; }; // quiet, yet still mounted (suspended)
+    o.installed_app = [&](std::string* v) {
+        std::lock_guard<std::mutex> lock(m);
+        *v = installed_version;
+        return true;
+    };
+    o.app_running = [&] { return running.load(); };
+    o.install_package = [&](const std::string& p) -> Status {
+        std::lock_guard<std::mutex> lock(m);
+        installs.push_back(p);
+        return {};
+    };
+    Updater u(std::move(o));
+    auto idle = [&] {
+        for (int i = 0; i < 200 && u.status()["state"].str() != "idle"; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    };
+    u.check();
+    idle();
+    JsonValue st = u.status();
+    CHECK(st["app"]["kind"].str() == "package");
+    CHECK(st["app"]["image"].boolean()); // older apps offer the update
+    CHECK(st["app"]["version"].str() == "0.8.1");
+    CHECK(st["app"]["in_release"].boolean());
+    CHECK(!st["app"]["current"].boolean());
+
+    REQUIRE_OK(u.install_app());
+    idle();
+    CHECK(u.status()["app_pending"].boolean());
+    const std::string pkg = state + "/update/alembic-app-0.8.2.pkg";
+    CHECK(path_exists(pkg));
+    CHECK(!path_exists(state + "/update/app-pending.json")); // never the image swap's marker
+    u.tick(); // mounted: nothing yet
+    {
+        std::lock_guard<std::mutex> lock(m);
+        CHECK(installs.empty());
+    }
+    CHECK(path_exists(homebrew + "/PPSA99594"));
+    running = false;
+    u.tick();
+    {
+        std::lock_guard<std::mutex> lock(m);
+        CHECK(installs.size() == 1 && installs[0] == pkg);
+    }
+    CHECK(!path_exists(homebrew + "/PPSA99594"));
+    CHECK(path_exists(homebrew + "/.PPSA99594"));
+    CHECK(path_exists(homebrew + "/some-game.ffpkg"));
+    CHECK_EQ(rescans.load(), 1);
+    u.tick(); // queued, not yet installed: the download stays, no second install
+    CHECK(path_exists(pkg));
+    {
+        std::lock_guard<std::mutex> lock(m);
+        CHECK(installs.size() == 1);
+        installed_version = "00.008.002";
+    }
+    u.tick();
+    CHECK(!path_exists(pkg));
+    CHECK(!u.status()["app_pending"].boolean());
+    CHECK(u.status()["app"]["current"].boolean());
+
+    // A download that does not match SHA256SUMS leaves nothing behind.
+    {
+        std::lock_guard<std::mutex> lock(m);
+        installed_version = "00.008.001";
+    }
+    package = "tampered";
+    u.check();
+    idle();
+    REQUIRE_OK(u.install_app());
+    idle();
+    CHECK(!u.status()["error"].str().empty());
+    CHECK(!u.status()["app_pending"].boolean());
+    CHECK(!path_exists(pkg));
 }
 
 TEST_CASE(update_recognises_and_renames_payloads) {

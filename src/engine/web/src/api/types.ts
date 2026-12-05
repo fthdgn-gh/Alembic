@@ -43,8 +43,9 @@ export interface UpdateStatus {
   searched: string; // "no", "usual", "everywhere"
   payloads: UpdatePayload[];
   // The console app (0.3.0 and later; null until looked for, or on a PC).
-  app?: { path: string; image: boolean; version: string; in_release: boolean; current: boolean } | null;
-  app_pending?: boolean; // a new app image waits for the app to close
+  // kind (0.8.2 and later): "image", "folder", or "package" (installed from its .pkg; image is true too).
+  app?: { path: string; image: boolean; kind?: string; version: string; in_release: boolean; current: boolean } | null;
+  app_pending?: boolean; // a new app image (or package) waits for the app to close
 }
 
 export interface Space { root: string; total: number; free: number }

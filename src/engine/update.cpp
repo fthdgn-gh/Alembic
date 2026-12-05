@@ -150,6 +150,10 @@ Result<Release> parse_release(std::string_view json) {
             r.app_name = name;
             r.app_url = a["browser_download_url"].str();
             r.app_size = static_cast<std::uint64_t>(a["size"].integer(0));
+        } else if (lower(name).rfind("alembic-app-", 0) == 0 && ends_with(lower(name), ".pkg") && r.app_pkg_url.empty()) {
+            r.app_pkg_name = name;
+            r.app_pkg_url = a["browser_download_url"].str();
+            r.app_pkg_size = static_cast<std::uint64_t>(a["size"].integer(0));
         } else if (ends_with(lower(name), ".elf") && r.elf_url.empty()) {
             r.elf_name = name;
             r.elf_url = a["browser_download_url"].str();
@@ -355,6 +359,14 @@ Updater::AppImage Updater::find_app(bool hash) const {
     };
     std::string version;
     std::string source = o_.smp_source ? o_.smp_source(kAppTitleId) : "";
+    if (o_.installed_app && o_.installed_app(&version)) {
+        // Installed from its package and run from it: updated by installing
+        // the release's package, never by touching app.pkg.
+        a.path = "/user/app/" + std::string(kAppTitleId) + "/app.pkg";
+        a.package = true;
+        a.version = app_version_text(version);
+        return a;
+    }
     if (!source.empty() && path_exists(source)) {
         take(source, ours(source, &version) ? version : "");
     } else if (o_.scan_dirs) {
@@ -385,8 +397,117 @@ Updater::AppImage Updater::find_app(bool hash) const {
 }
 
 static std::string pending_path(const std::string& state_dir) { return state_dir + "/update/app-pending.json"; }
+// Its own file: an engine from before the package update finishes
+// app-pending.json by renaming and deleting, which must never meet app.pkg.
+static std::string package_pending_path(const std::string& state_dir) { return state_dir + "/update/app-package-pending.json"; }
 
-bool Updater::app_pending() const { return path_exists(pending_path(o_.state_dir)); }
+bool Updater::package_pending() const { return path_exists(package_pending_path(o_.state_dir)); }
+bool Updater::app_pending() const { return path_exists(pending_path(o_.state_dir)) || package_pending(); }
+
+Status Updater::stage_package(const Release& release, const std::string& sums) {
+    std::string want = checksum_for(sums, release.app_pkg_name);
+    if (want.empty()) return make_error(Errc::invalid_data, "SHA256SUMS does not list " + release.app_pkg_name);
+    ALEMBIC_ASSIGN(std::vector<std::uint8_t> data, o_.get(release.app_pkg_url, kMaxAppImage));
+    std::string got = sha256_hex(data);
+    if (got != want)
+        return make_error(Errc::invalid_data, "the downloaded app package has an unexpected SHA-256 (" + got + "); nothing was changed");
+    // Earlier downloads go; the installer reads this one from the state folder.
+    if (auto entries = list_directory(o_.state_dir + "/update"); entries.ok())
+        for (const std::string& n : *entries)
+            if (n.rfind("alembic-app-", 0) == 0 && ends_with(n, ".pkg")) (void)remove_file(o_.state_dir + "/update/" + n);
+    std::string path = o_.state_dir + "/update/alembic-app-" + release.version + ".pkg";
+    ALEMBIC_TRY(write_text(path, std::string(data.begin(), data.end())));
+    JsonValue p = JsonValue::object();
+    p.set("package", path);
+    p.set("version", release.version);
+    p.set("sha256", got);
+    p.set("queued", static_cast<std::int64_t>(0));
+    if (Status s = write_text(package_pending_path(o_.state_dir), p.dump()); !s.ok()) {
+        (void)remove_file(path);
+        return s;
+    }
+    if (o_.log) o_.log("downloaded the app package " + release.version + "; it is installed once the app is closed");
+    return {};
+}
+
+void Updater::hide_app_copies() {
+    std::vector<std::string> copies;
+    auto ours = [&](const std::string& path) {
+        std::string id, version;
+        return o_.game_info && o_.game_info(path, &id, &version) && id == kAppTitleId;
+    };
+    std::string source = o_.smp_source ? o_.smp_source(kAppTitleId) : "";
+    if (!source.empty() && path_exists(source) && ours(source)) copies.push_back(source);
+    if (o_.scan_dirs)
+        for (const std::string& dir : o_.scan_dirs()) {
+            auto entries = list_directory_entries(dir, true);
+            if (!entries.ok()) continue;
+            for (const DirEntry& e : *entries) {
+                if (e.name.empty() || e.name[0] == '.') continue;
+                if (!e.stat.is_directory() && !ends_with(lower(e.name), ".ffpkg")) continue;
+                std::string p = join_path(dir, e.name);
+                if (std::find(copies.begin(), copies.end(), p) == copies.end() && ours(p)) copies.push_back(p);
+            }
+        }
+    int hidden = 0;
+    for (const std::string& p : copies) {
+        const std::size_t slash = p.rfind('/');
+        const std::string dir = p.substr(0, slash), name = p.substr(slash + 1);
+        std::string to = join_path(dir, "." + name);
+        for (int i = 2; path_exists(to); ++i) to = join_path(dir, "." + name + "-" + std::to_string(i));
+        if (Status s = rename_path(p, to); !s.ok()) {
+            if (o_.log) o_.log("could not hide the app's ShadowMount+ copy " + p + ": " + s.error().message);
+            continue;
+        }
+        ++hidden;
+        if (o_.log) o_.log("hid the app's ShadowMount+ copy " + p + " as " + to + " (the installed package is the app now)");
+    }
+    if (hidden > 0 && o_.smp_rescan) o_.smp_rescan();
+}
+
+void Updater::tick_package() {
+    const std::string marker = package_pending_path(o_.state_dir);
+    auto text = read_text(marker, 1u << 16);
+    if (!text.ok()) return;
+    auto p = parse_json(*text);
+    const std::string pkg = p.ok() ? (*p)["package"].str() : "", version = p.ok() ? (*p)["version"].str() : "";
+    const std::int64_t queued = p.ok() ? (*p)["queued"].integer(0) : 0;
+    auto done = [&](const std::string& why) {
+        (void)remove_file(pkg);
+        (void)remove_file(marker);
+        if (o_.log) o_.log("app package update: " + why);
+    };
+    if (pkg.empty() || version.empty() || (!queued && !is_regular_file(pkg))) return done("the downloaded package is gone");
+    if (queued) {
+        // Installed: the console has its own copy now. An install that never
+        // finishes leaves the download for an hour, then it goes too.
+        std::string now_version;
+        if (o_.installed_app && o_.installed_app(&now_version) && compare_versions(app_version_text(now_version), version) >= 0) {
+            done("the app is now " + version);
+            std::lock_guard<std::mutex> lock(mutex_);
+            if (app_.package) app_.version = version;
+            return;
+        }
+        if (unix_now() - queued > 3600) done("the install did not finish within an hour; the download is removed");
+        return;
+    }
+    // Never while the app runs: its files would change under it. A suspended
+    // app stops asking but stays mounted, so the mount decides when known.
+    if (o_.app_running ? o_.app_running() : (o_.app_quiet && o_.app_quiet() < kAppQuietSeconds)) return;
+    if (!o_.install_package) return done("this engine cannot install packages");
+    hide_app_copies();
+    if (Status s = o_.install_package(pkg); !s.ok()) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        error_ = "the app package could not be installed: " + s.error().message;
+        if (o_.log) o_.log(error_);
+        (void)remove_file(marker);
+        return;
+    }
+    JsonValue q = p.ok() ? *p : JsonValue::object();
+    q.set("queued", unix_now());
+    (void)write_text(marker, q.dump());
+    if (o_.log) o_.log("the app is closed: installing the app package " + version);
+}
 
 Status Updater::stage_app(const AppImage& app, const Release& release, const std::string& sums) {
     std::string want = checksum_for(sums, release.app_name);
@@ -448,7 +569,8 @@ Status Updater::finish_app() {
 }
 
 void Updater::tick() {
-    if (!app_pending()) return;
+    tick_package();
+    if (!path_exists(pending_path(o_.state_dir))) return;
     if (o_.app_quiet && o_.app_quiet() < kAppQuietSeconds) return;
     if (Status s = finish_app(); !s.ok() && o_.log) o_.log("app update: " + s.error().message);
 }
@@ -462,8 +584,10 @@ Status Updater::install_app() {
         if (state_ != "idle") return make_error(Errc::invalid_argument, "the updater is busy");
         if (!has_release_ || release_.version != o_.current_version)
             return make_error(Errc::invalid_argument, "the latest release is not this engine's version; update everything instead");
-        if (release_.app_url.empty()) return make_error(Errc::invalid_argument, "the latest release has no app image");
-        if (app_.path.empty() || !app_.image) return make_error(Errc::invalid_argument, "no app image to replace was found");
+        if (app_.package ? release_.app_pkg_url.empty() : release_.app_url.empty())
+            return make_error(Errc::invalid_argument, "the latest release has no app image");
+        if (app_.path.empty() || !(app_.image || app_.package)) return make_error(Errc::invalid_argument, "no app image to replace was found");
+        if (package_pending()) return make_error(Errc::invalid_argument, "the app's update is already waiting for the app to close");
         app = app_;
         release = release_;
         state_ = "downloading";
@@ -471,7 +595,9 @@ Status Updater::install_app() {
     }
     run([this, app, release] {
         auto sums = o_.get(release.sums_url, 1u << 20);
-        Status s = sums.ok() ? stage_app(app, release, std::string(sums->begin(), sums->end())) : Status(sums.error());
+        Status s = !sums.ok()   ? Status(sums.error())
+                   : app.package ? stage_package(release, std::string(sums->begin(), sums->end()))
+                                 : stage_app(app, release, std::string(sums->begin(), sums->end()));
         if (!s.ok()) {
             if (o_.log) o_.log("app update failed: " + s.error().message);
             std::lock_guard<std::mutex> lock(mutex_);
@@ -531,9 +657,10 @@ void Updater::check() {
         if (r.ok() && !o_.loader.empty()) {
             set_state("searching");
             AppImage app = find_app(true);
-            if (!r->app_name.empty()) {
+            const std::string& asset = app.package ? r->app_pkg_name : r->app_name;
+            if (!asset.empty()) {
                 auto sums = o_.get(r->sums_url, 1u << 20);
-                if (sums.ok()) app.release_sha = checksum_for(std::string(sums->begin(), sums->end()), r->app_name);
+                if (sums.ok()) app.release_sha = checksum_for(std::string(sums->begin(), sums->end()), asset);
             }
             std::lock_guard<std::mutex> lock(mutex_);
             app_ = std::move(app);
@@ -661,7 +788,12 @@ Status Updater::do_install(const std::vector<Found>& chosen, const Release& rele
         std::lock_guard<std::mutex> lock(mutex_);
         installed = app_;
     }
-    if (app && installed.image && !release.app_url.empty() && installed.sha256 != checksum_for(std::string(sums.begin(), sums.end()), release.app_name)) {
+    if (app && installed.package && !release.app_pkg_url.empty() && !package_pending() &&
+        compare_versions(installed.version, release.version) < 0) {
+        // Installed by the new engine (same state folder) once the app is closed.
+        if (Status s = stage_package(release, std::string(sums.begin(), sums.end())); !s.ok() && o_.log)
+            o_.log("the app was not updated: " + s.error().message);
+    } else if (app && installed.image && !release.app_url.empty() && installed.sha256 != checksum_for(std::string(sums.begin(), sums.end()), release.app_name)) {
         if (Status s = stage_app(installed, release, std::string(sums.begin(), sums.end())); !s.ok() && o_.log)
             o_.log("the app was not updated: " + s.error().message);
     }
@@ -717,10 +849,14 @@ JsonValue Updater::status() const {
     if (app_checked_) {
         JsonValue a = JsonValue::object();
         a.set("path", app_.path);
-        a.set("image", app_.image);
+        // "image" also for an installed package: apps before 0.8.2 offer their
+        // update only for an image, and the package one waits for them to close.
+        a.set("image", app_.image || app_.package);
+        a.set("kind", app_.package ? "package" : app_.image ? "image" : "folder");
         a.set("version", app_.version);
         a.set("in_release", !app_.release_sha.empty());
-        a.set("current", !app_.sha256.empty() && app_.sha256 == app_.release_sha);
+        a.set("current", app_.package ? has_release_ && !app_.version.empty() && compare_versions(app_.version, release_.version) >= 0
+                                       : !app_.sha256.empty() && app_.sha256 == app_.release_sha);
         v.set("app", std::move(a));
     } else {
         v.set("app", JsonValue());

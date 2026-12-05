@@ -351,6 +351,26 @@ public:
             return true;
         };
         u.app_quiet = [this] { return app_quiet(); };
+        // The app installed from its package (/user/app/PPSA99594/app.pkg)
+        // and run from it: a ShadowMount+ mount.lnk there means its copy runs.
+        u.installed_app = [this](std::string* ver) {
+            const games::Paths& gp = games_.paths();
+            const std::string dir = gp.user_app + "/" + update::kAppTitleId;
+            if (!is_regular_file(dir + "/app.pkg") || path_exists(dir + "/mount.lnk")) return false;
+            auto m = meta_.meta(dir + "/app.pkg");
+            if (!m.ok() || m->title_id != update::kAppTitleId) return false;
+            *ver = m->version;
+            return true;
+        };
+        u.app_running = [this] { return is_directory(games_.paths().pfsmnt + "/" + update::kAppTitleId + "-app0"); };
+        u.install_package = [this](const std::string& pkg) -> Status {
+            JobSpec spec;
+            spec.kind = "install";
+            spec.input = pkg;
+            ALEMBIC_ASSIGN(Job job, queue_.add(std::move(spec)));
+            log_line("queued job " + std::to_string(job.id) + ": install the app package " + pkg);
+            return {};
+        };
         updater_ = std::make_unique<update::Updater>(std::move(u));
         if (config_.check_updates) updater_->check();
         if (config_.check_updates) check_components(true);

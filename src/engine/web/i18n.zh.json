@@ -1095,5 +1095,12 @@
  "The image is hidden from ShadowMount+ once installed": "安装后对 ShadowMount+ 隐藏镜像",
  "The game's AMPR emulator": "游戏的 AMPR 模拟器",
  "AMPR emulator in {n} game": "{n} 个游戏中的 AMPR 模拟器",
- "AMPR emulator in {n} games": "{n} 个游戏中的 AMPR 模拟器"
+ "AMPR emulator in {n} games": "{n} 个游戏中的 AMPR 模拟器",
+ "A new app package is waiting: close the app on the console and it is installed.": "新的应用包正在等待：在主机上关闭应用后即会安装。",
+ "Alembic closes now so the console can install its update. Open it again once Downloads shows it installed.": "Alembic 现在关闭，以便主机安装其更新。下载中显示已安装后，再次打开它。",
+ "App package": "应用包",
+ "The console app is updated too: Alembic closes once the new engine is up, and the console installs the app's package.": "主机应用也会更新：新引擎启动后 Alembic 会关闭，主机随后安装应用包。",
+ "The console app is updated too: its package is installed once the app is closed on the console.": "主机应用也会更新：在主机上关闭应用后即安装其包。",
+ "The new app package is downloading; it is installed once the app is closed on the console.": "新的应用包正在下载；在主机上关闭应用后即会安装。",
+ "{version}, installed; the release's package is newer": "{version}，已安装；发布中的包更新"
 }

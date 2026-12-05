@@ -164,9 +164,10 @@ formas:
    siguiente búsqueda de ShadowMount+.
 3. **Como paquete** (experimental), en una consola que instala paquetes
    falsos: instala `alembic-app-<version>.pkg` de las versiones publicadas
-   como cualquier juego (por ejemplo con **Instalar** del propio Alembic). Sus
-   actualizaciones sustituyen la imagen, no un paquete instalado: instala el
-   paquete nuevo a mano. Probado en una consola: se instala y arranca.
+   como cualquier juego (por ejemplo con **Instalar** del propio Alembic). Ajustes →
+   Actualizaciones instala el paquete nuevo: el motor lo descarga, la
+   aplicación se cierra y la consola lo instala (una copia de la aplicación
+   para ShadowMount+ se oculta, para que no ocupe el lugar de la instalada). Probado en una consola: se instala y arranca.
 
 Ábrela. Si no responde ningún motor, envía el suyo al cargador ELF en el
 puerto 9021 (una aplicación que no lo lleva descarga antes el motor de su misma

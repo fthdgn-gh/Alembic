@@ -161,8 +161,10 @@ ve aynı şekilde çalışır.
    sonra ana ekranda görünür.
 3. **Paket olarak** (deneysel), sahte paketleri kurabilen bir konsolda:
    sürümlerden `alembic-app-<version>.pkg` dosyasını herhangi bir oyun gibi
-   kurun (örneğin Alembic'in kendi **Kur** komutuyla). Güncellemeleri kurulu
-   paketi değil imajı değiştirir: yeni paketi elle kurun. Konsolda denendi: kuruluyor ve açılıyor.
+   kurun (örneğin Alembic'in kendi **Kur** komutuyla). Ayarlar →
+   Güncellemeler yeni paketi kurar: motor indirir, uygulama kapanır ve konsol
+   kurar (uygulamanın ShadowMount+ kopyası, kurulu olanın yerini almasın diye
+   gizlenir). Konsolda denendi: kuruluyor ve açılıyor.
 
 Uygulamayı açın. Yanıt veren bir motor yoksa kendi motorunu 9021 numaralı
 porttaki ELF yükleyicisine gönderir (motoru olmayan bir uygulama, önce kendi

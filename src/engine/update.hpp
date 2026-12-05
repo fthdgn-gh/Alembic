@@ -59,6 +59,8 @@ struct Release {
     std::string sums_url;
     std::string app_name, app_url; // the console app's image ("" before 0.3.0)
     std::uint64_t app_size = 0;
+    std::string app_pkg_name, app_pkg_url; // the console app's package ("" before 0.8.0)
+    std::uint64_t app_pkg_size = 0;
 };
 // GitHub's "latest release" reply.
 Result<Release> parse_release(std::string_view json);
@@ -128,6 +130,13 @@ public:
         std::function<std::vector<std::string>()> scan_dirs;
         std::function<bool(const std::string& path, std::string* title_id, std::string* version)> game_info;
         std::function<double()> app_quiet;
+        // The console app installed from its package: true with its version
+        // when /user/app holds it and the console runs it (no ShadowMount+
+        // link in its place). Whether the app is open (mounted) now. Queues
+        // an Install job for a package file.
+        std::function<bool(std::string* version)> installed_app;
+        std::function<bool()> app_running;
+        std::function<Status(const std::string& package)> install_package;
     };
     explicit Updater(Options options);
     ~Updater();
@@ -141,7 +150,8 @@ public:
     // Only the console app's image, from the latest release, which must be
     // this engine's version (an app older than its engine).
     Status install_app();
-    // Finishes a staged app image once the app is quiet (called every few seconds).
+    // Finishes a staged app image once the app is quiet, and installs a
+    // downloaded app package once the app is closed (called every few seconds).
     void tick();
     // Starts this same version again: a copy of its payload (its own update
     // download, or one a loader starts) goes to the ELF loader, and this
@@ -152,8 +162,9 @@ public:
     JsonValue summary() const; // for /api/info: {latest, newer, state, app_pending}
 
     struct AppImage {
-        std::string path;        // the image or folder ShadowMount+ runs; "" when not found
+        std::string path;        // the image or folder ShadowMount+ runs, or the installed app.pkg; "" when not found
         bool image = false;      // a file (else a folder, which is not replaced)
+        bool package = false;    // installed from its package (path is its app.pkg); updated by installing the release's
         std::string version;     // its contentVersion as X.Y.Z ("" unknown)
         std::string sha256;      // of the image
         std::string release_sha; // of the release's image ("" when it has none)
@@ -168,7 +179,15 @@ private:
     // notes it as pending; then swaps at once when the app is quiet.
     Status stage_app(const AppImage& app, const Release& release, const std::string& sums);
     Status finish_app(); // the pending swap; nothing when none
+    // Downloads the release's app package into the state folder and notes it
+    // as pending; tick() installs it once the app is closed.
+    Status stage_package(const Release& release, const std::string& sums);
+    void tick_package();
+    // Renames ShadowMount+'s copies of the app (folders, images) to '.' names,
+    // so it cannot link one over the installed package; a rescan follows.
+    void hide_app_copies();
     bool app_pending() const;
+    bool package_pending() const;
     void set_state(const std::string& state);
 
     Options o_;

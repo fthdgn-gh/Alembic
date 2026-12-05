@@ -167,8 +167,9 @@ amelyet a Média lapra tesz) vagy bármely böngészőben a hálózatodon a
 3. **Csomagként** (kísérleti), olyan konzolon, amely telepít fake
    csomagokat: telepítsd az `alembic-app-<version>.pkg` fájlt a kiadások közül,
    mint bármely játékot (például magának az Alembicnek a **Telepítés**
-   parancsával). A frissítései az image-et cserélik, nem a telepített
-   csomagot: az új csomagot kézzel telepítsd. Konzolon kipróbálva: települ és elindul.
+   parancsával). A Beállítások → Frissítések telepíti az új csomagot: a motor
+   letölti, az alkalmazás bezárul, és a konzol telepíti (az alkalmazás
+   ShadowMount+-os másolata rejtve lesz, hogy ne vegye át a telepített helyét). Konzolon kipróbálva: települ és elindul.
 
 Indítsd el. Ha egyik motor sem válaszol, elküldi a sajátját az ELF-betöltőnek
 a 9021-es porton (a motor nélküli alkalmazás előbb letölti a saját

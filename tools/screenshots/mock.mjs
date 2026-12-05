@@ -280,6 +280,16 @@ http.createServer((req, res) => {
     if (p === "/api/images") return send(res, 200, IMAGES);
     if (p === "/api/pair/incoming") return send(res, 200, {});
     if (p === "/api/lang") return send(res, 200, {});
+    // MOCK_APP_PACKAGE=1: the app installed from its package, a newer release out.
+    if (process.env.MOCK_APP_PACKAGE && p.indexOf("/api/update") === 0) {
+      const pending = p === "/api/update/app";
+      return send(res, 200, {
+        current: "0.8.2", state: "idle", error: "", checked: Math.floor(Date.now() / 1000), can_install: true,
+        latest: { version: "0.8.2", notes: "", url: "https://github.com/" }, newer: false, searched: "no", payloads: [],
+        app: { path: "/user/app/PPSA99594/app.pkg", image: true, kind: "package", version: "0.8.1", in_release: true, current: false },
+        app_pending: pending,
+      });
+    }
     // The console's games (dumping).
     const byId = (id) => Object.keys(GAMES).find((k) => GAMES[k][0] === id);
     const gameJson = (t) => ({ title_id: GAMES[t][0], title: t, version: GAMES[t][1], icon: true });

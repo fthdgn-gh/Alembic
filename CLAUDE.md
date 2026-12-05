@@ -67,7 +67,9 @@ environment in `.refs/mkpfs-venv`).
   `alembic-app-<version>.ffpkg` (written by Alembic itself; what updates
   replace), as `alembic-app-<version>.zip` (the folder, entries 0777, for
   stores that take no images) and, from 0.8.0, as `alembic-app-<version>.pkg`
-  (installed like a game; experimental; updates do not replace it); engine
+  (installed like a game; experimental; from 0.8.2 an update downloads the
+  release's `.pkg` and installs it once the app has closed itself and its
+  mount is gone, hiding any ShadowMount+ copy of the app); engine
   and app share one version and one release.
 - **End goal: a PS5 homebrew.** The CLI is the test bed. Like
   PS5-LZ4-Compression, the engine runs as a payload ELF (which can reach

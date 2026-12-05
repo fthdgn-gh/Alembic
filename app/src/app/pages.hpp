@@ -117,6 +117,10 @@ private:
     float update_timer_ = 0.0f;
     std::string wait_for_;  // the version being started
     float wait_timer_ = 0.0f, wait_total_ = 0.0f;
+    // The app's package update: close once it is downloaded (the engine
+    // installs it when the app is gone), and the seconds left before closing.
+    bool close_for_package_ = false;
+    float close_in_ = -1.0f;
     std::map<std::string, bool> off_;  // payload files left out
     bool cache_busy_ = false, launcher_busy_ = false;
     float peers_timer_ = 0.0f;

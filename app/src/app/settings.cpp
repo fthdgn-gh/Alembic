@@ -583,6 +583,22 @@ void SettingsPage::build(Ui& ui, App& app, const Rect& area) {
             load_update(app);
         }
     }
+    // The app's package is downloaded: close, so the engine can install it
+    // (never over a running app). After a full update, once the new engine answers.
+    if (close_for_package_ && wait_for_.empty() && update_.is_object() && update_["state"].str("idle") == "idle") {
+        if (update_["app_pending"].boolean() && update_["app"]["kind"].str() == "package") {
+            close_for_package_ = false;
+            close_in_ = 6.0f;
+            app.toast(t("Alembic closes now so the console can install its update. Open it again once Downloads shows it installed."),
+                      App::Toast::ok);
+        } else if (!update_["error"].str().empty()) {
+            close_for_package_ = false;
+        }
+    }
+    if (close_in_ >= 0.0f) {
+        close_in_ -= ui.dt;
+        if (close_in_ < 0.0f && app.platform.quit) app.platform.quit();
+    }
     // After the hand-off: the new engine answers with the new version.
     if (!wait_for_.empty()) {
         wait_timer_ += ui.dt;
@@ -1063,12 +1079,15 @@ void SettingsPage::build(Ui& ui, App& app, const Rect& area) {
         const JsonValue& ap = u["app"];
         const std::string av = ap["version"].str().empty() ? "?" : ap["version"].str();
         const bool app_differs = ap.is_object() && ap["image"].boolean() && ap["in_release"].boolean() && !ap["current"].boolean();
+        const bool app_package = ap["kind"].str() == "package";
         const bool app_on = app_differs && !off_["app"];
         std::string app_text;
         if (ap.is_object())
             app_text = ap["path"].str().empty()        ? t("not found")
                        : !ap["image"].boolean()        ? t("{version}, a folder: not replaced", {{"version", av}})
                        : ap["current"].boolean()       ? t("{version}, up to date", {{"version", av}})
+                       : app_package && ap["in_release"].boolean()
+                           ? t("{version}, installed; the release's package is newer", {{"version", av}})
                        : ap["in_release"].boolean()    ? t("{version}; the release's image differs", {{"version", av}})
                                                        : av;
         const float top = card_begin(ui, "updates", x, y, w);
@@ -1078,11 +1097,13 @@ void SettingsPage::build(Ui& ui, App& app, const Rect& area) {
                                          {t("Status"), status, ""}};
         // This app: what the engine found on the drives, else its own version.
         update_rows.push_back({t("Console app"), ap.is_object() ? app_text : app.platform.version, ""});
-        if (ap.is_object() && !ap["path"].str().empty()) update_rows.push_back({t("App image"), ap["path"].str(), "mono"});
+        if (ap.is_object() && !ap["path"].str().empty())
+            update_rows.push_back({app_package ? t("App package") : t("App image"), ap["path"].str(), "mono"});
         yy += facts(ui, ix, yy, iw, update_rows);
         if (u["app_pending"].boolean())
             yy += 0.5f * R + draw::paragraph(ui, Face::regular,
-                                             t("A new app image is waiting: close the app on the console to finish its update."),
+                                             app_package ? t("A new app package is waiting: close the app on the console and it is installed.")
+                                                         : t("A new app image is waiting: close the app on the console to finish its update."),
                                              ix, yy + 0.5f * R, iw, 0.88f * R, 0.88f * 1.45f * R, warn);
         if (!u["error"].str().empty() && !busy && wait_for_.empty())
             yy += 0.5f * R + draw::paragraph(ui, Face::regular, t_msg(u["error"].str()), ix, yy + 0.5f * R, iw, 0.88f * R,
@@ -1113,15 +1134,18 @@ void SettingsPage::build(Ui& ui, App& app, const Rect& area) {
                                                },
                                                busy || !wait_for_.empty()}};
         if (app_differs && latest.is_object() && latest["version"].str() == u["current"].str() && !u["app_pending"].boolean())
-            update_btns.push_back({"u:app", t("Update the app"), draw::Button::primary, [this, &app] {
-                                       app.post("/api/update/app", JsonValue::object(), [this, &app](const Reply& r) {
+            update_btns.push_back({"u:app", t("Update the app"), draw::Button::primary, [this, &app, app_package] {
+                                       app.post("/api/update/app", JsonValue::object(), [this, &app, app_package](const Reply& r) {
                                            if (!r.ok()) {
                                                app.toast(t_msg(r.error()), App::Toast::bad);
                                                return;
                                            }
                                            update_ = r.json;
-                                           app.toast(t("The new app image is downloaded; it replaces the app once the app is closed."),
-                                                     App::Toast::ok);
+                                           if (app_package)
+                                               close_for_package_ = true; // closes once downloaded
+                                           else
+                                               app.toast(t("The new app image is downloaded; it replaces the app once the app is closed."),
+                                                         App::Toast::ok);
                                        });
                                    },
                                    busy || !wait_for_.empty()});
@@ -1187,7 +1211,10 @@ void SettingsPage::build(Ui& ui, App& app, const Rect& area) {
                              const bool with_app = update_["app"].is_object() && update_["app"]["image"].boolean() &&
                                                    update_["app"]["in_release"].boolean() && !update_["app"]["current"].boolean() &&
                                                    !off_["app"];
-                             if (with_app) body += "\n\n~" + t("The console app's image is replaced too, once the app is closed.");
+                             if (with_app)
+                                 body += "\n\n~" + (update_["app"]["kind"].str() == "package"
+                                                         ? t("The console app is updated too: Alembic closes once the new engine is up, and the console installs the app's package.")
+                                                         : t("The console app's image is replaced too, once the app is closed."));
                              bool restarts = false, running = false;
                              for (const auto& j : app.jobs)
                                  if (j["state"].str() == "running") {
@@ -1205,12 +1232,13 @@ void SettingsPage::build(Ui& ui, App& app, const Rect& area) {
                                      JsonValue req = JsonValue::object();
                                      req.set("paths", paths);
                                      req.set("app", with_app);
-                                     app.post("/api/update/install", req, [this, &app, version](const Reply& r) {
+                                     app.post("/api/update/install", req, [this, &app, version, with_app](const Reply& r) {
                                          if (!r.ok()) {
                                              app.toast(t_msg(r.error()), App::Toast::bad);
                                              return;
                                          }
                                          update_ = r.json;
+                                         close_for_package_ = with_app && update_["app"]["kind"].str() == "package";
                                          wait_for_ = version;
                                          wait_timer_ = 0.0f;
                                          wait_total_ = 0.0f;

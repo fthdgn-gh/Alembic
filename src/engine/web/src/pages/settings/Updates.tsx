@@ -55,9 +55,11 @@ export function Updates() {
   const app = u.app;
   const appDiffers = !!(app && app.image && app.in_release && !app.current);
   const appOn = appDiffers && !off["app"];
+  const appPackage = !!(app && app.kind === "package");
   const appText = !app ? "" : !app.path ? t("not found")
     : !app.image ? t("{version}, a folder: not replaced", { version: app.version || "?" })
     : app.current ? t("{version}, up to date", { version: app.version || "?" })
+    : appPackage && app.in_release ? t("{version}, installed; the release's package is newer", { version: app.version || "?" })
     : app.in_release ? t("{version}; the release's image differs", { version: app.version || "?" }) : app.version || "?";
   const running = jobs.value.filter((j) => j.state === "running");
   const restarts = running.filter((j) => !j.keeps_progress);
@@ -69,7 +71,9 @@ export function Updates() {
   async function updateApp() {
     try {
       setU(await api<UpdateStatus>("POST", "/api/update/app"));
-      toast(t("The new app image is downloaded; it replaces the app once the app is closed."), "ok");
+      // The page can't close the app: the engine installs the package once it is.
+      toast(appPackage ? t("The new app package is downloading; it is installed once the app is closed on the console.")
+        : t("The new app image is downloaded; it replaces the app once the app is closed."), "ok");
     } catch (e: any) { toast(tMsg(e.message), "bad"); }
   }
   async function install() {
@@ -77,7 +81,8 @@ export function Updates() {
       <p style="margin-top:0">{t("Alembic {version} is downloaded from GitHub and checked; the files below are replaced, and the new engine starts through the ELF loader (port 9021) and takes over from this one.", { version: latest!.version })}</p>
       {chosen.length ? <ul class="mono" style="font-size:.85rem">{chosen.map((p) => <li>{p.path}{p.rename_to ? " → " + p.rename_to : ""}</li>)}</ul>
         : <div class="warnbox">{t("No payload files are replaced: your loader still starts the old version next time.")}</div>}
-      {appOn ? <p class="muted">{t("The console app's image is replaced too, once the app is closed.")}</p> : null}
+      {appOn ? <p class="muted">{appPackage ? t("The console app is updated too: its package is installed once the app is closed on the console.")
+        : t("The console app's image is replaced too, once the app is closed.")}</p> : null}
       {restarts.length ? <div class="warnbox">{t("A running job can't keep its progress; it starts over after the update.")}</div>
         : running.length ? <p class="muted">{t("The running job continues after the update.")}</p> : null}
     </div>;
@@ -96,9 +101,10 @@ export function Updates() {
           [t("Latest release"), latest ? latest.version : "–"],
           [t("Status"), status, u.error && !busy && !waitFor ? "" : undefined],
           ...(app ? [[t("Console app"), appText] as [string, string]] : []),
-          ...(app && app.path ? [[t("App image"), app.path, "mono"] as [string, string, string]] : []),
+          ...(app && app.path ? [[appPackage ? t("App package") : t("App image"), app.path, "mono"] as [string, string, string]] : []),
         ]} />
-        {u.app_pending ? <div class="note">{t("A new app image is waiting: close the app on the console to finish its update.")}</div> : null}
+        {u.app_pending ? <div class="note">{appPackage ? t("A new app package is waiting: close the app on the console and it is installed.")
+          : t("A new app image is waiting: close the app on the console to finish its update.")}</div> : null}
         {u.error && !busy && !waitFor ? <div class="err">{tMsg(u.error)}</div> : null}
         {late ? <div class="note">{t("The new engine hasn't answered yet. If it doesn't start, load Alembic again from your loader: its files were already updated.")}</div> : null}
         {latest && u.newer && latest.notes ? <div class="notes">{latest.notes}</div> : null}

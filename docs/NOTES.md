@@ -5948,3 +5948,37 @@ writers, the downloader for third-party files) are done; see the log above.
   saved/config, Logs, Crashes, imgui, Profiling, Screenshots, Autosaves,
   SaveGames; keep (and warn about) anything else, above all .pak/.utoc/.ucas
   (Saved/Paks, PersistentDownloadDir).
+
+### 2026-12-05: the app installed from its .pkg updates itself
+
+- **Owner:** the engine installs the update and the app closes itself;
+  never install over a running app.
+- **Tried by hand first:** the 0.8.1 app `.pkg` installed with Install… over
+  an installed 0.8.0 app: the console took it. ShadowMount+ had linked an
+  old `/data/homebrew/PPSA99594` folder into `/user/app/PPSA99594`
+  (`mount.lnk`) in the same minute, so the folder ran instead of the
+  install; and Settings → Updates showed 0.8.0 because `find_app` only
+  looked in ShadowMount+'s folders. (FTP shows a SELF decrypted, so eboot
+  sizes over FTP prove nothing.)
+- **Engine (`update.cpp`):** the release's `alembic-app-*.pkg` is parsed
+  (`app_pkg_*`). `find_app` first asks `installed_app`: `app.pkg` in
+  `/user/app/PPSA99594` with no `mount.lnk` beside it is the app, kind
+  "package" (its version from the package; `current` by version, not by
+  hash). `install_app` / a full update with the app on download the
+  package into `<state>/update/`, check it against `SHA256SUMS`, and write
+  `app-package-pending.json` (its own marker: an older engine finishes
+  `app-pending.json` by renaming and deleting). `tick` installs it once the
+  app's mount (`pfsmnt/PPSA99594-app0`) is gone, not after 15 s of quiet
+  (a suspended app is quiet and still mounted): it renames ShadowMount+'s
+  copies of the app (scan folders, its source) to '.' names, rescans, and
+  queues an Install job. The download goes once the installed version
+  reaches the release's, or after an hour. `app.image` stays true for a
+  package so apps before this offer the update (they don't close
+  themselves; the engine waits until they are closed); `app.kind` tells.
+- **App:** after "Update the app" (or a full update with the app, once the
+  new engine answers) it waits for the download, shows a toast and closes
+  after 6 s. **Page:** says the package is installed once the app is
+  closed on the console. Test `update_installs_the_console_app_package`;
+  the preview mock has `MOCK_APP_PACKAGE=1`.
+- **To try on the console** with the next release: Update the app from a
+  pkg-installed app.

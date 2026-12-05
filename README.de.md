@@ -164,9 +164,10 @@ dasselbe und funktionieren gleich.
    Startbildschirm.
 3. **Als Paket** (experimentell), auf einer Konsole, die Fake-Pakete
    installiert: Installiere `alembic-app-<version>.pkg` aus den Releases wie
-   jedes Spiel (zum Beispiel mit **Installieren** in Alembic selbst). Seine
-   Updates ersetzen das Image, nicht ein installiertes Paket: Installiere das
-   neue Paket von Hand. Auf einer Konsole ausprobiert: Es installiert sich und
+   jedes Spiel (zum Beispiel mit **Installieren** in Alembic selbst). Einstellungen →
+   Updates installiert das neue Paket: Die Engine lädt es herunter, die App
+   schließt sich, und die Konsole installiert es (eine ShadowMount+-Kopie der
+   App wird verborgen, damit sie nicht an die Stelle der installierten tritt). Auf einer Konsole ausprobiert: Es installiert sich und
    startet.
 
 Starte sie. Wenn keine Engine antwortet, sendet sie ihre eigene an den

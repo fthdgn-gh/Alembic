@@ -1095,5 +1095,12 @@
  "The image is hidden from ShadowMount+ once installed": "La imagen se oculta a ShadowMount+ tras instalar",
  "The game's AMPR emulator": "El emulador AMPR del juego",
  "AMPR emulator in {n} game": "Emulador AMPR en {n} juego",
- "AMPR emulator in {n} games": "Emulador AMPR en {n} juegos"
+ "AMPR emulator in {n} games": "Emulador AMPR en {n} juegos",
+ "A new app package is waiting: close the app on the console and it is installed.": "Hay un nuevo paquete de la aplicación esperando: cierra la aplicación en la consola y se instalará.",
+ "Alembic closes now so the console can install its update. Open it again once Downloads shows it installed.": "Alembic se cierra ahora para que la consola pueda instalar su actualización. Vuelve a abrirlo cuando Descargas muestre que está instalada.",
+ "App package": "Paquete de la aplicación",
+ "The console app is updated too: Alembic closes once the new engine is up, and the console installs the app's package.": "La aplicación de consola también se actualiza: Alembic se cierra en cuanto el nuevo motor esté en marcha, y la consola instala el paquete de la aplicación.",
+ "The console app is updated too: its package is installed once the app is closed on the console.": "La aplicación de consola también se actualiza: su paquete se instala en cuanto la aplicación se cierre en la consola.",
+ "The new app package is downloading; it is installed once the app is closed on the console.": "El nuevo paquete de la aplicación se está descargando; se instala en cuanto la aplicación se cierre en la consola.",
+ "{version}, installed; the release's package is newer": "{version}, instalada; el paquete de la versión publicada es más nuevo"
 }
