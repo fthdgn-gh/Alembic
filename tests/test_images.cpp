@@ -218,13 +218,47 @@ TEST_CASE(install_job_keeps_the_backport_when_the_install_fails) {
     spec.kind = "install";
     spec.input = config.state_dir + "/homebrew/Game";
     spec.remove_backport = true;
+    spec.hide_source = true;
+    spec.keep_ampr_emu = true;
     // No package keys here (and no installer off the console): the install fails.
     auto r = run_job(spec, config, {});
     CHECK(!r.ok());
     CHECK(is_regular_file(config.backports_root + "/PPSA01234/x.bin"));
-    // The spec keeps the choice through the queue's JSON.
+    // Nor is the game hidden from ShadowMount+.
+    CHECK(is_directory(config.state_dir + "/homebrew/Game"));
+    CHECK(!path_exists(config.state_dir + "/homebrew/.Game"));
+    // The spec keeps the choices through the queue's JSON.
     auto back = JobSpec::from_json(spec.to_json());
-    CHECK(back.ok() && back->remove_backport);
+    CHECK(back.ok() && back->remove_backport && back->hide_source && back->keep_ampr_emu);
+}
+
+TEST_CASE(shadowmount_sees_images_and_game_folders_in_its_scan_folders) {
+    const std::string root = test::make_temp_dir();
+    const std::string scan = root + "/homebrew";
+    test::make_dir(scan);
+    test::make_dir(scan + "/games");
+    test::make_dir(scan + "/.old");
+    test::make_dir(scan + "/backports");
+    make_game(scan + "/games/Game", "PPSA01234", false);
+    make_game(scan + "/.Hidden", "PPSA01235", false);
+    test::make_dir(scan + "/games/NotAGame");
+    for (const char* f : {"/a.ffpfsc", "/games/b.exfat", "/c.pkg", "/.d.ffpkg", "/.old/e.ffpfs", "/backports/f.ffpfsc", "/g.txt"})
+        test::write_file(scan + f, std::vector<std::uint8_t>(8, 1));
+    test::write_file(root + "/h.ffpfsc", std::vector<std::uint8_t>(8, 1));
+    const std::vector<std::string> dirs = {scan + "/"};
+    CHECK(images::shadowmount_sees(scan + "/a.ffpfsc", dirs));
+    CHECK(images::shadowmount_sees(scan + "/games/b.exfat", dirs));
+    CHECK(images::shadowmount_sees(scan + "/games/Game/", dirs));
+    CHECK(!images::shadowmount_sees(scan + "/games/NotAGame", dirs)); // no eboot.bin, no param.json
+    CHECK(!images::shadowmount_sees(scan + "/c.pkg", dirs));          // packages are never mounted
+    CHECK(!images::shadowmount_sees(scan + "/.d.ffpkg", dirs));       // hidden
+    CHECK(!images::shadowmount_sees(scan + "/.Hidden", dirs));
+    CHECK(!images::shadowmount_sees(scan + "/.old/e.ffpfs", dirs));   // in a hidden folder
+    CHECK(!images::shadowmount_sees(scan + "/backports/f.ffpfsc", dirs));
+    CHECK(!images::shadowmount_sees(scan + "/g.txt", dirs));
+    CHECK(!images::shadowmount_sees(root + "/h.ffpfsc", dirs));       // not in a scan folder
+    CHECK(!images::shadowmount_sees(scan, dirs));
+    CHECK(!images::shadowmount_sees(root + "/homebrewx/a.ffpfsc", dirs));
 }
 
 TEST_CASE(ampr_emu_job_refuses_titles_that_do_not_use_the_apr) {

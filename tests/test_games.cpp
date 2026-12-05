@@ -49,7 +49,9 @@ TEST_CASE(games_running_and_settled) {
     const std::string dir = test::make_temp_dir();
     const games::Paths p = fake_console(dir);
     // A running game's base, its update's union and its nest; another game; junk.
-    for (const char* d : {"ZZZZ00001-app0", "ZZZZ00001-app0-patch0-union", "ZZZZ00001-app0-nest", "ZZZZ00002-app0", "notagame-app0"})
+    // Alembic's app, installed from its package, is mounted like a game: never listed.
+    for (const char* d : {"ZZZZ00001-app0", "ZZZZ00001-app0-patch0-union", "ZZZZ00001-app0-nest", "ZZZZ00002-app0", "notagame-app0",
+                          "PPSA99594-app0", "PPSA99595-app0"})
         test::make_dir(p.pfsmnt + "/" + d);
     CHECK(games::mounted(p) == (std::vector<std::string>{"ZZZZ00001", "ZZZZ00002"}));
 
@@ -297,8 +299,9 @@ TEST_CASE(job_steps_plan_and_overall) {
 TEST_CASE(games_installed_are_the_packages) {
     const std::string dir = test::make_temp_dir();
     const games::Paths p = fake_console(dir);
-    for (const char* id : {"ZZZZ00001", "ZZZZ00002", "NPXS00001", "YYYY00003"}) test::make_dir(p.user_app + "/" + id);
+    for (const char* id : {"ZZZZ00001", "ZZZZ00002", "NPXS00001", "YYYY00003", "PPSA99594"}) test::make_dir(p.user_app + "/" + id);
     write_text(p.user_app + "/ZZZZ00001/app.pkg", "x");  // installed
+    write_text(p.user_app + "/PPSA99594/app.pkg", "x");  // Alembic's own app, from its package
     write_text(p.user_app + "/NPXS00001/app.pkg", "x");  // the system's own
     write_text(p.user_app + "/YYYY00003/mount.lnk", "x"); // an image ShadowMount+ registered
     CHECK(games::installed(p) == (std::vector<std::string>{"ZZZZ00001"}));

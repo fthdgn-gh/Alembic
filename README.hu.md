@@ -484,6 +484,11 @@ számítógépre akarod korlátozni; ekkor más motorok sem érik el.
   telepítés után eltávolítsa-e: ha a kstuff a ShadowMount+ mellett fut, a
   telepített játék is a backporttal indul (a játék ShadowMount+ által még
   csatolt image-e is elveszíti).
+  A ShadowMount+ által átnézett mappában lévő image vagy mappa telepítés
+  után el lesz rejtve (`.name` névre nevezve, a Fájlokban visszavonható),
+  különben a ShadowMount+ továbbra is a telepített játék fölé csatolja; a
+  játékban lévő AMPR-emulátor pedig kimarad, mint egy csomagnál. Az Alembic
+  mindkettőről kérdez, és bármelyiket megtarthatod.
 - **A PC-n lévő játék telepítése a konzolra:** párosítsd a motorokat, majd a
   PC oldalán használd a **Telepítés ide: <konzol>…** parancsot a játék
   képfájlján vagy mappáján (vagy a konzolon a **Telepítés…** parancsot a PC

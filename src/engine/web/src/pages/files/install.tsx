@@ -46,6 +46,48 @@ export async function backportsToRemove(list: Entry[], plans: Record<string, Pla
   return answer === "remove" ? found.map((f) => f.path) : [];
 }
 
+type InstallExtra = { remove_backport?: boolean; hide_source?: boolean; keep_ampr_emu?: boolean };
+
+// What Install… asks after its confirmation, each only where it applies (○
+// cancels the install): the game's ShadowMount+ backport (backportsToRemove);
+// hiding an image ShadowMount+ mounts from where it is, which it otherwise
+// keeps mounting over the installed game (on by default); and keeping the
+// AMPR emulator the game carries, left out by default (issue #7). `on`: a
+// paired console installs it, so neither its backports nor its ShadowMount+
+// are known here. Resolves with each path's job fields, or null.
+async function installOptions(list: Entry[], plans: Record<string, Plan>, on?: Peer): Promise<Record<string, InstallExtra> | null> {
+  for (const e of list)
+    if (!plans[e.path]) try { plans[e.path] = await api<Plan>("POST", "/api/plan", { kind: "install", input: e.path }); } catch (err) { /* asked about nothing */ }
+  const extra: Record<string, InstallExtra> = {};
+  const set = (path: string, f: InstallExtra) => { extra[path] = { ...(extra[path] || {}), ...f }; };
+  const one = list.length === 1;
+  if (!on) {
+    const drop = await backportsToRemove(list, plans);
+    if (drop === null) return null;
+    for (const p of drop) set(p, { remove_backport: true });
+    const seen = list.filter((e) => plans[e.path] && plans[e.path].shadowmount_sees);
+    if (seen.length) {
+      const answer = await choose<"hide" | "keep">(one ? t("ShadowMount+ mounts this image") : plural(seen.length, "ShadowMount+ mounts {n} image", "ShadowMount+ mounts {n} images"), [
+        { label: one ? t("Hide it once installed") : t("Hide them once installed"), value: "hide",
+          sub: t("Renames it to .name, so ShadowMount+ stops mounting it over the installed game. Show it again from Files.") },
+        { label: one ? t("Leave it as it is") : t("Leave them as they are"), value: "keep", sub: t("ShadowMount+ may start the image instead of the installed game") },
+      ], seen.map((e) => shownPath(e.path)).join("\n"));
+      if (answer === null) return null;
+      if (answer === "hide") for (const e of seen) set(e.path, { hide_source: true });
+    }
+  }
+  const carry = list.filter((e) => plans[e.path] && (plans[e.path].ships_emulator || plans[e.path].lz4_packs || plans[e.path].zstd_packs));
+  if (carry.length) {
+    const answer = await choose<"drop" | "keep">(one ? t("The game's AMPR emulator") : plural(carry.length, "AMPR emulator in {n} game", "AMPR emulator in {n} games"), [
+      { label: t("Leave it out"), value: "drop", sub: t("An installed game reads with the console's own APR: the emulator is left out and its asset packs unpacked") },
+      { label: t("Keep it"), value: "keep", sub: t("Only for a game that needs it installed") },
+    ], carry.map((e) => shownPath(e.path)).join("\n"));
+    if (answer === null) return null;
+    if (answer === "keep") for (const e of carry) set(e.path, { keep_ampr_emu: true });
+  }
+  return extra;
+}
+
 // Paired consoles that can install a game of this engine's (not when this is one).
 export function installConsoles(): Peer[] {
   if (!info.value || info.value.platform === "ps5" || !peers.value) return [];
@@ -70,13 +112,12 @@ export async function installGames(list: Entry[], on?: Peer): Promise<boolean> {
   const title = on ? (list.length === 1 ? t("Install this game on {name}?", { name: on.name }) : t("Install {n} games on {name}?", { n: list.length, name: on.name }))
     : list.length === 1 ? t("Install this game?") : plural(list.length, "Install {n} game?", "Install {n} games?");
   if (!await ask({ title, body, ok: t("Install") })) return false;
-  // Backports are the installing console's: only this engine's are known here.
-  const drop = on ? [] : await backportsToRemove(list, { [list[0].path]: first });
-  if (drop === null) return false;
+  const extra = await installOptions(list, { [list[0].path]: first }, on);
+  if (extra === null) return false;
   const failed: string[] = [];
   let queued = 0;
   for (const e of list) {
-    const job = { kind: "install", input: e.path, ...(drop.indexOf(e.path) >= 0 ? { remove_backport: true } : {}) };
+    const job = { kind: "install", input: e.path, ...(extra[e.path] || {}) };
     try { await api("POST", on ? "/api/peers/" + encodeURIComponent(on.id) + "/jobs" : "/api/jobs", job); queued++; }
     catch (err: any) { failed.push(e.name + ": " + tMsg(err.message)); }
   }

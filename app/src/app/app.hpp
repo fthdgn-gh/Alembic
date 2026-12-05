@@ -280,6 +280,11 @@ public:
     // calls `go` with the paths whose jobs get remove_backport (none when no
     // game has one); not at all when cancelled.
     void backports_to_remove(const std::vector<Entry>& list, std::function<void(std::vector<std::string>)> go);
+    // What Install… asks after its confirmation (install.tsx installOptions),
+    // each only where it applies: the backport, hiding an image ShadowMount+
+    // mounts from where it is, keeping the AMPR emulator the game carries.
+    // `go` gets each path's job fields; not called when cancelled.
+    void install_options(const std::vector<Entry>& list, std::function<void(std::map<std::string, JsonValue>)> go);
 
     float time = 0.0f;
 

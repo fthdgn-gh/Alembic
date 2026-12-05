@@ -34,6 +34,8 @@ bool valid_title_id(std::string_view id) {
     return true;
 }
 
+bool is_alembic_title(std::string_view id) { return id == "PPSA99594" || id == "PPSA99595"; }
+
 std::vector<std::string> mounted(const Paths& paths) {
     std::vector<std::string> ids;
     auto names = list_directory(paths.pfsmnt);
@@ -41,7 +43,7 @@ std::vector<std::string> mounted(const Paths& paths) {
     for (const std::string& n : *names) {
         if (n.size() != 9 + kApp0.size() || n.compare(9, kApp0.size(), kApp0) != 0) continue;
         std::string id = n.substr(0, 9);
-        if (valid_title_id(id)) ids.push_back(std::move(id));
+        if (valid_title_id(id) && !is_alembic_title(id)) ids.push_back(std::move(id));
     }
     std::sort(ids.begin(), ids.end());
     return ids;
@@ -52,7 +54,7 @@ std::vector<std::string> installed(const Paths& paths) {
     auto names = list_directory(paths.user_app);
     if (!names.ok()) return ids;
     for (const std::string& n : *names)
-        if (valid_title_id(n) && n.rfind("NPXS", 0) != 0 && is_regular_file(paths.user_app + "/" + n + "/app.pkg")) ids.push_back(n);
+        if (valid_title_id(n) && n.rfind("NPXS", 0) != 0 && !is_alembic_title(n) && is_regular_file(paths.user_app + "/" + n + "/app.pkg")) ids.push_back(n);
     std::sort(ids.begin(), ids.end());
     return ids;
 }

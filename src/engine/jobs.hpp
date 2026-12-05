@@ -98,6 +98,9 @@ struct JobSpec {
     bool verify = true; // the comparison before delete_source
     // After a successful conversion that keeps the source: rename it to
     // ".name", which ShadowMount+ does not scan, so it switches to the output.
+    // Installs of an image or game folder here (and convert with
+    // install_after): the same once installed, so ShadowMount+ stops mounting
+    // the image over the installed game.
     bool hide_source = false;
     // The engine that sent this job here (peers::Identity::id), "" for this
     // engine's own page; it sees and changes only the jobs it sent.

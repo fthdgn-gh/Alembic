@@ -40,7 +40,12 @@ std::vector<std::string> plan_steps(const JobSpec& spec) {
     // Another engine's install of a game here: prepared, then sent as it is read.
     if (spec.kind == "serve_package") return {"prepare", "prepare2", "send"};
     if (spec.kind == "install")
-        return streamed_install(spec) ? std::vector<std::string>{"prepare", "prepare2", "install"} : std::vector<std::string>{"install"};
+    {
+        if (!streamed_install(spec)) return {"install"};
+        // An image or folder hidden from ShadowMount+ once installed.
+        if (spec.hide_source && !spec.delete_source) return {"prepare", "prepare2", "install", "hide"};
+        return {"prepare", "prepare2", "install"};
+    }
     if (spec.kind == "compare") return {"compare"};
     if (spec.kind == "case_scan") return {"case_scan"};
     if (!spec.game.empty()) plan.push_back("wait");

@@ -469,6 +469,11 @@ entonces los demás motores no pueden contactar con él.
   una vez instalado: con kstuff funcionando junto a ShadowMount+, el juego
   instalado también arranca con el backport (una imagen del juego que
   ShadowMount+ aún monta también lo pierde).
+  Una imagen o carpeta en una carpeta que ShadowMount+ explora se oculta una
+  vez instalada (se renombra a `.name`, lo que se deshace en Archivos); si no,
+  ShadowMount+ la sigue montando sobre el juego instalado. Y un emulador AMPR
+  que lleve el juego se omite, como en un paquete. Alembic pregunta por ambas
+  cosas y puedes conservar cualquiera.
 - **Instalar en la consola un juego del PC:** empareja los motores y usa
   **Instalar en <consola>…** en la imagen o carpeta del juego en la página
   del PC (o **Instalar…** en el juego del PC en Imágenes o Archivos de la

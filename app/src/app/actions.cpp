@@ -942,6 +942,7 @@ public:
     bool install = false; // FPKG: install it when done, then delete it (ConvertDialog.tsx)
     bool keep_pkg = false; // ...or keep it
     bool drop_bp = true;   // ...and remove the game's ShadowMount+ backports (shown when it has one)
+    bool hide_inst = true; // ...and hide an image ShadowMount+ mounts from where it is (shown when one is)
     int profile = 0;
     int lz4_level = 1;  // index: 1 / 9 / 12
     int zstd_level = 1; // index: 1 / 5 / 19
@@ -1227,15 +1228,25 @@ public:
     }
 
     static bool has_backport(const JsonValue& p) { return !p["backports"].items().empty(); }
-    // The backports are this engine's: not offered when another engine converts.
-    bool backport_shown(App& app) const {
+    static bool sees(const JsonValue& p) { return p["shadowmount_sees"].boolean(); }
+    // The backports and ShadowMount+ are this engine's: not offered when another engine converts.
+    bool installs_here(App& app) const {
         if (!installable(app) || !install) return false;
         const auto choices = on_choices(app);
         const bool where_hidden = choices.size() < 2 || any_shared() || dump;
-        if (!where_hidden && !choices[static_cast<std::size_t>(std::clamp(where, 0, static_cast<int>(choices.size()) - 1))].first.empty())
-            return false;
+        return where_hidden || choices[static_cast<std::size_t>(std::clamp(where, 0, static_cast<int>(choices.size()) - 1))].first.empty();
+    }
+    bool backport_shown(App& app) const {
+        if (!installs_here(app)) return false;
         for (const auto& [path, p] : plans)
             if (has_backport(p)) return true;
+        return false;
+    }
+    // ShadowMount+ keeps mounting the image over the installed game: hidden once installed.
+    bool hide_inst_shown(App& app) const {
+        if (!installs_here(app)) return false;
+        for (const auto& [path, p] : plans)
+            if (sees(p)) return true;
         return false;
     }
 
@@ -1243,6 +1254,7 @@ public:
         std::string key_now;
         const std::vector<JsonValue> all = specs(app, &key_now);
         const bool drop = backport_shown(app) && drop_bp;
+        const bool hide_now = hide_inst_shown(app) && hide_inst;
         const bool ready = plan_key == key_now && plan_err.empty() && !plans.empty();
         if (busy || !ready || !problem.empty()) return;
         // The games the engine has a plan for (the others say why in the list).
@@ -1254,6 +1266,7 @@ public:
             if (it == plans.end()) continue;
             todo.push_back(sp);
             if (drop && has_backport(it->second)) todo.back().set("remove_backport", true);
+            if (hide_now && sees(it->second)) todo.back().set("hide_source", true);
             for (const auto& d : it->second["needs"].items())
                 if (std::find(need_ids.begin(), need_ids.end(), d["id"].str()) == need_ids.end()) {
                     need_ids.push_back(d["id"].str());
@@ -1758,6 +1771,10 @@ public:
                                     t("With kstuff running next to ShadowMount+, the installed game starts with the backport too. "
                                       "An image of the game that ShadowMount+ still mounts loses it as well."),
                                     &drop_bp);
+                if (hide_inst_shown(app))
+                    y += switch_row(ui, "cv:hideinst", ix, y, iw, t("Hide the image from ShadowMount+"),
+                                    t("Renames it to .name once installed, so ShadowMount+ stops mounting it over the installed game"),
+                                    &hide_inst);
                 indent_line(ui, x, top, y);
             }
             if (del_shown)
@@ -1802,6 +1819,7 @@ public:
             std::vector<std::string> after;
             if (installable(app) && install) after.push_back(keep_pkg ? t("Installed; the package is kept") : t("Installed, then the package is deleted"));
             if (backport_shown(app) && drop_bp) after.push_back(t("The ShadowMount+ backport is removed"));
+            if (hide_inst_shown(app) && hide_inst) after.push_back(t("The image is hidden from ShadowMount+ once installed"));
             if (del_on) after.push_back(verify ? t("The output is checked, then the source is deleted") : t("The source is deleted"));
             else if (!hide_hidden && hide) after.push_back(t("The source is hidden from ShadowMount+"));
             if (after.empty()) after.push_back(many() ? t("The sources are kept") : t("The source is kept"));

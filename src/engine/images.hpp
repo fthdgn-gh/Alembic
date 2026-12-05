@@ -38,6 +38,12 @@ struct Found {
 // else config.ini's scanpath lines, else its defaults (on a PC,
 // <state>/homebrew stands in).
 std::vector<std::string> scan_dirs(const EngineConfig& config, const std::vector<std::string>& custom = {});
+// scan_dirs with ShadowMount+'s own scan_paths when its API answers.
+std::vector<std::string> live_scan_dirs(const EngineConfig& config);
+// Whether ShadowMount+ finds `path` where it is: an image (by extension; not
+// a package) or a game folder anywhere below one of `dirs`, with no name on
+// the way starting with '.' and no backports folder.
+bool shadowmount_sees(const std::string& path, const std::vector<std::string>& dirs);
 // What those folders hold, two levels deep: game folders (eboot.bin or
 // sce_sys/param.json), images by extension (.exfat, .ffpfsc, .ffpkg, .ffpfs)
 // and packages (.pkg). Names starting with '.' (hidden from ShadowMount+)

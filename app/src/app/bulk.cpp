@@ -271,13 +271,15 @@ void App::install_games(const std::vector<Entry>& list, std::function<void()> do
                             "written, so it takes only the installed game's space. It reads the game three times; keep the engine "
                             "running until it has finished (Queue, then Downloads).")),
                 t("Install"), false, [this, list, done] {
-                    backports_to_remove(list, [this, list, done](std::vector<std::string> drop) {
+                    install_options(list, [this, list, done](std::map<std::string, JsonValue> extra) {
                     each(*this, list,
-                         [this, drop](const Entry& e, Done d) {
+                         [this, extra](const Entry& e, Done d) {
                              JsonValue job = JsonValue::object();
                              job.set("kind", "install");
                              job.set("input", e.path);
-                             if (std::find(drop.begin(), drop.end(), e.path) != drop.end()) job.set("remove_backport", true);
+                             if (auto it = extra.find(e.path); it != extra.end())
+                                 for (const char* k : {"remove_backport", "hide_source", "keep_ampr_emu"})
+                                     if (it->second[k].boolean()) job.set(k, true);
                              post("/api/jobs", job, d);
                          },
                          [this, done](std::size_t ok, const std::vector<std::string>& failed) {
@@ -292,6 +294,114 @@ void App::install_games(const std::vector<Entry>& list, std::function<void()> do
                 });
         });
     }));
+}
+
+void App::install_options(const std::vector<Entry>& list, std::function<void(std::map<std::string, JsonValue>)> go) {
+    struct State {
+        std::map<std::string, JsonValue> plans, extra;
+        void set(const std::string& path, const char* key) {
+            JsonValue& v = extra[path];
+            if (!v.is_object()) v = JsonValue::object();
+            v.set(key, true);
+        }
+    };
+    auto st = std::make_shared<State>();
+    const bool one = list.size() == 1;
+    each(*this, list,
+         [this, st](const Entry& e, Done d) {
+             JsonValue body = JsonValue::object();
+             body.set("kind", "install");
+             body.set("input", e.path);
+             const std::string path = e.path;
+             post("/api/plan", body, [st, path, d](const Reply& r) {
+                 if (r.ok()) st->plans[path] = r.json;
+                 d(r);
+             });
+         },
+         [this, st, list, one, go](std::size_t, const std::vector<std::string>&) {
+             // Third: the AMPR emulator the game carries, left out unless kept (issue #7).
+             auto ampr = [this, st, list, one, go] {
+                 std::vector<std::string> carry;
+                 std::string sub;
+                 for (const Entry& e : list) {
+                     auto it = st->plans.find(e.path);
+                     if (it == st->plans.end()) continue;
+                     const JsonValue& p = it->second;
+                     if (!p["ships_emulator"].boolean() && !p["lz4_packs"].boolean() && !p["zstd_packs"].boolean()) continue;
+                     carry.push_back(e.path);
+                     sub += (sub.empty() ? "" : ", ") + shown_path(e.path);
+                 }
+                 if (carry.empty()) return go(st->extra);
+                 std::vector<Choice> items(2);
+                 items[0].label = t("Leave it out");
+                 items[0].sub = t("An installed game reads with the console's own APR: the emulator is left out and its asset packs unpacked");
+                 items[0].act = [st, go] { go(st->extra); };
+                 items[1].label = t("Keep it");
+                 items[1].sub = t("Only for a game that needs it installed");
+                 items[1].act = [st, carry, go] {
+                     for (const std::string& p : carry) st->set(p, "keep_ampr_emu");
+                     go(st->extra);
+                 };
+                 choose(*this,
+                        one ? t("The game's AMPR emulator")
+                            : plural(static_cast<long long>(carry.size()), "AMPR emulator in {n} game",
+                                     "AMPR emulator in {n} games"),
+                        std::move(items), sub);
+             };
+             // Second: an image ShadowMount+ mounts from where it is, which it
+             // otherwise keeps mounting over the installed game (hidden by default).
+             auto hide = [this, st, list, one, ampr] {
+                 std::vector<std::string> seen;
+                 std::string sub;
+                 for (const Entry& e : list) {
+                     auto it = st->plans.find(e.path);
+                     if (it == st->plans.end() || !it->second["shadowmount_sees"].boolean()) continue;
+                     seen.push_back(e.path);
+                     sub += (sub.empty() ? "" : ", ") + shown_path(e.path);
+                 }
+                 if (seen.empty()) return ampr();
+                 std::vector<Choice> items(2);
+                 items[0].label = one ? t("Hide it once installed") : t("Hide them once installed");
+                 items[0].sub = t("Renames it to .name, so ShadowMount+ stops mounting it over the installed game. Show it again from Files.");
+                 items[0].act = [st, seen, ampr] {
+                     for (const std::string& p : seen) st->set(p, "hide_source");
+                     ampr();
+                 };
+                 items[1].label = one ? t("Leave it as it is") : t("Leave them as they are");
+                 items[1].sub = t("ShadowMount+ may start the image instead of the installed game");
+                 items[1].act = ampr;
+                 choose(*this,
+                        one ? t("ShadowMount+ mounts this image")
+                            : plural(static_cast<long long>(seen.size()), "ShadowMount+ mounts {n} image", "ShadowMount+ mounts {n} images"),
+                        std::move(items), sub);
+             };
+             // First: the game's ShadowMount+ backport.
+             std::vector<std::string> paths, folders;
+             for (const Entry& e : list) {
+                 auto it = st->plans.find(e.path);
+                 if (it == st->plans.end() || it->second["backports"].items().empty()) continue;
+                 paths.push_back(e.path);
+                 for (const auto& f : it->second["backports"].items()) folders.push_back(f.str());
+             }
+             if (paths.empty()) return hide();
+             std::string sub;
+             for (const std::string& f : folders) sub += (sub.empty() ? "" : ", ") + shown_path(f);
+             std::vector<Choice> items(2);
+             items[0].label = one ? t("Remove it once installed") : t("Remove them once installed");
+             items[0].sub = t("With kstuff running next to ShadowMount+, the installed game starts with the backport too. An image of "
+                              "the game that ShadowMount+ still mounts loses it as well.");
+             items[0].act = [st, paths, hide] {
+                 for (const std::string& p : paths) st->set(p, "remove_backport");
+                 hide();
+             };
+             items[1].label = one ? t("Keep it") : t("Keep them");
+             items[1].sub = t("The installed game may start with it");
+             items[1].act = hide;
+             choose(*this,
+                    one ? t("ShadowMount+ backport found")
+                        : plural(static_cast<long long>(paths.size()), "{n} game has a backport", "{n} games have backports"),
+                    std::move(items), sub);
+         });
 }
 
 void App::toggle_selected(const std::string& path) {

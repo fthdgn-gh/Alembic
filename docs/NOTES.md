@@ -5846,3 +5846,49 @@ writers, the downloader for third-party files) are done; see the log above.
   resumes its save. Which of the three (chunks, languages, file map) it
   needed alone was not narrowed down: all three match the original's.
   README and CLAUDE.md updated (0.8.1).
+
+### 2026-12-05: Alembic never dumps itself; image installs hide the image, AMPR opt-out
+
+- **Owner:** run from its package, the app was offered for a dump. Installed,
+  it is mounted at `pfsmnt/PPSA99594-app0` like any game, so the running and
+  installed lists had it (and "Dump the next game" would bind to it when the
+  app opens). `games::is_alembic_title` (the app and the Probe Bench; the
+  runner's `is_alembic_title` forwards to it) keeps both out of `mounted()`
+  and `installed()`, so the Watcher, Running now, Installed games and the
+  next-game binding never see them; `prepare_dump` refuses one by ID (409).
+  Tests in `test_games.cpp`.
+- **Owner:** removing the backport is not enough when the image sits where
+  ShadowMount+ scans: it keeps mounting the image over the installed game.
+  ShadowMount+'s cleanup (`sm_filesystem.c` `cleanup_mount_links_entry`),
+  once the image is gone, only drops its `mount.lnk`/image link and unmounts
+  its own nullfs layer: the installed `app.pkg` is never touched. So:
+  `hide_source` now also applies to installs of an image or game folder here
+  (and convert with `install_after`): after the install went through, the
+  source is renamed to `.name` (`hide_source_now`, the convert follow-up's
+  guards) and ShadowMount+ rescans with its counters reset. Not for packages,
+  `/peer/`, network or browser files; a failed install hides nothing (test).
+  The install step plan gets "Hide the source".
+- Plans: install plans (streamed, not `/peer/`) and convert plans to FPKG
+  carry `shadowmount_sees` (`images::shadowmount_sees` over
+  `live_scan_dirs`: ShadowMount+'s own `scan_paths` when its API answers;
+  below a scan folder, no `.` name or `backports` on the way, an image by
+  extension or a game folder). Install plans also carry `ships_emulator`,
+  `lz4_packs`, `zstd_packs` as convert's FPKG plans do.
+- **Owner:** the AMPR emulator an image install leaves out (issue #7) gets an
+  opt-out too: `keep_ampr_emu` on install jobs (it already reached the
+  streamed build and another engine's serve_package).
+- Page and app: Install… asks after its confirmation, each only where it
+  applies (○ cancels): the backport (as before), "Hide it once installed"
+  (first) / "Leave it as it is", then "Leave it out" (first) / "Keep it" for
+  the emulator (`installOptions` in install.tsx, `App::install_options`).
+  A paired console's install asks only about the emulator. Convert's
+  "Install when done" has "Hide the image from ShadowMount+" (on) under it.
+  The mock's install plans say `shadowmount_sees` for the homebrew folders and
+  `ships_emulator` for the game with a backport. Pictures: app/preview.sh and
+  the page against the mock.
+- Not tried on the console yet.
+- **Owner asked:** does the app installed from its `.pkg` update itself? No:
+  the engine updates itself whatever started it, but `Updater::find_app`
+  looks only for ShadowMount+'s source of PPSA99594 or an `.ffpkg` in the
+  scan folders, so an installed app stays at its version (the "Older apps"
+  rule keeps it working with newer engines).

@@ -454,6 +454,11 @@ başlatın; o zaman diğer motorlar ona ulaşamaz.
   onu kaldırıp kaldırmayacağını sorar: kstuff ShadowMount+ ile birlikte
   çalışırken kurulu oyun da backport ile başlar (ShadowMount+'ın hâlâ
   bağladığı oyun imajı da onu kaybeder).
+  ShadowMount+'ın taradığı bir klasördeki imaj ya da klasör kurulduktan
+  sonra gizlenir (adı `.name` olur, Dosyalar'dan geri alınabilir); yoksa
+  ShadowMount+ onu kurulu oyunun üzerine bağlamayı sürdürür. Oyunun içindeki
+  AMPR öykünücüsü de bir pakette olduğu gibi çıkarılır. Alembic ikisini de
+  sorar, ikisini de tutabilirsiniz.
 - **PC'deki bir oyunu konsola kurmak:** motorları eşleştirin, ardından PC'nin
   sayfasında oyunun imajında ya da klasöründe **<konsol> cihazına kur…**
   komutunu kullanın (ya da konsolda, İmajlar veya Dosyalar'da PC'nin oyununda

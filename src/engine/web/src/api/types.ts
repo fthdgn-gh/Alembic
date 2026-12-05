@@ -127,6 +127,8 @@ export interface Spec {
   install_after?: boolean; // FPKG: install it, then delete it
   keep_package?: boolean; // with install_after: do not delete it
   remove_backport?: boolean; // install, install_after: delete the game's ShadowMount+ backports once installed
+  hide_source?: boolean;     // convert: hide the kept source from ShadowMount+; install, install_after (0.8.2): the image once installed
+  keep_ampr_emu?: boolean;   // FPKG output and installs: keep the AMPR emulator the game carries (and its packs)
   lz4: boolean;
   lz4_profile: string;
   lz4_level: number;
@@ -242,6 +244,8 @@ export interface Plan {
   emulators?: PlanEmulator[]; // every AMPR emulator, to switch the game to another (0.4.3)
   // "install" plans, and "convert" ones to FPKG: the game's ShadowMount+ backport folders (0.8.1)
   backports?: string[];
+  // ...and whether ShadowMount+ mounts the image or folder from where it is (0.8.2): then it is hidden once installed, if wanted
+  shadowmount_sees?: boolean;
 }
 
 // GET /api/names (name_formats.hpp): the formats Rename suggests names with.

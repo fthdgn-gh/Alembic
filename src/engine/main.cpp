@@ -2670,6 +2670,7 @@ private:
         if (!spec.origin.empty()) return error(409, "another engine cannot dump this console's games");
         // PS4 games run through backward compatibility: not tried.
         if (spec.game.rfind("CUSA", 0) == 0) return error(409, "PS4 games cannot be dumped yet");
+        if (games::is_alembic_title(spec.game)) return error(409, "Alembic does not dump itself");
         spec.decrypt_self = true;
         spec.decrypt_self_plain = false; // the console starts only fake-signed executables
         spec.delete_source = spec.hide_source = spec.install_after = false;
@@ -2897,8 +2898,20 @@ private:
             if (!queue) {
                 JsonValue v = spec->to_json();
                 v.set("needs", std::move(needs));
-                v.set("streamed", streamed_install(*spec));
+                const bool streamed = streamed_install(*spec);
+                v.set("streamed", streamed);
                 v.set("backports", backports_json(strip_slashes(spec->input)));
+                const std::string input = strip_slashes(spec->input);
+                if (streamed && input.rfind("/peer/", 0) != 0) {
+                    // ShadowMount+ would keep mounting the image over the installed game: hidden once installed (asked).
+                    v.set("shadowmount_sees", shadowmount_sees(input));
+                    // What the package leaves out unless kept (issue #7): the emulator, its packs unpacked.
+                    if (auto a = ampr_state(input, std::string(32, '0')); a && (a->ships || a->lz4_packs || a->zstd_packs)) {
+                        v.set("ships_emulator", a->ships);
+                        if (a->lz4_packs) v.set("lz4_packs", true);
+                        if (a->zstd_packs) v.set("zstd_packs", true);
+                    }
+                }
                 return json(200, v);
             }
             if (!needs_text.empty()) return error(409, "this install needs " + needs_text + "; get it in Components first");
@@ -2980,7 +2993,11 @@ private:
                 if (a->unsigned_executables) v.set("unsigned_executables", a->unsigned_executables);
             }
             // Installed afterwards (install_after), ShadowMount+'s backports for it can go too.
-            if (*target == "fpkg") v.set("backports", backports_json(strip_slashes(spec->input)));
+            if (*target == "fpkg") {
+                v.set("backports", backports_json(strip_slashes(spec->input)));
+                // ...and the image hidden from ShadowMount+, which would keep mounting it over the installed game.
+                v.set("shadowmount_sees", !convert::is_provided(spec->input) && shadowmount_sees(strip_slashes(spec->input)));
+            }
             JsonValue warnings = JsonValue::array();
             if (std::string w = mount_name_warning(*output); !w.empty()) warnings.push(w);
             v.set("warnings", std::move(warnings));
@@ -3001,6 +3018,12 @@ private:
     // The game's ShadowMount+ backport folders (images::backports_of), which an
     // install with remove_backport deletes: install plans list them, so the page
     // and the app offer that only when there is one.
+    // Whether ShadowMount+ mounts this image or game folder from where it is.
+    bool shadowmount_sees(const std::string& input) {
+        if (netfs::Servers::handles(input) || convert::is_provided(input)) return false;
+        return images::shadowmount_sees(input, images::live_scan_dirs(config_));
+    }
+
     JsonValue backports_json(const std::string& input) {
         JsonValue list = JsonValue::array();
         auto m = meta_.meta(input);

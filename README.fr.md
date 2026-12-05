@@ -479,6 +479,12 @@ cet ordinateur ; les autres moteurs ne peuvent alors plus l'atteindre.
   supprimer une fois le jeu installé : quand kstuff tourne à côté de
   ShadowMount+, le jeu installé démarre lui aussi avec le backport (une image
   du jeu que ShadowMount+ monte encore le perd aussi).
+  Une image ou un dossier dans un dossier que ShadowMount+ parcourt est
+  masqué une fois installé (renommé en `.name`, ce qu'on annule dans
+  Fichiers), sinon ShadowMount+ continue de le monter par-dessus le jeu
+  installé ; et un émulateur AMPR que contient le jeu est retiré, comme pour
+  un paquet. Alembic pose la question pour les deux, et vous pouvez garder
+  l'un ou l'autre.
 - **Installer sur la console un jeu de votre PC :** associez les moteurs,
   puis utilisez **Installer sur <console>…** sur l'image ou le dossier du jeu
   dans la page du PC (ou **Installer…** sur le jeu du PC dans Images ou

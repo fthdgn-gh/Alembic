@@ -123,6 +123,37 @@ std::vector<std::string> scan_dirs(const EngineConfig& config, const std::vector
     return dirs;
 }
 
+std::vector<std::string> live_scan_dirs(const EngineConfig& config) {
+    std::vector<std::string> custom;
+    const smp::Endpoint endpoint = shadowmount_endpoint(config);
+    if (endpoint.enabled)
+        if (auto s = smp::post(endpoint, "/api/v1/settings", JsonValue::object(), 2000); s.ok())
+            for (const JsonValue& d : (*s)["scan_paths"].items()) custom.push_back(d.str());
+    return scan_dirs(config, custom);
+}
+
+bool shadowmount_sees(const std::string& path, const std::vector<std::string>& dirs) {
+    const std::string p = without_trailing_slashes(path);
+    for (const std::string& dir : dirs) {
+        const std::string d = without_trailing_slashes(dir);
+        if (d.empty() || p.size() <= d.size() + 1 || p.compare(0, d.size(), d) != 0 || p[d.size()] != '/') continue;
+        bool ok = true;
+        std::string name;
+        for (std::size_t at = d.size() + 1; at <= p.size();) {
+            std::size_t end = p.find('/', at);
+            if (end == std::string::npos) end = p.size();
+            name = p.substr(at, end - at);
+            if (name.empty() || name[0] == '.' || name == "backports") ok = false;
+            at = end + 1;
+        }
+        if (!ok) continue;
+        if (is_directory(p)) return is_game_folder(p);
+        const std::string kind = kind_of_file(name);
+        return !kind.empty() && kind != "fpkg";
+    }
+    return false;
+}
+
 std::string downloads_dir(const EngineConfig&) { return platform::downloads_folder(); }
 
 namespace {

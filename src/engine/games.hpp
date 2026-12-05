@@ -32,12 +32,17 @@ struct Paths {
 // takes in paths built from it.
 bool valid_title_id(std::string_view id);
 
-// The title IDs with a mounted app0 now, sorted.
+// Alembic's own app (PPSA99594) or its Probe Bench (PPSA99595). Installed
+// from its package, the app is mounted like a game while it runs: never
+// listed, running or installed, so it is never offered for a dump.
+bool is_alembic_title(std::string_view id);
+
+// The title IDs with a mounted app0 now, sorted; not Alembic's own.
 std::vector<std::string> mounted(const Paths& paths);
 
 // Installed games: a folder in /user/app with the package in it (titles that
 // ShadowMount+ registers for images have only links there); not the
-// system's own titles (NPXS). Sorted by title ID.
+// system's own titles (NPXS), nor Alembic's own. Sorted by title ID.
 std::vector<std::string> installed(const Paths& paths);
 
 // The tree a dump reads: the base with its update laid over it (the union)

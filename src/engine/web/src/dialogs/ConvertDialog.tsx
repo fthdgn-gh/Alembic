@@ -147,6 +147,8 @@ function Convert(props: { entries: Entry[]; ctl: Control; dump?: DumpGame }) {
   const [keepPkg, setKeepPkg] = useState(!!L.keepPkg);
   // Installed, the game's ShadowMount+ backports go too (on by default; shown when it has one).
   const [dropBp, setDropBp] = useState(true);
+  // ...and an image ShadowMount+ mounts from where it is gets hidden, or it keeps mounting it over the installed game (on by default).
+  const [hideInst, setHideInst] = useState(true);
   const [dest, setDest] = useState(() => initialDest(entry, !!dump));
   // What each source is (format, size, packs), and the ones that could not be read.
   // (A dump has nothing to read: the game is read once it runs.)
@@ -265,7 +267,8 @@ function Convert(props: { entries: Entry[]; ctl: Control; dump?: DumpGame }) {
     if (busy || !planReady || problem) return;
     // The games the engine has a plan for (the others say why in the list).
     const ready = specs.map((sp, i) => ({ sp, key: keyOf(i) })).filter((x) => !!planned!.plans[x.key])
-      .map((x) => backportShown && dropBp && hasBackport(planned!.plans[x.key]) ? { sp: { ...x.sp, remove_backport: true }, key: x.key } : x);
+      .map((x) => backportShown && dropBp && hasBackport(planned!.plans[x.key]) ? { sp: { ...x.sp, remove_backport: true }, key: x.key } : x)
+      .map((x) => hideInstShown && hideInst && seen(planned!.plans[x.key]) ? { sp: { ...x.sp, hide_source: true }, key: x.key } : x);
     setBusy(true);
     try {
       const on = whereHidden ? "" : where, engine = paired.find((e) => e.id === on);
@@ -364,6 +367,8 @@ function Convert(props: { entries: Entry[]; ctl: Control; dump?: DumpGame }) {
   // The backports are this engine's: not offered when another engine converts.
   const hasBackport = (p?: Plan | null) => !!p && !!p.backports && p.backports.length > 0;
   const backportShown = installable && installWant && (whereHidden || !where) && Object.keys(plans).some((k) => hasBackport(plans[k]));
+  const seen = (p?: Plan | null) => !!p && !!p.shadowmount_sees;
+  const hideInstShown = installable && installWant && (whereHidden || !where) && Object.keys(plans).some((k) => seen(plans[k]));
   const delShown = !anyShared && !dump && !(installable && installWant);
   const has: Record<Step, boolean> = {
     format: true, options: compShown || lz4 || zstd || amprShown || keepAmprShown || !anyPs4, where: true, // PS5 games: the pictures switch
@@ -393,6 +398,7 @@ function Convert(props: { entries: Entry[]; ctl: Control; dump?: DumpGame }) {
   const afterBits: string[] = [];
   if (installable && installWant) afterBits.push(keepPkg ? t("Installed; the package is kept") : t("Installed, then the package is deleted"));
   if (backportShown && dropBp) afterBits.push(t("The ShadowMount+ backport is removed"));
+  if (hideInstShown && hideInst) afterBits.push(t("The image is hidden from ShadowMount+ once installed"));
   if (del) afterBits.push(verify ? t("The output is checked, then the source is deleted") : t("The source is deleted"));
   else if (!hideHidden && hideWant) afterBits.push(t("The source is hidden from ShadowMount+"));
   if (!afterBits.length) afterBits.push(many ? t("The sources are kept") : t("The source is kept"));
@@ -517,6 +523,8 @@ function Convert(props: { entries: Entry[]; ctl: Control; dump?: DumpGame }) {
         <SwitchRow label={t("Keep the package")} hint={t("Leaves the .pkg after installing, to install again or elsewhere")} on={keepPkg} onChange={setKeepPkg} dataKey="cv:keep" />
         <SwitchRow label={t("Remove the ShadowMount+ backport")} hint={t("With kstuff running next to ShadowMount+, the installed game starts with the backport too. An image of the game that ShadowMount+ still mounts loses it as well.")}
           on={dropBp} onChange={setDropBp} hidden={!backportShown} dataKey="cv:backport" />
+        <SwitchRow label={t("Hide the image from ShadowMount+")} hint={t("Renames it to .name once installed, so ShadowMount+ stops mounting it over the installed game")}
+          on={hideInst} onChange={setHideInst} hidden={!hideInstShown} dataKey="cv:hideinst" />
       </div>
       <SwitchRow label={many ? t("Delete the sources when done") : t("Delete the source when done")}
         hint={many ? t("Each one after its conversion succeeds") : entry.kind === "fpkg" || entry.kind === "ffpkg" ? t("Frees {size} after a successful conversion", { size: bytes(entry.size) }) : t("Frees its space after a successful conversion")}

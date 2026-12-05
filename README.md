@@ -422,6 +422,11 @@ engines can't reach it then.
   it once the game is installed: with kstuff running next to ShadowMount+,
   the installed game starts with the backport too (an image of the game that
   ShadowMount+ still mounts loses it as well).
+  An image or folder in a folder ShadowMount+ scans is hidden once installed
+  (renamed to `.name`, which you can undo in Files), or ShadowMount+ keeps
+  mounting it over the installed game; and an AMPR emulator the game carries
+  is left out, as for a package. Alembic asks about both and you can keep
+  either.
 - **Install a game on your PC on the console:** pair the engines, then use
   **Install on <console>…** on the game's image or folder in the PC's page
   (or **Install…** on the PC's game in Images or Files on the console). The

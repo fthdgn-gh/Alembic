@@ -387,23 +387,30 @@ namespace {
 // After a conversion into something ShadowMount+ mounts: hide the source when
 // asked, tell ShadowMount+ to rescan, and say when it keeps another source
 // of the title (which it prefers while that one exists).
+// hide_source, when the source is kept: renames it to .name, which
+// ShadowMount+ does not scan. True when it did.
+bool hide_source_now(const JobSpec& spec, const EngineConfig& config, JsonValue& r, std::vector<std::string>& warnings) {
+    if (!spec.hide_source || spec.delete_source) return false;
+    std::string input = strip_slashes(spec.input);
+    std::string hidden = smp::hidden_path(input);
+    if (smp::is_hidden(input)) {
+        // Already hidden.
+    } else if (config.needed_by_other_jobs && config.needed_by_other_jobs(input)) {
+        warnings.push_back("the source was not hidden: another queued job uses it");
+    } else if (path_exists(hidden)) {
+        warnings.push_back("the source was not hidden: " + hidden + " already exists");
+    } else if (Status moved = rename_path(input, hidden); !moved.ok()) {
+        warnings.push_back("the source was not hidden: " + moved.error().message);
+    } else {
+        r.set("source_hidden", hidden);
+        return true;
+    }
+    return false;
+}
+
 void shadowmount_follow_up(const JobSpec& spec, const EngineConfig& config, const std::string& title_id,
                            const std::string& output, JsonValue& r, std::vector<std::string>& warnings) {
-    if (spec.hide_source && !spec.delete_source) {
-        std::string input = strip_slashes(spec.input);
-        std::string hidden = smp::hidden_path(input);
-        if (smp::is_hidden(input)) {
-            // Already hidden.
-        } else if (config.needed_by_other_jobs && config.needed_by_other_jobs(input)) {
-            warnings.push_back("the source was not hidden: another queued job uses it");
-        } else if (path_exists(hidden)) {
-            warnings.push_back("the source was not hidden: " + hidden + " already exists");
-        } else if (Status moved = rename_path(input, hidden); !moved.ok()) {
-            warnings.push_back("the source was not hidden: " + moved.error().message);
-        } else {
-            r.set("source_hidden", hidden);
-        }
-    }
+    (void)hide_source_now(spec, config, r, warnings);
     smp::Endpoint endpoint = shadowmount_endpoint(config);
     if (!endpoint.enabled) return;
     if (!title_id.empty()) {
@@ -494,6 +501,7 @@ Result<JsonValue> run_serve_package(const JobSpec& spec, const EngineConfig& con
 Result<JsonValue> run_remote_install(const JobSpec& spec, const std::string& input, const EngineConfig& config,
                                      const ProgressFn& progress);
 void drop_backports(const JobSpec& spec, const std::string& title_id, const EngineConfig& config, JsonValue& r);
+void hide_installed_source(const JobSpec& spec, const EngineConfig& config, JsonValue& r);
 }
 
 Result<JsonValue> run_conversion(const JobSpec& spec, const EngineConfig& config, const ProgressFn& progress) {
@@ -788,6 +796,7 @@ Result<JsonValue> run_conversion(const JobSpec& spec, const EngineConfig& config
             if (auto m = GameMetaCache(config.state_dir).meta(output); m.ok()) title_id = m->title_id;
         ALEMBIC_TRY(install_then_remove(output, config, progress, r, spec.keep_package));
         drop_backports(spec, title_id, config, r);
+        hide_installed_source(spec, config, r);
     }
     if (spec.delete_source) {
         if (spec.verify) {
@@ -874,9 +883,7 @@ std::string file_sha256(const std::string& path) {
     return file.ok() ? sha256_of(*file) : "";
 }
 
-bool is_alembic_title(const std::string& title_id) {
-    return title_id == update::kAppTitleId || title_id == "PPSA99595"; // the app, and the Probe Bench
-}
+bool is_alembic_title(const std::string& title_id) { return games::is_alembic_title(title_id); }
 
 std::optional<AmprState> ampr_state(const std::string& path, const std::string& passcode) {
     PathStat st = stat_path(path);
@@ -1098,6 +1105,27 @@ void drop_backports(const JobSpec& spec, const std::string& title_id, const Engi
         r.set("warnings", std::move(warnings));
     }
 }
+
+// spec.hide_source on an install of an image or game folder here, once it
+// went through: ShadowMount+ otherwise keeps mounting the image over the
+// installed game (removing its backport is not enough). The image is
+// renamed to .name, then a rescan: with the image gone, ShadowMount+ drops
+// its link and unmounts its layer; the installed game stays. Not for
+// another engine's or a network server's files.
+void hide_installed_source(const JobSpec& spec, const EngineConfig& config, JsonValue& r) {
+    if (!spec.hide_source || spec.delete_source) return;
+    const std::string input = strip_slashes(spec.input);
+    if (input.rfind("/peer/", 0) == 0 || netfs::Servers::handles(input) || convert::is_provided(input)) return;
+    std::vector<std::string> more;
+    if (hide_source_now(spec, config, r, more)) {
+        smp::Endpoint endpoint = shadowmount_endpoint(config);
+        if (endpoint.enabled) r.set("smp_rescan", smp::rescan(endpoint, true).ok());
+    }
+    if (more.empty()) return;
+    JsonValue warnings = r["warnings"].type() == JsonValue::Type::array ? r["warnings"] : JsonValue::array();
+    for (const std::string& w : more) warnings.push(w);
+    r.set("warnings", std::move(warnings));
+}
 } // namespace
 
 Result<JsonValue> run_install(const JobSpec& spec, const EngineConfig& config, const ProgressFn& progress) {
@@ -1292,6 +1320,7 @@ Result<JsonValue> run_streamed_install(const JobSpec& spec, const std::string& i
     r.set("method", "built a package from the game as the console's installer read it (no package file)");
     report_streamed(r, report, package_bytes);
     drop_backports(spec, title_id, config, r);
+    hide_installed_source(spec, config, r);
     return r;
 }
 

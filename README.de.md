@@ -476,6 +476,12 @@ beschränken; andere Engines erreichen sie dann nicht.
   Installation entfernt werden soll: Läuft kstuff neben ShadowMount+, startet
   auch das installierte Spiel mit dem Backport (ein Image des Spiels, das
   ShadowMount+ noch einbindet, verliert ihn ebenfalls).
+  Ein Image oder Ordner in einem Ordner, den ShadowMount+ durchsucht, wird
+  nach der Installation verborgen (in `.name` umbenannt, in Dateien
+  rückgängig zu machen), sonst bindet ShadowMount+ ihn weiter über dem
+  installierten Spiel ein; ein AMPR-Emulator, den das Spiel mitbringt, wird
+  wie bei einem Paket weggelassen. Alembic fragt bei beidem, und du kannst
+  jeweils behalten.
 - **Ein Spiel vom PC auf der Konsole installieren:** Kopple die Engines und
   nutze dann auf der Seite des PCs **Auf <Konsole> installieren…** beim Image
   oder Ordner des Spiels (oder auf der Konsole **Installieren…** beim Spiel
