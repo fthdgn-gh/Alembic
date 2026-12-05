@@ -5920,8 +5920,8 @@ writers, the downloader for third-party files) are done; see the log above.
 - The game's content is 17 Unreal pak chunks (`pakchunk0-ps5` …
   `pakchunk16-ps5`, .pak/.utoc/.ucas); its eboot links libScePlayGo,
   libScePlayGoDialog, libSceAppContent, libSceNpEntitlementAccess and has
-  Unreal's `bShouldAcquireMissingChunksOnLoad`. **Inferred, not yet
-  confirmed on the console:** Unreal there mounts `pakchunk<N>` only when
+  Unreal's `bShouldAcquireMissingChunksOnLoad`. **Confirmed on the
+  console (below):** Unreal there mounts `pakchunk<N>` only when
   PlayGo says chunk N is there; our generated
   playgo-chunk.dat declared chunk 0 alone, so chunks 1–16 did not exist for
   the installed game (through ShadowMount+, PlayGo is not asked). The
@@ -5938,8 +5938,9 @@ writers, the downloader for third-party files) are done; see the log above.
   `unreal_pak_chunk_count`). `--one-playgo-chunk` and `--keep-playgo-chunks`
   (and `fpkg-build`, the oracles) are unchanged. Install… gets it too
   (`plan_streamed_package` builds through `build_package`). Test
-  `fpkg_playgo_unreal_pak_chunks`. **To do:** reinstall the game with this
-  engine; the features coming back confirms the inference.
+  `fpkg_playgo_unreal_pak_chunks`. **Confirmed (owner, same day):** reinstalled
+  with this engine (job 314: 17 chunks declared, the image hidden, its
+  backport removed), the game has the features it lacked.
 - **Unreal's saved/ (research, same day):** what dumps carry there is
   written at run time: `<game>/saved/config/crashreportclient/ue4cc-ps5-<id>/
   crashreportclient.ini` (`[CrashReportClient]` … `CrashConfigPurgeDays=2`;
