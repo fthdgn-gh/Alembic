@@ -58,10 +58,10 @@ type InstallExtra = { remove_backport?: boolean; hide_source?: boolean; keep_amp
 // Its plans read the games' emulators, so they come after the confirmation.
 async function installOptions(list: Entry[], on?: Peer): Promise<Record<string, InstallExtra> | null> {
   // With "ampr": reading the game's emulator takes seconds on a big compressed image.
+  const plans: Record<string, Plan> = {};
   toast(list.length === 1 ? t("Checking…") : t("Checking {n} games…", { n: list.length }));
   await Promise.all(list.map((e) => api<Plan>("POST", "/api/plan", { kind: "install", input: e.path, ampr: true })
     .then((p) => { plans[e.path] = p; }, () => { /* asked about nothing */ })));
-  const plans: Record<string, Plan> = {};
   const extra: Record<string, InstallExtra> = {};
   const set = (path: string, f: InstallExtra) => { extra[path] = { ...(extra[path] || {}), ...f }; };
   const one = list.length === 1;
