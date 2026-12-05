@@ -933,14 +933,16 @@ TEST_CASE(fpkg_leaves_out_unreal_saved_folders) {
 // declares chunks 0..N (Unreal mounts pakchunk<N> only when chunk N is there).
 TEST_CASE(fpkg_playgo_unreal_pak_chunks) {
     {
-        tree::Node root;
-        root.is_directory = true;
-        tree::Node game{"Game", true};
-        tree::Node content{"Content", true};
-        tree::Node paks{"Paks", true};
+        auto node = [](const char* name, bool dir) {
+            tree::Node n;
+            n.name = name;
+            n.is_directory = dir;
+            return n;
+        };
+        tree::Node root = node("", true), game = node("Game", true), content = node("Content", true), paks = node("Paks", true);
         for (const char* n : {"pakchunk0-PS5.pak", "pakchunk0-ps5.utoc", "PakChunk12-ps5.ucas", "pakchunk3optional-ps5.pak",
                               "pakchunk7.txt", "global.utoc", "pakchunk-ps5.pak"})
-            paks.children.push_back(tree::Node{n, false});
+            paks.children.push_back(node(n, false));
         content.children.push_back(paks);
         game.children.push_back(content);
         root.children.push_back(game);
