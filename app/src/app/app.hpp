@@ -117,6 +117,10 @@ public:
     bool is_ps5() const { return info["platform"].str() == "ps5"; }
 
     void load_info();
+    // The app's package update was asked for: once the engine has it
+    // downloaded, say so and close (the engine installs it when the app is
+    // gone). Runs on every tab.
+    void close_for_package_update();
     // Speaks `code` once its table is here (fetched from the engine when not).
     void use_language(const std::string& code);
     void refresh_jobs(bool remote_now = false);
@@ -330,6 +334,8 @@ private:
     std::vector<std::pair<std::string, std::string>> icon_queue_;  // key, URL
     std::map<std::string, JsonValue> game_infos_;  // by title ID (null: asked, or none)
     float games_timer_ = 0.0f;
+    bool close_for_package_ = false;
+    float close_poll_ = 0.0f, close_waited_ = 0.0f, close_in_ = -1.0f;
 
     // jobs.ts bookkeeping
     struct Speed {

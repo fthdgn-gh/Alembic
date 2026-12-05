@@ -112,6 +112,7 @@ const PEERS = {
 };
 
 const realInfo = JSON.parse(fs.readFileSync(path.join(DATA, "info.json"), "utf8"));
+const MOCK_STATE = {};
 const INFO = Object.assign({}, realInfo, {
   id: SELF, platform: "ps5", os: "PS5", host_name: "PS5", state_dir: "/data/alembic", roots: ["/data", "/mnt/usb0"],
   can_restart: true,
@@ -282,7 +283,8 @@ http.createServer((req, res) => {
     if (p === "/api/lang") return send(res, 200, {});
     // MOCK_APP_PACKAGE=1: the app installed from its package, a newer release out.
     if (process.env.MOCK_APP_PACKAGE && p.indexOf("/api/update") === 0) {
-      const pending = p === "/api/update/app";
+      if (p === "/api/update/app") MOCK_STATE.appPending = true;
+      const pending = !!MOCK_STATE.appPending;
       return send(res, 200, {
         current: "0.8.2", state: "idle", error: "", checked: Math.floor(Date.now() / 1000), can_install: true,
         latest: { version: "0.8.2", notes: "", url: "https://github.com/" }, newer: false, searched: "no", payloads: [],

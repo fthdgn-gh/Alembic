@@ -5925,9 +5925,12 @@ writers, the downloader for third-party files) are done; see the log above.
   PlayGo says chunk N is there; our generated
   playgo-chunk.dat declared chunk 0 alone, so chunks 1–16 did not exist for
   the installed game (through ShadowMount+, PlayGo is not asked). The
-  100-chunk game of 2026-12-04 (3 pakchunks) keeps its paks in chunk 0 too,
-  but declares chunks 1 and 2 (all in the initial set): declaring is what
-  counts, not which chunk owns the files.
+  100-chunk game of 2026-12-04 (3 pakchunks) keeps its paks in chunk 0 too
+  (checked through its playgo-hash-table/ficm: global.utoc, pakchunk0..2
+  .pak/.utoc and eboot.bin all in chunk 0; 120 of its 121 mapped files in
+  chunk 0, one in chunk 1), yet declares 100 chunks, all in the initial set,
+  and its package installed: chunks owning nothing are fine in the console
+  layout. Declaring is what counts, not which chunk owns the files.
 - **Change:** with the console layout (convert's default), a game without a
   playgo-chunk.dat whose tree has `pakchunk<N>-*.pak|utoc|ucas` (any case)
   gets chunks 0..N, all in the one scenario's initial set, every file in
@@ -5975,9 +5978,13 @@ writers, the downloader for third-party files) are done; see the log above.
   reaches the release's, or after an hour. `app.image` stays true for a
   package so apps before this offer the update (they don't close
   themselves; the engine waits until they are closed); `app.kind` tells.
-- **App:** after "Update the app" (or a full update with the app, once the
-  new engine answers) it waits for the download, shows a toast and closes
-  after 6 s. **Page:** says the package is installed once the app is
+- **App:** after "Update the app" (or a full update with the app) it asks
+  `/api/update` every 2 s from `App::tick` (every tab, not only Settings)
+  until a package is pending and the engine is idle (a new engine that has
+  not looked for the app yet counts: kind neither image nor folder), shows
+  a toast and closes after 6 s; gives up after 15 minutes or on an error.
+  The engine queues the Install job first and hides ShadowMount+'s copies
+  only once it is queued; a failed queue removes the download. **Page:** says the package is installed once the app is
   closed on the console. Test `update_installs_the_console_app_package`;
   the preview mock has `MOCK_APP_PACKAGE=1`.
 - **To try on the console** with the next release: Update the app from a

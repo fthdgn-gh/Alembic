@@ -495,17 +495,18 @@ void Updater::tick_package() {
     // app stops asking but stays mounted, so the mount decides when known.
     if (o_.app_running ? o_.app_running() : (o_.app_quiet && o_.app_quiet() < kAppQuietSeconds)) return;
     if (!o_.install_package) return done("this engine cannot install packages");
-    hide_app_copies();
     if (Status s = o_.install_package(pkg); !s.ok()) {
-        std::lock_guard<std::mutex> lock(mutex_);
-        error_ = "the app package could not be installed: " + s.error().message;
-        if (o_.log) o_.log(error_);
-        (void)remove_file(marker);
-        return;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            error_ = "the app package could not be installed: " + s.error().message;
+        }
+        return done("not installed: " + s.error().message);
     }
     JsonValue q = p.ok() ? *p : JsonValue::object();
     q.set("queued", unix_now());
     (void)write_text(marker, q.dump());
+    // Queued: ShadowMount+ must not link an old copy over the install.
+    hide_app_copies();
     if (o_.log) o_.log("the app is closed: installing the app package " + version);
 }
 

@@ -583,22 +583,6 @@ void SettingsPage::build(Ui& ui, App& app, const Rect& area) {
             load_update(app);
         }
     }
-    // The app's package is downloaded: close, so the engine can install it
-    // (never over a running app). After a full update, once the new engine answers.
-    if (close_for_package_ && wait_for_.empty() && update_.is_object() && update_["state"].str("idle") == "idle") {
-        if (update_["app_pending"].boolean() && update_["app"]["kind"].str() == "package") {
-            close_for_package_ = false;
-            close_in_ = 6.0f;
-            app.toast(t("Alembic closes now so the console can install its update. Open it again once Downloads shows it installed."),
-                      App::Toast::ok);
-        } else if (!update_["error"].str().empty()) {
-            close_for_package_ = false;
-        }
-    }
-    if (close_in_ >= 0.0f) {
-        close_in_ -= ui.dt;
-        if (close_in_ < 0.0f && app.platform.quit) app.platform.quit();
-    }
     // After the hand-off: the new engine answers with the new version.
     if (!wait_for_.empty()) {
         wait_timer_ += ui.dt;
@@ -1142,7 +1126,7 @@ void SettingsPage::build(Ui& ui, App& app, const Rect& area) {
                                            }
                                            update_ = r.json;
                                            if (app_package)
-                                               close_for_package_ = true; // closes once downloaded
+                                               app.close_for_package_update(); // closes once downloaded
                                            else
                                                app.toast(t("The new app image is downloaded; it replaces the app once the app is closed."),
                                                          App::Toast::ok);
@@ -1238,7 +1222,8 @@ void SettingsPage::build(Ui& ui, App& app, const Rect& area) {
                                              return;
                                          }
                                          update_ = r.json;
-                                         close_for_package_ = with_app && update_["app"]["kind"].str() == "package";
+                                         // Closes once the new engine has the package (it answers then).
+                                         if (with_app && update_["app"]["kind"].str() == "package") app.close_for_package_update();
                                          wait_for_ = version;
                                          wait_timer_ = 0.0f;
                                          wait_total_ = 0.0f;

@@ -773,9 +773,41 @@ void App::remember_folder(const std::string& path) {
 
 // ---------------------------------------------------------------- the frame
 
+void App::close_for_package_update() {
+    close_for_package_ = true;
+    close_poll_ = 0.0f;
+    close_waited_ = 0.0f;
+}
+
 void App::tick(float dt) {
     clock_ += dt;
     time += dt;
+    if (close_in_ >= 0.0f) {
+        close_in_ -= dt;
+        if (close_in_ < 0.0f && platform.quit) platform.quit();
+    }
+    if (close_for_package_) {
+        close_poll_ += dt;
+        close_waited_ += dt;
+        if (close_waited_ > 900.0f) close_for_package_ = false; // the download never came
+        if (close_poll_ >= 2.0f) {
+            close_poll_ = 0.0f;
+            // A new engine (after a full update) may not have looked for the
+            // app yet: a pending package is enough, unless it says image or folder.
+            get("/api/update", [this](const Reply& r) {
+                if (!r.ok() || !close_for_package_ || r.json["state"].str("idle") != "idle") return;
+                const std::string kind = r.json["app"]["kind"].str();
+                if (r.json["app_pending"].boolean() && kind != "image" && kind != "folder") {
+                    close_for_package_ = false;
+                    close_in_ = 6.0f;
+                    toast(t("Alembic closes now so the console can install its update. Open it again once Downloads shows it installed."),
+                          Toast::ok);
+                } else if (!r.json["error"].str().empty()) {
+                    close_for_package_ = false;
+                }
+            });
+        }
+    }
     for (auto& t : toasts_) {
         t.left -= dt;
         t.age += dt;
