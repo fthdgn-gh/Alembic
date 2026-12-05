@@ -2906,7 +2906,10 @@ private:
                     // ShadowMount+ would keep mounting the image over the installed game: hidden once installed (asked).
                     v.set("shadowmount_sees", shadowmount_sees(input));
                     // What the package leaves out unless kept (issue #7): the emulator, its packs unpacked.
-                    if (auto a = ampr_state(input, std::string(32, '0')); a && (a->ships || a->lz4_packs || a->zstd_packs)) {
+                    // Only when asked ("ampr": true): reading it took seconds on a big compressed
+                    // image, so the plan before Install's confirmation leaves it out.
+                    if (!(*body)["ampr"].boolean()) {
+                    } else if (auto a = ampr_state(input, std::string(32, '0')); a && (a->ships || a->lz4_packs || a->zstd_packs)) {
                         v.set("ships_emulator", a->ships);
                         if (a->lz4_packs) v.set("lz4_packs", true);
                         if (a->zstd_packs) v.set("zstd_packs", true);
@@ -3021,7 +3024,7 @@ private:
     // Whether ShadowMount+ mounts this image or game folder from where it is.
     bool shadowmount_sees(const std::string& input) {
         if (netfs::Servers::handles(input) || convert::is_provided(input)) return false;
-        return images::shadowmount_sees(input, images::live_scan_dirs(config_));
+        return images::shadowmount_sees(input, images::live_scan_dirs(config_), images::scan_depth(config_));
     }
 
     JsonValue backports_json(const std::string& input) {

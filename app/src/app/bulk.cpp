@@ -307,11 +307,14 @@ void App::install_options(const std::vector<Entry>& list, std::function<void(std
     };
     auto st = std::make_shared<State>();
     const bool one = list.size() == 1;
+    // With "ampr": reading the game's emulator takes seconds on a big compressed image.
+    toast(one ? t("Checking\xE2\x80\xA6") : t("Checking {n} games\xE2\x80\xA6", {{"n", std::to_string(list.size())}}));
     each(*this, list,
          [this, st](const Entry& e, Done d) {
              JsonValue body = JsonValue::object();
              body.set("kind", "install");
              body.set("input", e.path);
+             body.set("ampr", true);
              const std::string path = e.path;
              post("/api/plan", body, [st, path, d](const Reply& r) {
                  if (r.ok()) st->plans[path] = r.json;

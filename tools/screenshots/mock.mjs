@@ -375,7 +375,7 @@ http.createServer((req, res) => {
       const inst = json.kind === "install" || json.to === "fpkg";
       const sees = inst && /^\/(data\/homebrew|mnt\/(usb\d|ext\d))\//.test(json.input || "") && !/\/\./.test(json.input || "") && !/\.pkg$/.test(json.input || "")
         ? { shadowmount_sees: true } : {};
-      const carries = json.kind === "install" && titleOf(json.input || "") === "Quiet Orbit" ? { ships_emulator: true } : {};
+      const carries = json.kind === "install" && json.ampr && titleOf(json.input || "") === "Quiet Orbit" ? { ships_emulator: true } : {};
       return send(res, 200, Object.assign({}, spec(json), { output: dir + "/" + name, needs: [], ampr_needed: true, ships_emulator: false, warnings: [] },
         UNSIGNED[json.input] ? { unsigned_executables: UNSIGNED[json.input] } : {}, bp, sees, carries));
     }

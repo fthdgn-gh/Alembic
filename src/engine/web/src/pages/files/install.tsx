@@ -55,9 +55,13 @@ type InstallExtra = { remove_backport?: boolean; hide_source?: boolean; keep_amp
 // AMPR emulator the game carries, left out by default (issue #7). `on`: a
 // paired console installs it, so neither its backports nor its ShadowMount+
 // are known here. Resolves with each path's job fields, or null.
-async function installOptions(list: Entry[], plans: Record<string, Plan>, on?: Peer): Promise<Record<string, InstallExtra> | null> {
-  for (const e of list)
-    if (!plans[e.path]) try { plans[e.path] = await api<Plan>("POST", "/api/plan", { kind: "install", input: e.path }); } catch (err) { /* asked about nothing */ }
+// Its plans read the games' emulators, so they come after the confirmation.
+async function installOptions(list: Entry[], on?: Peer): Promise<Record<string, InstallExtra> | null> {
+  // With "ampr": reading the game's emulator takes seconds on a big compressed image.
+  toast(list.length === 1 ? t("Checking…") : t("Checking {n} games…", { n: list.length }));
+  await Promise.all(list.map((e) => api<Plan>("POST", "/api/plan", { kind: "install", input: e.path, ampr: true })
+    .then((p) => { plans[e.path] = p; }, () => { /* asked about nothing */ })));
+  const plans: Record<string, Plan> = {};
   const extra: Record<string, InstallExtra> = {};
   const set = (path: string, f: InstallExtra) => { extra[path] = { ...(extra[path] || {}), ...f }; };
   const one = list.length === 1;
@@ -112,7 +116,7 @@ export async function installGames(list: Entry[], on?: Peer): Promise<boolean> {
   const title = on ? (list.length === 1 ? t("Install this game on {name}?", { name: on.name }) : t("Install {n} games on {name}?", { n: list.length, name: on.name }))
     : list.length === 1 ? t("Install this game?") : plural(list.length, "Install {n} game?", "Install {n} games?");
   if (!await ask({ title, body, ok: t("Install") })) return false;
-  const extra = await installOptions(list, { [list[0].path]: first }, on);
+  const extra = await installOptions(list, on);
   if (extra === null) return false;
   const failed: string[] = [];
   let queued = 0;

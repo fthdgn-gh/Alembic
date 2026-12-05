@@ -1078,9 +1078,9 @@
  "The ShadowMount+ backport is removed": "ShadowMount+ の backport を削除します",
  "ShadowMount+ backport removed: {list}": "ShadowMount+ の backport を削除しました: {list}",
  "the ShadowMount+ backport was not removed: {reason}": "ShadowMount+ の backport を削除できませんでした: {reason}",
- "ShadowMount+ mounts this image": "ShadowMount+ がこのイメージをマウントしています",
- "ShadowMount+ mounts {n} image": "ShadowMount+ が {n} 個のイメージをマウントしています",
- "ShadowMount+ mounts {n} images": "ShadowMount+ が {n} 個のイメージをマウントしています",
+ "ShadowMount+ mounts this image": "ShadowMount+ がマウント中",
+ "ShadowMount+ mounts {n} image": "ShadowMount+ が {n} 個マウント中",
+ "ShadowMount+ mounts {n} images": "ShadowMount+ が {n} 個マウント中",
  "Hide it once installed": "インストール後に隠す",
  "Hide them once installed": "インストール後に隠す",
  "Renames it to .name, so ShadowMount+ stops mounting it over the installed game. Show it again from Files.": ".名前 に変更し、ShadowMount+ がインストール済みのゲームの上にマウントしないようにします。ファイルから再表示できます。",
@@ -1094,6 +1094,6 @@
  "Renames it to .name once installed, so ShadowMount+ stops mounting it over the installed game": "インストール後に .名前 に変更し、ShadowMount+ がインストール済みのゲームの上にマウントしないようにします",
  "The image is hidden from ShadowMount+ once installed": "インストール後にイメージを ShadowMount+ から隠す",
  "The game's AMPR emulator": "ゲームの AMPR エミュレーター",
- "AMPR emulator in {n} game": "{n} 本のゲームの AMPR エミュレーター",
- "AMPR emulator in {n} games": "{n} 本のゲームの AMPR エミュレーター"
+ "AMPR emulator in {n} game": "AMPR エミュレーター（{n} 本）",
+ "AMPR emulator in {n} games": "AMPR エミュレーター（{n} 本）"
 }

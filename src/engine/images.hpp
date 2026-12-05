@@ -40,10 +40,14 @@ struct Found {
 std::vector<std::string> scan_dirs(const EngineConfig& config, const std::vector<std::string>& custom = {});
 // scan_dirs with ShadowMount+'s own scan_paths when its API answers.
 std::vector<std::string> live_scan_dirs(const EngineConfig& config);
+// ShadowMount+'s scan depth (config.ini `scan_depth`, or `depth` under
+// [scan]; its default and least: 1).
+unsigned scan_depth(const EngineConfig& config);
 // Whether ShadowMount+ finds `path` where it is: an image (by extension; not
-// a package) or a game folder anywhere below one of `dirs`, with no name on
-// the way starting with '.' and no backports folder.
-bool shadowmount_sees(const std::string& path, const std::vector<std::string>& dirs);
+// a package) or a game folder at most `depth` levels below one of `dirs`
+// (1: right in it), with no name on the way starting with '.' and not in a
+// scan folder's backports (its sm_scan_tree_walk).
+bool shadowmount_sees(const std::string& path, const std::vector<std::string>& dirs, unsigned depth);
 // What those folders hold, two levels deep: game folders (eboot.bin or
 // sce_sys/param.json), images by extension (.exfat, .ffpfsc, .ffpkg, .ffpfs)
 // and packages (.pkg). Names starting with '.' (hidden from ShadowMount+)

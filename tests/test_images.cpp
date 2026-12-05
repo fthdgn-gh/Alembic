@@ -14,6 +14,10 @@ using namespace alembic::engine;
 
 namespace {
 
+void write_text(const std::string& path, const std::string& text) {
+    test::write_file(path, std::vector<std::uint8_t>(text.begin(), text.end()));
+}
+
 void make_game(const std::string& dir, const char* title_id, bool imports) {
     test::make_dir(dir);
     test::make_dir(dir + "/sce_sys");
@@ -246,19 +250,34 @@ TEST_CASE(shadowmount_sees_images_and_game_folders_in_its_scan_folders) {
         test::write_file(scan + f, std::vector<std::uint8_t>(8, 1));
     test::write_file(root + "/h.ffpfsc", std::vector<std::uint8_t>(8, 1));
     const std::vector<std::string> dirs = {scan + "/"};
-    CHECK(images::shadowmount_sees(scan + "/a.ffpfsc", dirs));
-    CHECK(images::shadowmount_sees(scan + "/games/b.exfat", dirs));
-    CHECK(images::shadowmount_sees(scan + "/games/Game/", dirs));
-    CHECK(!images::shadowmount_sees(scan + "/games/NotAGame", dirs)); // no eboot.bin, no param.json
-    CHECK(!images::shadowmount_sees(scan + "/c.pkg", dirs));          // packages are never mounted
-    CHECK(!images::shadowmount_sees(scan + "/.d.ffpkg", dirs));       // hidden
-    CHECK(!images::shadowmount_sees(scan + "/.Hidden", dirs));
-    CHECK(!images::shadowmount_sees(scan + "/.old/e.ffpfs", dirs));   // in a hidden folder
-    CHECK(!images::shadowmount_sees(scan + "/backports/f.ffpfsc", dirs));
-    CHECK(!images::shadowmount_sees(scan + "/g.txt", dirs));
-    CHECK(!images::shadowmount_sees(root + "/h.ffpfsc", dirs));       // not in a scan folder
-    CHECK(!images::shadowmount_sees(scan, dirs));
-    CHECK(!images::shadowmount_sees(root + "/homebrewx/a.ffpfsc", dirs));
+    // ShadowMount+'s default depth: right in a scan folder only.
+    CHECK(images::shadowmount_sees(scan + "/a.ffpfsc", dirs, 1));
+    CHECK(!images::shadowmount_sees(scan + "/games/b.exfat", dirs, 1));
+    CHECK(!images::shadowmount_sees(scan + "/games/Game", dirs, 1));
+    // scan_depth = 2: one folder below too.
+    CHECK(images::shadowmount_sees(scan + "/games/b.exfat", dirs, 2));
+    CHECK(images::shadowmount_sees(scan + "/games/Game/", dirs, 2));
+    CHECK(!images::shadowmount_sees(scan + "/games/NotAGame", dirs, 2)); // no eboot.bin, no param.json
+    CHECK(!images::shadowmount_sees(scan + "/c.pkg", dirs, 2));          // packages are never mounted
+    CHECK(!images::shadowmount_sees(scan + "/.d.ffpkg", dirs, 2));       // hidden
+    CHECK(!images::shadowmount_sees(scan + "/.Hidden", dirs, 2));
+    CHECK(!images::shadowmount_sees(scan + "/.old/e.ffpfs", dirs, 2));   // in a hidden folder
+    CHECK(!images::shadowmount_sees(scan + "/backports/f.ffpfsc", dirs, 2));
+    CHECK(!images::shadowmount_sees(scan + "/g.txt", dirs, 2));
+    CHECK(!images::shadowmount_sees(root + "/h.ffpfsc", dirs, 2));       // not in a scan folder
+    CHECK(!images::shadowmount_sees(scan, dirs, 2));
+    CHECK(!images::shadowmount_sees(root + "/homebrewx/a.ffpfsc", dirs, 2));
+
+    // The depth from config.ini: flat, in its [scan] section, or the default.
+    EngineConfig config;
+    config.shadowmount_config = root + "/config.ini";
+    CHECK(images::scan_depth(config) == 1); // no file
+    write_text(config.shadowmount_config, "scanpath=/data/homebrew\nscan_depth=3\n");
+    CHECK(images::scan_depth(config) == 3);
+    write_text(config.shadowmount_config, "[general]\ndepth=7\n[scan]\ndepth = 2\n");
+    CHECK(images::scan_depth(config) == 2);
+    write_text(config.shadowmount_config, "scan_depth=0\n");
+    CHECK(images::scan_depth(config) == 1);
 }
 
 TEST_CASE(ampr_emu_job_refuses_titles_that_do_not_use_the_apr) {

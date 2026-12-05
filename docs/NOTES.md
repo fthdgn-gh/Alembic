@@ -5437,6 +5437,11 @@ were deleted (2026-11-27); the snapshots stay in `.refs/snapshots/` here.
   works only with fake-signed update packages, and we have none.
 
 **Open:**
+- **Image installs hide the image (2026-12-05, log entry of that day):** try
+  on the console: Install… on an image in a scan folder with "Hide it once
+  installed": the image becomes `.name`, ShadowMount+ rescans, and the
+  installed game starts as itself (not the image), with and without kstuff.
+  Also that the app installed from its `.pkg` is no longer offered for a dump.
 - **Issue #8 (0x80B21103 on install, packages built with 0.7.2):** the
   user's kernel log is the multi-chunk PlayGo refusal of 2026-11-30, fixed
   after 0.7.2 (`2412c4c`). Owner, 2026-12-02: after the next release,
@@ -5871,9 +5876,16 @@ writers, the downloader for third-party files) are done; see the log above.
 - Plans: install plans (streamed, not `/peer/`) and convert plans to FPKG
   carry `shadowmount_sees` (`images::shadowmount_sees` over
   `live_scan_dirs`: ShadowMount+'s own `scan_paths` when its API answers;
-  below a scan folder, no `.` name or `backports` on the way, an image by
-  extension or a game folder). Install plans also carry `ships_emulator`,
-  `lz4_packs`, `zstd_packs` as convert's FPKG plans do.
+  at most `scan_depth` levels below a scan folder (config.ini `scan_depth` or
+  [scan] `depth`, default 1: right in it, as `sm_scan_tree_walk`), no `.`
+  name on the way, not in a scan folder's `backports`; an image by extension
+  or a game folder). Install plans asked with `"ampr": true` also carry
+  `ships_emulator`, `lz4_packs`, `zstd_packs` as convert's FPKG plans do:
+  reading them added ~5.5 s to a cold plan of a 75 GB FFPFSC on the Mac
+  (11.3 s against 5.8 s), so the plan before Install's confirmation leaves
+  them out and the questions' plans (after it, with a "Checking…" toast)
+  ask. Checked against the PC engine: a scan-folder image true, one a folder
+  below false (depth 1), a `.name` false, a `.pkg` no field.
 - **Owner:** the AMPR emulator an image install leaves out (issue #7) gets an
   opt-out too: `keep_ampr_emu` on install jobs (it already reached the
   streamed build and another engine's serve_package).
@@ -5886,7 +5898,10 @@ writers, the downloader for third-party files) are done; see the log above.
   The mock's install plans say `shadowmount_sees` for the homebrew folders and
   `ships_emulator` for the game with a backport. Pictures: app/preview.sh and
   the page against the mock.
-- Not tried on the console yet.
+- App titles are cut at about 31 characters: the translated titles were
+  shortened (de, es, fr, hu, ja, ru, tr, zh), rendered in de, hu and ja.
+- Not tried on the console yet: the hide-and-rescan path after a successful
+  install has run nowhere (only the failure test).
 - **Owner asked:** does the app installed from its `.pkg` update itself? No:
   the engine updates itself whatever started it, but `Updater::find_app`
   looks only for ShadowMount+'s source of PPSA99594 or an `.ffpkg` in the

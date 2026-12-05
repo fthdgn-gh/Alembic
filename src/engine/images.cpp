@@ -132,21 +132,52 @@ std::vector<std::string> live_scan_dirs(const EngineConfig& config) {
     return scan_dirs(config, custom);
 }
 
-bool shadowmount_sees(const std::string& path, const std::vector<std::string>& dirs) {
+unsigned scan_depth(const EngineConfig& config) {
+    unsigned depth = 1;
+    if (config.shadowmount_config.empty()) return depth;
+    auto text = read_text(config.shadowmount_config, 1u << 20);
+    if (!text.ok()) return depth;
+    std::string section;
+    for (std::size_t at = 0; at < text->size();) {
+        std::size_t end = text->find('\n', at);
+        if (end == std::string::npos) end = text->size();
+        std::string line = text->substr(at, end - at);
+        at = end + 1;
+        while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
+        while (!line.empty() && line.front() == ' ') line.erase(0, 1);
+        if (!line.empty() && line.front() == '[') {
+            section = line.substr(1, line.find(']') == std::string::npos ? std::string::npos : line.find(']') - 1);
+            continue;
+        }
+        const std::size_t eq = line.find('=');
+        if (eq == std::string::npos) continue;
+        std::string key = line.substr(0, eq), value = line.substr(eq + 1);
+        while (!key.empty() && key.back() == ' ') key.pop_back();
+        while (!value.empty() && value.front() == ' ') value.erase(0, 1);
+        if (key != "scan_depth" && !(section == "scan" && key == "depth")) continue;
+        if (value.empty() || value.size() > 3 || value.find_first_not_of("0123456789") != std::string::npos) continue;
+        depth = static_cast<unsigned>(std::stoul(value));
+    }
+    return std::max(depth, 1u);
+}
+
+bool shadowmount_sees(const std::string& path, const std::vector<std::string>& dirs, unsigned depth) {
     const std::string p = without_trailing_slashes(path);
     for (const std::string& dir : dirs) {
         const std::string d = without_trailing_slashes(dir);
         if (d.empty() || p.size() <= d.size() + 1 || p.compare(0, d.size(), d) != 0 || p[d.size()] != '/') continue;
         bool ok = true;
+        unsigned levels = 0;
         std::string name;
         for (std::size_t at = d.size() + 1; at <= p.size();) {
             std::size_t end = p.find('/', at);
             if (end == std::string::npos) end = p.size();
             name = p.substr(at, end - at);
-            if (name.empty() || name[0] == '.' || name == "backports") ok = false;
+            if (name.empty() || name[0] == '.' || (levels == 0 && name == "backports")) ok = false;
+            ++levels;
             at = end + 1;
         }
-        if (!ok) continue;
+        if (!ok || levels > depth) continue;
         if (is_directory(p)) return is_game_folder(p);
         const std::string kind = kind_of_file(name);
         return !kind.empty() && kind != "fpkg";
