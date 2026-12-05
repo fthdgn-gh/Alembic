@@ -100,7 +100,9 @@ Chronological log below; **read "Where we are" and "Next session" first.**
   a warning. Alembic never offers to dump itself. The app installed from its
   `.pkg` updates itself (download, the app closes, the engine installs it
   once the app's mount is gone, hiding ShadowMount+'s copies); not tried
-  on the console yet.
+  on the console yet. Published 2026-12-05, every job green; catalog PR
+  darkxex/ps5-homebrew-catalog#1666 (the catalog files Alembic as
+  `"kind": "tool"` now; `catalog_record.py` writes that).
 - **Unreleased (after 0.6.5):** folder outputs, engine copies and the
   emulator added in place now get the execute bit (every file on the
   console). Up to 0.6.5 a folder written by Alembic had 0644 files and

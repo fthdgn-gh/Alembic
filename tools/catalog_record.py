@@ -42,7 +42,7 @@ def main():
     record = {
         "titleid": TITLE_ID,
         "name": "Alembic",
-        "kind": "app",
+        "kind": "tool",  # what the catalog files Alembic under (since 0.8.1)
         "category": "utilities",
         "description": DESCRIPTION,
         "license": repo["license"]["spdx_id"],  # what GitHub detects; the catalog checks that
