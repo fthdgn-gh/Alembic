@@ -2,7 +2,7 @@
 
 Chronological log below; **read "Where we are" and "Next session" first.**
 
-## Where we are (2026-12-05, release 0.8.1)
+## Where we are (2026-12-05, release 0.8.2)
 
 ### What works
 
@@ -91,6 +91,16 @@ Chronological log below; **read "Where we are" and "Next session" first.**
   ShadowMount+ backport asks whether to remove it once installed (owner,
   2026-12-04: with kstuff next to ShadowMount+, installed games started
   with the backport); not tried on the console.
+- **In 0.8.2 (2026-12-05):** an Unreal dump without PlayGo files gets one
+  PlayGo chunk per `pakchunk<N>` (an installed game lacked features the
+  image had; confirmed by the owner after reinstalling). Installing an image
+  ShadowMount+ mounts asks whether to hide it once installed; installing
+  asks whether to keep the AMPR emulator a game carries. The Unreal saved/
+  rule leaves out config/ and run-time folders only, keeping the rest with
+  a warning. Alembic never offers to dump itself. The app installed from its
+  `.pkg` updates itself (download, the app closes, the engine installs it
+  once the app's mount is gone, hiding ShadowMount+'s copies); not tried
+  on the console yet.
 - **Unreleased (after 0.6.5):** folder outputs, engine copies and the
   emulator added in place now get the execute bit (every file on the
   console). Up to 0.6.5 a folder written by Alembic had 0644 files and
