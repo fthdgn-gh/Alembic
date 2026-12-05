@@ -915,3 +915,62 @@ TEST_CASE(fpkg_leaves_out_unreal_saved_folders) {
     REQUIRE_OK(img);
     CHECK(img->runtime_removed.empty());
 }
+
+// A dump without PlayGo files whose Unreal paks are pakchunk0..N: the package
+// declares chunks 0..N (Unreal mounts pakchunk<N> only when chunk N is there).
+TEST_CASE(fpkg_playgo_unreal_pak_chunks) {
+    {
+        tree::Node root;
+        root.is_directory = true;
+        tree::Node game{"Game", true};
+        tree::Node content{"Content", true};
+        tree::Node paks{"Paks", true};
+        for (const char* n : {"pakchunk0-PS5.pak", "pakchunk0-ps5.utoc", "PakChunk12-ps5.ucas", "pakchunk3optional-ps5.pak",
+                              "pakchunk7.txt", "global.utoc", "pakchunk-ps5.pak"})
+            paks.children.push_back(tree::Node{n, false});
+        content.children.push_back(paks);
+        game.children.push_back(content);
+        root.children.push_back(game);
+        CHECK(fpkg::build::unreal_pak_chunk_count(root) == 13);
+        CHECK(fpkg::build::unreal_pak_chunk_count(tree::Node{}) == 0);
+        auto p = fpkg::build::declared_chunks_project(13);
+        CHECK(p.chunks.size() == 13);
+        CHECK(p.scenarios.size() == 1 && p.scenarios[0].initial_chunk_count == 13 && p.scenarios[0].chunks.size() == 13);
+        CHECK(fpkg::build::declared_chunks_project(1).chunks.size() == 1);
+    }
+    std::string keys = keys_folder();
+    if (keys.empty()) {
+        std::printf("  (skipped: no ProsperoPkgTool key moduli in .refs)\n");
+        return;
+    }
+    std::string tmp = test::make_temp_dir();
+    std::string game = make_package_game(tmp);
+    test::make_dir(game + "/proj");
+    test::make_dir(game + "/proj/content");
+    test::make_dir(game + "/proj/content/paks");
+    for (const char* n : {"pakchunk0-ps5.pak", "pakchunk1-ps5.pak", "pakchunk2-ps5.utoc"})
+        test::write_file(game + "/proj/content/paks/" + n, std::vector<std::uint8_t>(100, 7));
+    auto chunks_of = [](const std::string& package) -> int {
+        auto in = convert::open(package);
+        if (!in.ok()) return -1;
+        const tree::Node* node = tree::find(in->tree->root(), "sce_sys/playgo-chunk.dat");
+        if (!node) return -1;
+        auto file = in->tree->open(*node);
+        if (!file.ok()) return -1;
+        std::vector<std::uint8_t> data(static_cast<std::size_t>(node->size));
+        if (!(*file)->read_at(0, data).ok()) return -1;
+        auto p = fpkg::build::parse_playgo_chunk(data);
+        return p.ok() ? static_cast<int>(p->chunks.size()) : -1;
+    };
+    convert::Options pkg = package_options(keys, 2);
+    REQUIRE_OK(convert::run(game, tmp + "/console.pkg", convert::Format::fpkg, pkg));
+    CHECK(chunks_of(tmp + "/console.pkg") == 3);
+    convert::Options one = pkg;
+    one.one_playgo_chunk = true;
+    REQUIRE_OK(convert::run(game, tmp + "/one.pkg", convert::Format::fpkg, one));
+    CHECK(chunks_of(tmp + "/one.pkg") == 1);
+    convert::Options keep = pkg;
+    keep.keep_playgo_chunks = true; // img_create's bytes: unchanged
+    REQUIRE_OK(convert::run(game, tmp + "/keep.pkg", convert::Format::fpkg, keep));
+    CHECK(chunks_of(tmp + "/keep.pkg") == 1);
+}

@@ -5907,3 +5907,44 @@ writers, the downloader for third-party files) are done; see the log above.
   looks only for ShadowMount+'s source of PPSA99594 or an `.ffpkg` in the
   scan folders, so an installed app stays at its version (the "Older apps"
   rule keeps it working with newer engines).
+
+### 2026-12-05: an installed Unreal game without PlayGo files lost features
+
+- **Owner:** a 64 GB exFAT of an Unreal game (dumped with another tool),
+  installed with Install… (job 309), runs but lacks features the same image
+  has through ShadowMount+, and says some files are missing. Compare job 310
+  (the image against the installed app.pkg): all 149 shared files byte for
+  byte the same; only in the image `engine/saved/config/ps5/manifest.ini`
+  (the saved/ rule); only in the install the generated sce_sys licence and
+  the three PlayGo files. The image has **no PlayGo files** of its own.
+- The game's content is 17 Unreal pak chunks (`pakchunk0-ps5` …
+  `pakchunk16-ps5`, .pak/.utoc/.ucas); its eboot links libScePlayGo,
+  libScePlayGoDialog, libSceAppContent, libSceNpEntitlementAccess and has
+  Unreal's `bShouldAcquireMissingChunksOnLoad`. **Inferred, not yet
+  confirmed on the console:** Unreal there mounts `pakchunk<N>` only when
+  PlayGo says chunk N is there; our generated
+  playgo-chunk.dat declared chunk 0 alone, so chunks 1–16 did not exist for
+  the installed game (through ShadowMount+, PlayGo is not asked). The
+  100-chunk game of 2026-12-04 (3 pakchunks) keeps its paks in chunk 0 too,
+  but declares chunks 1 and 2 (all in the initial set): declaring is what
+  counts, not which chunk owns the files.
+- **Change:** with the console layout (convert's default), a game without a
+  playgo-chunk.dat whose tree has `pakchunk<N>-*.pak|utoc|ucas` (any case)
+  gets chunks 0..N, all in the one scenario's initial set, every file in
+  chunk 0, languages all (`declared_chunks_project`,
+  `unreal_pak_chunk_count`). `--one-playgo-chunk` and `--keep-playgo-chunks`
+  (and `fpkg-build`, the oracles) are unchanged. Install… gets it too
+  (`plan_streamed_package` builds through `build_package`). Test
+  `fpkg_playgo_unreal_pak_chunks`. **To do:** reinstall the game with this
+  engine; the features coming back confirms the inference.
+- **Unreal's saved/ (research, same day):** what dumps carry there is
+  written at run time: `<game>/saved/config/crashreportclient/ue4cc-ps5-<id>/
+  crashreportclient.ini` (`[CrashReportClient]` … `CrashConfigPurgeDays=2`;
+  the engine purges older ones at start: the unlink() of 2026-12-03) and
+  `engine/saved/config/ps5/manifest.ini` (`[Manifest]` `Version=2`, the
+  config version; an old or missing one makes the engine upgrade, i.e.
+  delete or rename, saved config files). So `saved/config/` must go as a
+  whole or not at all. Proposed to the owner, not built: always leave out
+  saved/config, Logs, Crashes, imgui, Profiling, Screenshots, Autosaves,
+  SaveGames; keep (and warn about) anything else, above all .pak/.utoc/.ucas
+  (Saved/Paks, PersistentDownloadDir).

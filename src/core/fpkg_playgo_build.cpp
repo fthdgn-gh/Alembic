@@ -10,9 +10,11 @@
 #include "alembic/bytes.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cstring>
 #include <map>
 #include <set>
+#include <string>
 
 namespace alembic::fpkg::build {
 
@@ -345,6 +347,52 @@ PlayGoProject default_playgo_project() {
     p.chunks.push_back({"Chunk #0", ~0ULL});
     p.scenarios.push_back({"Scenario #0", 1, {0}});
     return p;
+}
+
+PlayGoProject declared_chunks_project(int count) {
+    PlayGoProject p = default_playgo_project();
+    if (count <= 1) return p;
+    p.scenarios[0].chunks.clear();
+    for (int i = 0; i < count; ++i) {
+        if (i > 0) p.chunks.push_back({"Chunk #" + std::to_string(i), ~0ULL});
+        p.scenarios[0].chunks.push_back(i);
+    }
+    p.scenarios[0].initial_chunk_count = count;
+    return p;
+}
+
+namespace {
+// N of "pakchunk<N>-....pak|.utoc|.ucas" (any letter case), or -1.
+int pak_chunk_of(const std::string& name) {
+    std::string n = name;
+    for (char& c : n) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    static const std::string prefix = "pakchunk";
+    if (n.compare(0, prefix.size(), prefix) != 0) return -1;
+    std::size_t at = prefix.size(), digits = 0;
+    int value = 0;
+    while (at < n.size() && n[at] >= '0' && n[at] <= '9' && digits < 4) value = value * 10 + (n[at++] - '0'), ++digits;
+    if (digits == 0 || at >= n.size() || (n[at] != '-' && n[at] != '.')) return -1;
+    for (const char* ext : {".pak", ".utoc", ".ucas"}) {
+        const std::size_t e = std::strlen(ext);
+        if (n.size() > e && n.compare(n.size() - e, e, ext) == 0) return value;
+    }
+    return -1;
+}
+void pak_chunks_in(const tree::Node& node, int& top, int depth) {
+    for (const tree::Node& c : node.children) {
+        if (c.is_directory) {
+            if (depth < 16) pak_chunks_in(c, top, depth + 1);
+        } else {
+            top = std::max(top, pak_chunk_of(c.name));
+        }
+    }
+}
+} // namespace
+
+int unreal_pak_chunk_count(const tree::Node& root) {
+    int top = -1;
+    pak_chunks_in(root, top, 0);
+    return top + 1;
 }
 
 PlayGoProject single_chunk_project(const PlayGoProject& project) {

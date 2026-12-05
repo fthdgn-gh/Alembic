@@ -684,6 +684,10 @@ Result<PackageResult> build_package(const tree::Source& source, const tree::Node
                           ? single_chunk_project(*parsed)
                           : std::move(*parsed);
         else result.warnings.push_back("sce_sys/playgo-chunk.dat could not be parsed (" + parsed.error().message + "); using the default PlayGo project");
+    } else if (options.console_playgo && !options.single_playgo_chunk) {
+        // No PlayGo files of its own (a dump that left them out): an Unreal
+        // game still asks PlayGo for each pakchunk<N>'s chunk N.
+        if (const int count = unreal_pak_chunk_count(root); count > 1 && count <= 1000) project = declared_chunks_project(count);
     }
     // Which chunk each file is in, by the game's own tables (console layout).
     if (options.console_playgo && project.chunks.size() > 1) {

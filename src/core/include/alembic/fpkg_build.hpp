@@ -313,6 +313,15 @@ PlayGoProject default_playgo_project();
 // One chunk and one scenario with the given project's languages (all of its
 // chunks' masks joined): what single_playgo_chunk gives.
 PlayGoProject single_chunk_project(const PlayGoProject& project);
+// Chunks 0 to count-1, all in the one scenario's initial set, every file in
+// chunk 0: for a game without a playgo-chunk.dat whose Unreal paks are split
+// into pakchunk<N> files (unreal_pak_chunk_count). Unreal on the console
+// mounts pakchunk<N> only when PlayGo says chunk N is there; with chunk 0
+// alone, an installed game lost what the other paks hold (NOTES 2026-12-05).
+PlayGoProject declared_chunks_project(int count);
+// 1 + the highest N of an Unreal pakchunk<N>-<platform>.pak/.utoc/.ucas in
+// the tree, 0 when there is none.
+int unreal_pak_chunk_count(const tree::Node& root);
 // A source sce_sys/playgo-chunk.dat (PLGX).
 Result<PlayGoProject> parse_playgo_chunk(const std::vector<std::uint8_t>& data);
 // A source's playgo-hash-table.dat and playgo-ficm.dat: path hash -> chunk.
