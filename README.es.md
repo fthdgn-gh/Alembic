@@ -127,7 +127,9 @@ cada juego con una etiqueta **PS5** (blanca) o **PS4** (negra).
   Un paquete de PS5 también omite las carpetas `saved/` de un juego Unreal
   (junto a su `content/`), que el juego escribe mientras se ejecuta:
   instalado, donde no se puede escribir nada, el juego se quedaría en su
-  pantalla de inicio al intentar borrarlas.
+  pantalla de inicio al intentar borrarlas. Se omiten `config/` entera, los
+  registros, los informes de fallos y similares; lo demás se queda y se
+  nombra en un aviso.
 - **Firma falsa:** un juego de PS5 cuyos ejecutables son ELF simples (sin
   firmar) nunca arranca. Las conversiones los transforman por el camino en
   SELF con firma falsa, y Convertir lo avisa antes: para una imagen o carpeta,

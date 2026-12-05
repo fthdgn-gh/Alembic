@@ -125,7 +125,9 @@ işaretler.
   Bir PS5 paketi, bir Unreal oyununun (`content/` klasörünün yanındaki)
   `saved/` klasörlerini de dışarıda bırakır; oyun bunları çalışırken yazar:
   hiçbir şeyin yazılamadığı kurulu oyunda, oyun bunları silmeye çalışırken
-  açılış ekranında takılı kalırdı.
+  açılış ekranında takılı kalırdı. Dışarıda kalanlar: `config/` tümüyle,
+  günlükler, çökme raporları ve benzerleri; oradaki diğer her şey kalır ve bir
+  uyarıda adıyla belirtilir.
 - **Sahte imzalama:** çalıştırılabilir dosyaları düz (imzasız) ELF olan bir
   PS5 oyunu hiç açılmaz. Dönüştürmeler bunları yol üzerinde sahte imzalı
   SELF'lere çevirir ve Dönüştür bunu önceden söyler: imaj ya da klasör için

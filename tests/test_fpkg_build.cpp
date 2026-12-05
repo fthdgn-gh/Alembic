@@ -877,9 +877,10 @@ TEST_CASE(fpkg_app_without_keystone_or_dds) {
     CHECK(tree::find(in->tree->root(), "sce_sys/icon0.dds") != nullptr);
 }
 
-// An Unreal game's runtime Saved/ folders stay out of a package (the console
-// hangs in the game's unlink() of them, NOTES 2026-12-03); other folders named
-// saved, and every other output, keep them.
+// What an Unreal game writes at run time into its Saved/ folder (config/ whole,
+// logs, crash reports...) stays out of a package (the console hangs in the
+// game's unlink() of them, NOTES 2026-12-03); anything else there stays, with
+// a warning; other folders named saved, and every other output, keep it all.
 TEST_CASE(fpkg_leaves_out_unreal_saved_folders) {
     std::string keys = keys_folder();
     if (keys.empty()) {
@@ -889,11 +890,15 @@ TEST_CASE(fpkg_leaves_out_unreal_saved_folders) {
     std::string tmp = test::make_temp_dir();
     std::string game = make_package_game(tmp);
     for (const char* d : {"/proj", "/proj/content", "/proj/Saved", "/proj/Saved/config", "/proj/Saved/config/crashreportclient",
-                          "/other", "/other/saved", "/proj/content/saved"})
+                          "/proj/Saved/Logs", "/proj/Saved/Paks", "/other", "/other/saved", "/proj/content/saved"})
         test::make_dir(game + d);
     test::write_file(game + "/proj/content/data.pak", pattern(4000, 21));
     test::write_file(game + "/proj/Saved/config/crashreportclient/crashreportclient.ini", pattern(107, 22));
-    test::write_file(game + "/proj/Saved/manifest.ini", pattern(22, 23));
+    test::write_file(game + "/proj/Saved/config/manifest.ini", pattern(22, 23));
+    test::write_file(game + "/proj/Saved/Logs/game.log", pattern(50, 26));
+    test::write_file(game + "/proj/Saved/old.log", pattern(40, 27));
+    test::write_file(game + "/proj/Saved/Paks/extra.pak", pattern(500, 28)); // unknown: kept
+    test::write_file(game + "/proj/Saved/notes.txt", pattern(30, 29));       // unknown: kept
     test::write_file(game + "/other/saved/keep.bin", pattern(300, 24));       // no content/ beside it
     test::write_file(game + "/proj/content/saved/keep.bin", pattern(300, 25)); // deeper: the game's own
 
@@ -902,10 +907,18 @@ TEST_CASE(fpkg_leaves_out_unreal_saved_folders) {
     REQUIRE_OK(r);
     std::vector<std::string> removed = r->runtime_removed;
     std::sort(removed.begin(), removed.end());
-    CHECK(removed == (std::vector<std::string>{"proj/Saved/config/crashreportclient/crashreportclient.ini", "proj/Saved/manifest.ini"}));
+    CHECK(removed == (std::vector<std::string>{"proj/Saved/Logs/game.log", "proj/Saved/config/crashreportclient/crashreportclient.ini",
+                                               "proj/Saved/config/manifest.ini", "proj/Saved/old.log"}));
+    bool warned = false;
+    for (const auto& w : r->warnings)
+        warned = warned || (w.find("proj/Saved/Paks/") != std::string::npos && w.find("proj/Saved/notes.txt") != std::string::npos);
+    CHECK(warned);
     auto in = convert::open(tmp + "/game.pkg");
     REQUIRE_OK(in);
-    CHECK(tree::find(in->tree->root(), "proj/Saved") == nullptr);
+    CHECK(tree::find(in->tree->root(), "proj/Saved/config") == nullptr);
+    CHECK(tree::find(in->tree->root(), "proj/Saved/Logs") == nullptr);
+    CHECK(tree::find(in->tree->root(), "proj/Saved/Paks/extra.pak") != nullptr);
+    CHECK(tree::find(in->tree->root(), "proj/Saved/notes.txt") != nullptr);
     CHECK(tree::find(in->tree->root(), "proj/content/data.pak") != nullptr);
     CHECK(tree::find(in->tree->root(), "other/saved/keep.bin") != nullptr);
     CHECK(tree::find(in->tree->root(), "proj/content/saved/keep.bin") != nullptr);

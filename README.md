@@ -114,6 +114,8 @@ and the app mark each game with a **PS5** (white) or **PS4** (black) pill.
   A PS5 package also leaves out an Unreal game's `saved/` folders (next to
   its `content/`), which the game writes as it runs: installed, where nothing
   can be written, the game would hang at its splash screen deleting them.
+  What goes: `config/` whole, logs, crash reports and the like; anything
+  else there stays and is named in a warning.
 - **Fake-signing:** a PS5 game whose executables are plain (unsigned) ELF
   files never starts. Conversions turn them into fake-signed SELFs on the
   way, and Convert says so beforehand: for an image or folder

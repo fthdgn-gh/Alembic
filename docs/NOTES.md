@@ -5951,6 +5951,11 @@ writers, the downloader for third-party files) are done; see the log above.
   saved/config, Logs, Crashes, imgui, Profiling, Screenshots, Autosaves,
   SaveGames; keep (and warn about) anything else, above all .pak/.utoc/.ucas
   (Saved/Paks, PersistentDownloadDir).
+- **Built (owner agreed, same day):** in `<project>/saved/` (a sibling
+  `content/` makes it an Unreal project) a package leaves out the folders
+  config (whole), logs, crashes, imgui, profiling, screenshots, autosaves,
+  savegames, crashreportclient and loose `*.log`; anything else there stays
+  and a warning names it. Before, the whole saved/ went.
 
 ### 2026-12-05: the app installed from its .pkg updates itself
 

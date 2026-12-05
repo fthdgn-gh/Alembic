@@ -127,7 +127,9 @@ ou **PS4** (noire).
   Un paquet PS5 retire aussi les dossiers `saved/` d'un jeu Unreal (à côté de
   son `content/`), que le jeu écrit pendant qu'il tourne : installé, là où
   rien ne peut être écrit, le jeu resterait bloqué sur son écran de démarrage
-  en essayant de les supprimer.
+  en essayant de les supprimer. Sont retirés : `config/` en entier, les
+  journaux, les rapports de plantage et autres du même genre ; le reste y
+  demeure et est nommé dans un avertissement.
 - **Fausse signature :** un jeu PS5 dont les exécutables sont de simples
   fichiers ELF (non signés) ne démarre jamais. Les conversions les
   transforment au passage en SELF à fausse signature, et Convertir le signale

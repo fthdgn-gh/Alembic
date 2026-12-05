@@ -127,7 +127,8 @@ mit einer Plakette **PS5** (weiß) oder **PS4** (schwarz).
   Ein PS5-Paket lässt außerdem die `saved/`-Ordner eines Unreal-Spiels (neben
   seinem `content/`) weg, die das Spiel beim Laufen schreibt: Installiert, wo
   nichts geschrieben werden kann, bliebe das Spiel beim Löschen auf seinem
-  Startbildschirm hängen.
+  Startbildschirm hängen. Weg fallen: `config/` ganz, Logs, Absturzberichte
+  und Ähnliches; alles andere dort bleibt und wird in einer Warnung genannt.
 - **Fake-Signierung:** Ein PS5-Spiel, dessen ausführbare Dateien einfache
   (unsignierte) ELF-Dateien sind, startet nie. Umwandlungen machen daraus
   unterwegs fake-signierte SELFs, und Umwandeln sagt das vorher: bei einem

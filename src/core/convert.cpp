@@ -547,29 +547,54 @@ Result<Report> run(const std::string& input_path, const std::string& output, For
             report.ampr_removed = std::move(s.removed);
         }
     }
-    // An Unreal game's runtime Saved/ folders stay out of a PS5 package
-    // (Report::runtime_removed).
+    // What an Unreal game writes at run time into its Saved/ folders stays out
+    // of a PS5 package (Report::runtime_removed): installed, the game hung at
+    // its splash screen deleting such files (NOTES 2026-12-03). config/ goes
+    // whole (a partial one makes the engine "upgrade" it, deleting the rest),
+    // with the logs, crash reports and the like; anything else there stays,
+    // named in a warning (Saved/Paks or PersistentDownloadDir may hold content).
     std::unique_ptr<tree::Source> without_saved;
     if (to == Format::fpkg && !ps4) {
-        auto unreal_saved = [](const std::string& path, const tree::Node& node) {
-            const auto slash = path.find('/');
-            if (!node.is_directory || slash == std::string::npos || path.find('/', slash + 1) != std::string::npos) return false;
-            return unicode::ascii_iequals(node.name, "saved");
-        };
-        // Only where a sibling content/ folder says it is an Unreal project folder.
+        // "<project>/saved", where a sibling content/ folder says it is an Unreal project.
         const tree::Node& root = tree_ptr->root();
-        auto drop = [&](const std::string& path, const tree::Node& node) {
-            if (!unreal_saved(path, node)) return false;
-            const tree::Node* project = tree::find_child_icase(root, path.substr(0, path.find('/')));
+        auto unreal_saved = [&](const std::string& dir) {
+            const auto slash = dir.find('/');
+            if (slash == std::string::npos || dir.find('/', slash + 1) != std::string::npos) return false;
+            if (!unicode::ascii_iequals(dir.substr(slash + 1), "saved")) return false;
+            const tree::Node* project = tree::find_child_icase(root, dir.substr(0, slash));
             const tree::Node* content = project ? tree::find_child_icase(*project, "content") : nullptr;
             return content && content->is_directory;
+        };
+        static const char* const kRuntimeFolders[] = {"config",    "logs",        "crashes",   "imgui",    "profiling",
+                                                      "screenshots", "autosaves", "savegames", "crashreportclient"};
+        std::vector<std::string> kept;
+        auto drop = [&](const std::string& path, const tree::Node& node) {
+            const auto last = path.rfind('/');
+            if (last == std::string::npos || !unreal_saved(path.substr(0, last))) return false;
+            if (!node.is_directory) {
+                const bool log = node.name.size() > 4 && unicode::ascii_iequals(node.name.substr(node.name.size() - 4), ".log");
+                if (!log) kept.push_back(path);
+                return log;
+            }
+            for (const char* f : kRuntimeFolders)
+                if (unicode::ascii_iequals(node.name, f)) return true;
+            kept.push_back(path + "/");
+            return false;
         };
         without_saved = tree::without(*tree_ptr, drop, &report.runtime_removed);
         if (without_saved) {
             tree_ptr = without_saved.get();
             report.warnings.push_back("left out " + std::to_string(report.runtime_removed.size()) +
-                                      " files an Unreal game wrote at run time (its saved/ folders); installed, the "
-                                      "game would hang at its splash screen deleting them");
+                                      " files an Unreal game wrote at run time (in its saved/ folders: config, logs, "
+                                      "crash reports and the like); installed, the game would hang at its splash "
+                                      "screen deleting them");
+        }
+        if (!kept.empty()) {
+            std::string list;
+            for (std::size_t i = 0; i < kept.size() && i < 8; ++i) list += (i ? ", " : "") + kept[i];
+            if (kept.size() > 8) list += ", …";
+            report.warnings.push_back("kept what an Unreal game's saved/ folder holds besides its run-time files: " + list +
+                                      "; if the installed game hangs at its splash screen, these may be why");
         }
     }
     // A PS4 game in an image or folder needs a param.json next to its

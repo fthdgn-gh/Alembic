@@ -130,7 +130,9 @@ PS4 fake PKG. Az oldal és az alkalmazás minden játékot **PS5** (fehér) vagy
   `--keep-ampr-emu`) megtartja őket.
   A PS5-csomag kihagyja egy Unreal-játék `saved/` mappáit is (a `content/`
   mellett), amelyeket a játék futás közben ír: telepítve, ahol semmi sem
-  írható, a játék a törlésükön akadna el a nyitóképernyőn.
+  írható, a játék a törlésükön akadna el a nyitóképernyőn. Kimarad: a teljes
+  `config/`, a naplók, az összeomlási jelentések és hasonlók; minden más
+  marad, és egy figyelmeztetés megnevezi.
 - **Fake aláírás:** az a PS5-játék, amelynek a futtatható fájljai sima
   (aláíratlan) ELF-ek, sosem indul el. Az átalakítás közben ezek fake
   aláírású SELF-ekké válnak, és az Átalakítás ezt előre jelzi: image vagy
