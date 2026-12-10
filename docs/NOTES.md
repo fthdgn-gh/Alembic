@@ -108,7 +108,9 @@ Chronological log below; **read "Where we are" and "Next session" first.**
   `--no-trophy-entries` for `pkg_build`'s bytes); PS5 packages take
   `sce_sys` files up to 256 MiB (issue #10: a ~71 MB `trophy00.ucp`).
   Neither tried on our console (no test package). CI: a tag reuses main's
-  build at the same commit (first used by this release).
+  build at the same commit (first used by this release). Published
+  2026-12-10 (third attempt, see "a tag reuses main's build"); catalog PR
+  darkxex/ps5-homebrew-catalog#1730.
 - **Unreleased (after 0.6.5):** folder outputs, engine copies and the
   emulator added in place now get the execute bit (every file on the
   console). Up to 0.6.5 a folder written by Alembic had 0644 files and
@@ -6062,3 +6064,15 @@ writers, the downloader for third-party files) are done; see the log above.
 - Checked the lookup and the job query against 0.8.2's runs (main's run
   found, its Bundle job success; an unknown commit finds nothing). The
   workflow itself runs for the first time with the next tag.
+- **First use, v0.8.3:** the reuse job found main's run in 11 s and Bundle
+  published main's files (the `.elf` byte-identical to main's artifact,
+  attestations verify). GitHub's job list showed the reuse job "queued"
+  long after its log said "reusing its files": trust the log. Twice
+  `gh release create` got HTTP 500 from `POST /releases` (no incident
+  posted) while GitHub still made a draft (one untagged, one on the tag);
+  writes to those drafts failed too for a few minutes, then worked: both
+  deleted, nothing wrong with the notes. "Re-run failed jobs" was then
+  refused (403, "cannot be retried"), a full re-run was accepted and is
+  cheap now (reuse again, ~1 minute). If a publish fails: delete any
+  draft it left (`gh release list`), then re-run the whole run.
+
