@@ -97,7 +97,9 @@ ou **PS4** (noire).
   chiffré, la structure NAPS et la table d'inodes
   que lit la console) ;
   les paquets PS4 correspondent au `pkg_build` de
-  [LibOrbisPkg](https://github.com/maxton/LibOrbisPkg), y compris quand on
+  [LibOrbisPkg](https://github.com/maxton/LibOrbisPkg) avec
+  `--no-trophy-entries` (par défaut, les fichiers de trophées du jeu sont
+  aussi des entrées du paquet, dont la console a besoin pour le lancer), y compris quand on
   reconstruit un paquet à partir du projet qu'extrait son `pkg_makegp4`.
 - **Paquets de ressources LZ4** pour le runtime PackedStdio de
   [ampr_emu](https://github.com/drakmor/ampr_emu), de drakmor (`--lz4`),

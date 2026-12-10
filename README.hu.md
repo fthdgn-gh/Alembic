@@ -97,8 +97,9 @@ PS4 fake PKG. Az oldal és az alkalmazás minden játékot **PS5** (fehér) vagy
   hozzárendelése a konzol telepítője által elfogadott elrendezésben,
   titkosítatlan külső PFS, a konzol által
   olvasott NAPS-elrendezés és inode-tábla); a PS4-csomagok a
-  [LibOrbisPkg](https://github.com/maxton/LibOrbisPkg) `pkg_build` kimenetével,
-  akkor is, ha a csomag abból a projektből épül újra, amelyet a `pkg_makegp4`
+  [LibOrbisPkg](https://github.com/maxton/LibOrbisPkg) `pkg_build` kimenetével
+  a `--no-trophy-entries` kapcsolóval (alapból a játék trófeafájljai is
+  csomagbejegyzések, ezek kellenek a konzolnak az indításhoz), akkor is, ha a csomag abból a projektből épül újra, amelyet a `pkg_makegp4`
   kibont.
 - **LZ4 asset csomagok** drakmor [ampr_emu](https://github.com/drakmor/ampr_emu)
   PackedStdio futtatókörnyezetéhez (`--lz4`), bájtra azonosak az

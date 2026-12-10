@@ -94,7 +94,9 @@ rclone, WsgiDAV и pyftpdlib); пакет PS4, собранный Alembic;
   распределение файлов по чанкам в раскладке, которую принимает установщик
   консоли, незашифрованный внешний PFS, раскладка NAPS и
   таблица инодов, которые читает консоль); пакеты PS4 совпадают с `pkg_build` из
-  [LibOrbisPkg](https://github.com/maxton/LibOrbisPkg), в том числе при
+  [LibOrbisPkg](https://github.com/maxton/LibOrbisPkg) с
+  `--no-trophy-entries` (по умолчанию файлы трофеев игры тоже становятся
+  записями пакета: без них консоль не запускает игру), в том числе при
   пересборке пакета из проекта, который извлекает его `pkg_makegp4`.
 - **Архивы ресурсов LZ4** для среды выполнения PackedStdio из
   [ampr_emu](https://github.com/drakmor/ampr_emu) от drakmor (`--lz4`),

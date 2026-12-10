@@ -117,7 +117,10 @@ void usage() {
         "        A PS4 game (sce_sys/param.sfo) becomes a PS4 fake package, as LibOrbisPkg's\n"
         "        pkg_build makes it: --ps4-keys FILE (LibOrbisPkg's Util/Keys.cs, pinned by\n"
         "        SHA-256), --package-passcode, --timestamp UNIX, and --creation-date YYYYMMDD\n"
-        "        [--creation-time HHMMSS] when param.sfo has no PUBTOOLINFO c_date\n"
+        "        [--creation-time HHMMSS] when param.sfo has no PUBTOOLINFO c_date.\n"
+        "        Its sce_sys/trophy/trophyNN.trp files are package entries too (without\n"
+        "        them the game stops at start with NP-103284-8); --no-trophy-entries\n"
+        "        leaves them out, as pkg_build does\n"
         "  fself <in.elf> <out> [--prospero | --elf2fself]\n"
         "        fake-sign one PS5 executable, byte for byte as ampr-emu-ng's make_fself.py\n"
         "        --ptype fake; --prospero as ProsperoPkgTool fself (what packages get);\n"
@@ -397,6 +400,7 @@ bool parse_ps4_package_options(const Args& args, fpkg::ps4::PackageOptions& o) {
     }
     o.creation_date = args.get("--creation-date");
     o.creation_time = args.get("--creation-time");
+    o.trophy_entries = !args.get("--no-trophy-entries").has_value();
     return true;
 }
 
@@ -1213,7 +1217,7 @@ int main(int argc, char** argv) {
         return cmd_convert(
             parse(argc, argv, {"--no-ampr", "--case-sensitive", "--overwrite", "--rebuild", "--lz4", "--lz4-unpack",
                                     "--zstd", "--zstd-unpack", "--ampr-emu-always", "--keep-ampr-emu", "--keep-playgo-chunks", "--one-playgo-chunk", "--encrypt-outer-pfs", "--no-fake-sign",
-                                    "--bc1-pictures"}));
+                                    "--bc1-pictures", "--no-trophy-entries"}));
     if (command == "fself") return cmd_fself(parse(argc, argv, {"--prospero", "--elf2fself"}));
     if (command == "ampr-emu") return cmd_ampr_emu(parse(argc, argv, {"--replace"}));
     if (command == "lz4-verify") return cmd_lz4_verify(parse(argc, argv, {}));
@@ -1223,7 +1227,7 @@ int main(int argc, char** argv) {
     if (command == "same") return cmd_same(parse(argc, argv, {}));
     if (command == "case-scan") return cmd_case_scan(parse(argc, argv, {}));
     if (command == "ls") return cmd_ls(parse(argc, argv, {}));
-    if (command == "fpkg-build") return cmd_fpkg_build(parse(argc, argv, {"--overwrite", "--no-fake-sign"}));
+    if (command == "fpkg-build") return cmd_fpkg_build(parse(argc, argv, {"--overwrite", "--no-fake-sign", "--no-trophy-entries"}));
     if (command == "cat") return cmd_cat(parse(argc, argv, {}));
     if (command == "exfat") return cmd_exfat(parse(argc, argv, {"--no-ampr"}));
     if (command == "ampr-index") return cmd_ampr_index(parse(argc, argv, {}));

@@ -97,7 +97,9 @@ mit einer Plakette **PS5** (weiß) oder **PS4** (schwarz).
   im Layout, das der Installer der Konsole annimmt, ein unverschlüsseltes
   äußeres PFS, das NAPS-Layout und
   die Inode-Tabelle, die die Konsole liest); PS4-Pakete mit `pkg_build` von
-  [LibOrbisPkg](https://github.com/maxton/LibOrbisPkg), auch beim Neubau eines
+  [LibOrbisPkg](https://github.com/maxton/LibOrbisPkg) mit
+  `--no-trophy-entries` (standardmäßig sind die Trophäendateien des Spiels
+  auch Paketeinträge, die die Konsole zum Starten braucht), auch beim Neubau eines
   Pakets aus dem Projekt, das dessen `pkg_makegp4` extrahiert.
 - **LZ4-Asset-Pakete** für die PackedStdio-Laufzeit von drakmors
   [ampr_emu](https://github.com/drakmor/ampr_emu) (`--lz4`), byte-identisch zu

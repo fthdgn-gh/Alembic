@@ -86,7 +86,9 @@ PS5 のデバッグ FPKG に、PS4 ゲーム（`sce_sys/param.sfo`）は PS4 の
   （ゲーム自身の PlayGo チャンク・言語・ファイルとチャンクの対応を本体の
   インストーラーが受け付ける形で残し、外側 PFS を暗号化せず、本体が読む NAPS
   レイアウトと inode テーブルにする）。PS4 パッケージは
-  [LibOrbisPkg](https://github.com/maxton/LibOrbisPkg) の `pkg_build` と一致し、
+  [LibOrbisPkg](https://github.com/maxton/LibOrbisPkg) の `pkg_build` と
+  `--no-trophy-entries` 付きで一致し（既定ではゲームのトロフィーファイルも
+  パッケージのエントリーになります。ゲームの起動にコンソールが必要とするためです）、
   `pkg_makegp4` が取り出したプロジェクトからパッケージを作り直す場合も同じです。
 - **LZ4 アセットパック:** drakmor の [ampr_emu](https://github.com/drakmor/ampr_emu)
   の PackedStdio ランタイム向け（`--lz4`）。その `ampr_pack.py` とバイト単位で一致し、

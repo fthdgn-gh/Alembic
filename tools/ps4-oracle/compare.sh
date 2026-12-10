@@ -6,6 +6,8 @@
 #     pkg_build's from the same GP4 project, and pkg_validate passes on it;
 #   - PS4 packages in .refs/samples/: Alembic reads the same inner files as
 #     pkg_extract, and rebuilding pkg_makegp4's project gives pkg_build's bytes.
+#   Alembic builds with --no-trophy-entries here: pkg_build leaves the
+#   sce_sys/trophy files out of the CNT entries, which the console needs.
 #   tools/ps4-oracle/compare.sh [--large]
 # Runs with TZ=UTC: LibOrbisPkg reads GP4 times as local time. Its PFSC
 # reader is patched for .NET 6+ partial reads (see below).
@@ -58,7 +60,7 @@ for c in "${cases[@]}"; do
     pkgtool pkg_build "$w/Project.gp4" "$w/lop" >"$w/lop.log" 2>&1 || true
     lop_pkg="$(find "$w/lop" -name '*.pkg' 2>/dev/null | head -1 || true)"
     [[ -n "$lop_pkg" ]] || { echo "DIFF  $c: pkg_build made nothing"; sed 's/^/      /' "$w/lop.log"; fail=1; continue; }
-    step "$alembic" fpkg-build "$w/game" "$w/alembic.pkg" --ps4-keys "$keys"
+    step "$alembic" fpkg-build "$w/game" "$w/alembic.pkg" --ps4-keys "$keys" --no-trophy-entries
     if cmp -s "$lop_pkg" "$w/alembic.pkg"; then echo "same  $c: package bytes"
     else echo "DIFF  $c: package bytes ($(cmp "$lop_pkg" "$w/alembic.pkg" | head -1))"; fail=1; fi
     if validate "$w/alembic.pkg"; then echo "same  $c: pkg_validate passes"; else echo "DIFF  $c: pkg_validate"; fail=1; fi
@@ -90,7 +92,7 @@ for pkg in "$repo"/.refs/samples/*.pkg; do
         [[ "$cdate" == *" "* ]] && dated+=(--creation-time "$(tr -d : <<<"${cdate#* }")")
     fi
     rm -f "$w/proj/Project.gp4" # makegp4 puts the project inside the game folder
-    "$alembic" fpkg-build "$w/proj" "$w/alembic.pkg" --ps4-keys "$keys" --timestamp "$ts" ${dated[@]+"${dated[@]}"} >/dev/null
+    "$alembic" fpkg-build "$w/proj" "$w/alembic.pkg" --ps4-keys "$keys" --no-trophy-entries --timestamp "$ts" ${dated[@]+"${dated[@]}"} >/dev/null
     if [[ -n "$lop_pkg" ]] && cmp -s "$lop_pkg" "$w/alembic.pkg"; then echo "same  rebuilt from pkg_makegp4's project"
     elif [[ -n "$lop_pkg" ]]; then echo "DIFF  rebuilt from pkg_makegp4's project ($(cmp "$lop_pkg" "$w/alembic.pkg" | head -1))"; fail=1
     else echo "DIFF  rebuilt from pkg_makegp4's project: pkg_build made nothing"; sed 's/^/      /' "$w/lop.log" | tail -20; fail=1; fi

@@ -48,7 +48,7 @@ the PS5's Safari-12-era browser: no regex lookbehind, no APIs newer than that.
 Output must stay byte-identical to PS5PKGTool (the AMPR index with
 `--ampr-scheme ps5pkgtool`), to ampr_emu's index builder (default scheme),
 for `.ffpfs`, to MkPFS `pack folder --raw --no-compress`, and for PS4
-packages to LibOrbisPkg `pkg_build` (tools/ps4-oracle).
+packages to LibOrbisPkg `pkg_build` (tools/ps4-oracle, with `--no-trophy-entries`).
 Run the oracle after changing any format code. Reference checkouts live in
 `.refs/` (git-ignored): PS5PKGTool, ProsperoPkgTool, ampr_emu, LibOrbisPkg,
 LibProsperoPKG-sven, fpkg-cli, PS5-LZ4-Compression, MkPFS (with its Python
@@ -169,7 +169,10 @@ environment in `.refs/mkpfs-venv`).
 - **PS4 packages** (owner, 2026-10-26): read like PS5 ones; written as
   LibOrbisPkg's `pkg_makegp4` + `pkg_build` would. Keys from LibOrbisPkg's
   `Keys.cs` (downloaded, above), including the debug RIF key: a game's own
-  licence is kept, one is generated only when missing.
+  licence is kept, one is generated only when missing. Departure (owner,
+  2026-12-10, issue #9): `sce_sys/trophy/trophyNN.trp` are CNT entries too
+  (and stay in the image), as ps5upload's fix; without them the game stops
+  with NP-103284-8. `--no-trophy-entries` gives `pkg_build`'s bytes.
 
 ## Never
 

@@ -86,7 +86,9 @@ and the app mark each game with a **PS5** (white) or **PS4** (black) pill.
   game's own PlayGo chunks, languages and file-to-chunk map in the layout
   the console's installer takes, an unencrypted outer PFS, the NAPS layout and inode table
   the console reads); PS4 packages match
-  [LibOrbisPkg](https://github.com/maxton/LibOrbisPkg)'s `pkg_build`, also
+  [LibOrbisPkg](https://github.com/maxton/LibOrbisPkg)'s `pkg_build` with
+  `--no-trophy-entries` (by default the game's trophy files are package
+  entries too, which the console needs to start it), also
   when rebuilding a package from the project its `pkg_makegp4` extracts.
 - **LZ4 asset packs** for drakmor's [ampr_emu](https://github.com/drakmor/ampr_emu)
   PackedStdio runtime (`--lz4`), byte-identical to its `ampr_pack.py`, with

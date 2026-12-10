@@ -96,7 +96,9 @@ işaretler.
   kabul ettiği düzende, şifrelenmemiş dış PFS, konsolun okuduğu NAPS düzeni ve
   inode tablosu); PS4 paketleri
   [LibOrbisPkg](https://github.com/maxton/LibOrbisPkg)'nin `pkg_build`
-  komutuyla aynıdır; bir paket, `pkg_makegp4` komutunun çıkardığı projeden
+  komutuyla `--no-trophy-entries` ile aynıdır (varsayılan olarak oyunun kupa
+  dosyaları da paket girdisidir; konsol oyunu başlatmak için bunlara
+  ihtiyaç duyar); bir paket, `pkg_makegp4` komutunun çıkardığı projeden
   yeniden oluşturulduğunda da.
 - drakmor'un [ampr_emu](https://github.com/drakmor/ampr_emu) PackedStdio
   çalışma zamanı için **LZ4 varlık paketleri** (`--lz4`): `ampr_pack.py` ile

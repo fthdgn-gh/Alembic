@@ -74,7 +74,8 @@ LZ4 资源包对部分游戏有效，对另一些无效。
   而 `convert` 在主机需要的地方与之不同（保留游戏自己的 PlayGo 块、语言和文件到块的对应，采用主机安装程序接受的布局、未加密的外层 PFS、
   主机读取的 NAPS 布局和 inode 表）；
   PS4 安装包与 [LibOrbisPkg](https://github.com/maxton/LibOrbisPkg) 的 `pkg_build`
-  一致，用其 `pkg_makegp4` 提取的项目重建安装包时也一致。
+  在 `--no-trophy-entries` 下一致（默认情况下游戏的奖杯文件也是安装包条目，
+  主机启动游戏需要它们），用其 `pkg_makegp4` 提取的项目重建安装包时也一致。
 - **LZ4 资源包**，用于 drakmor 的 [ampr_emu](https://github.com/drakmor/ampr_emu)
   PackedStdio 运行时（`--lz4`），与其 `ampr_pack.py` 逐字节相同，游戏配置来自
   PS5-LZ4-Compression。

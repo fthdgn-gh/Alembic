@@ -5,6 +5,7 @@
 // PKG/Entry.cs, Rif/LicenseDat.cs, Rif/LicenseInfo.cs, PlayGo/ChunkDat.cs,
 // PlayGo/Manifest.cs and GP4/Gp4Creator.cs (what an extracted project keeps).
 // Differences: a licence the game already has is kept instead of generated,
+// sce_sys/trophy/trophyNN.trp files are entries too (the console needs them),
 // and the outer PFS is streamed (fpkg_ps4_pfs.cpp).
 #include "alembic/fpkg_ps4.hpp"
 
@@ -467,6 +468,25 @@ Result<PackageResult> write_package(const tree::Source& source, const tree::Node
         std::vector<std::uint8_t> data(static_cast<std::size_t>(file.size));
         if (!data.empty()) ALEMBIC_TRY(in->read_at(0, data));
         file_entries.push_back({*id, file.name, std::move(data)});
+    }
+    // sce_sys/trophy/trophyNN.trp too (0x1400 + NN), after the others and
+    // kept in the image as well. LibOrbisPkg's PkgBuilder leaves them out, but
+    // the console registers a game's trophies from these entries: without
+    // them the game installs and stops at start with NP-103284-8 (issue #9;
+    // ps5upload's fix, tested on a PS5 Pro).
+    for (int d : tree.dirs[static_cast<std::size_t>(sce_sys_dir)].dirs) {
+        if (!options.trophy_entries || tree.dirs[static_cast<std::size_t>(d)].name != "trophy") continue;
+        for (int f : tree.dirs[static_cast<std::size_t>(d)].files) {
+            const FsTree::File& file = tree.files[static_cast<std::size_t>(f)];
+            const std::string name = "trophy/" + file.name;
+            auto id = entry_id_for_path(name);
+            if (!id || *id < 0x1400 || *id >= 0x1500) continue;
+            if (file.size > 256u * 1024 * 1024) return make_error(Errc::too_large, "sce_sys/" + name + " is too large");
+            ALEMBIC_ASSIGN(std::shared_ptr<const RandomAccess> in, file.open());
+            std::vector<std::uint8_t> data(static_cast<std::size_t>(file.size));
+            if (!data.empty()) ALEMBIC_TRY(in->read_at(0, data));
+            file_entries.push_back({*id, name, std::move(data)});
+        }
     }
 
     // The inner PFS, and the signed, encrypted outer one holding it.

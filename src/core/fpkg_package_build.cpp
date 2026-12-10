@@ -91,7 +91,8 @@ std::uint32_t content_version_high(const std::string& version) {
 }
 
 Result<std::vector<std::uint8_t>> read_node(const tree::Source& source, const tree::Node& node) {
-    if (node.size > (64u << 20)) return make_error(Errc::too_large, "a sce_sys file is unexpectedly large: " + node.name);
+    // As the PS4 writer: a trophy2/trophy00.ucp can pass 64 MiB (issue #10).
+    if (node.size > (256u << 20)) return make_error(Errc::too_large, "a sce_sys file is unexpectedly large: " + node.name);
     ALEMBIC_ASSIGN(std::shared_ptr<const RandomAccess> in, source.open(node));
     std::vector<std::uint8_t> data(static_cast<std::size_t>(node.size));
     if (!data.empty()) ALEMBIC_TRY(in->read_at(0, data));

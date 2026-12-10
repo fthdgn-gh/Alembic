@@ -15,6 +15,7 @@
 #include "alembic/unicode.hpp"
 #include "test.hpp"
 
+#include <algorithm>
 #include <cstring>
 #include <string>
 
@@ -351,6 +352,9 @@ TEST_CASE(ps4_package_writes_and_reads_back) {
     auto package = fpkg::read_package(*file);
     REQUIRE_OK(package);
     CHECK(package->kind == fpkg::Kind::ps4_package);
+    // A trophy file is an entry as well as a file of the image (issue #9).
+    CHECK(std::count_if(package->entries.begin(), package->entries.end(),
+                        [](const fpkg::CntEntry& e) { return e.id == 0x1400 && e.name == "trophy/trophy00.trp"; }) == 1);
     auto digests = fpkg::check_digests(*file, *package);
     REQUIRE_OK(digests);
     CHECK(digests->fih_digest_ok);

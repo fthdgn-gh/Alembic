@@ -6007,3 +6007,27 @@ writers, the downloader for third-party files) are done; see the log above.
   the preview mock has `MOCK_APP_PACKAGE=1`.
 - **To try on the console** with the next release: Update the app from a
   pkg-installed app.
+
+### 2026-12-10: trophy files in packages (issues #9 and #10)
+
+- **#10, PS5:** a game whose `sce_sys/trophy2/trophy00.ucp` is ~71 MB could
+  not be packaged: `fpkg_package_build.cpp`'s `read_node` refused `sce_sys`
+  files over 64 MiB ("a sce_sys file is unexpectedly large"). The limit is
+  now 256 MiB, as the PS4 writer's. These entries are still held in memory
+  for the build.
+- **#9, PS4:** LibOrbisPkg's `PkgBuilder` (and so `fpkg_ps4_build.cpp`)
+  made entries only of files directly in `sce_sys`, so
+  `sce_sys/trophy/trophyNN.trp` (0x1400 + NN) was in the image only. A
+  reporter found that such a package installs but the game stops at start
+  with NP-103284-8 (trophy registration failed), and that it plays with the
+  entries added (PS5 Pro, FW 13.60; ps5upload's PR 1179). Now the trophy
+  files are entries too, named `trophy/trophyNN.trp`, after the other
+  `sce_sys` entries, and stay in the image (our reader lists them once).
+  `--no-trophy-entries` (`PackageOptions::trophy_entries = false`) gives
+  `pkg_build`'s bytes; `tools/ps4-oracle/compare.sh` passes it. Test:
+  `ps4_package_writes_and_reads_back` checks the 0x1400 entry. Not yet
+  tried on our console.
+- **Oracle note:** one owner sample PS4 package makes LibOrbisPkg's own
+  `pkg_build` crash on its `pkg_makegp4` project ("Playgo Chunk hash file
+  was not allocated enough space"), so that rebuild has nothing to compare
+  against. This is a LibOrbisPkg problem, unrelated to Alembic's output.

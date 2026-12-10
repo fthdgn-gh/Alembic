@@ -96,7 +96,9 @@ cada juego con una etiqueta **PS5** (blanca) o **PS4** (negra).
   archivos a chunks, con el formato que acepta el instalador de la consola,
   un PFS exterior sin cifrar, el formato
   NAPS y la tabla de inodos que lee la consola); los paquetes de PS4 coinciden con `pkg_build` de
-  [LibOrbisPkg](https://github.com/maxton/LibOrbisPkg), también al recrear un
+  [LibOrbisPkg](https://github.com/maxton/LibOrbisPkg) con
+  `--no-trophy-entries` (por defecto los archivos de trofeos del juego también
+  son entradas del paquete, que la consola necesita para iniciarlo), también al recrear un
   paquete a partir del proyecto que extrae su `pkg_makegp4`.
 - **Paquetes de recursos LZ4** para el runtime PackedStdio de
   [ampr_emu](https://github.com/drakmor/ampr_emu), de drakmor (`--lz4`),

@@ -85,6 +85,9 @@ struct PackageOptions {
     std::optional<std::string> creation_time;
     bool overwrite = false;
     unsigned threads = 0; // signing and encryption workers; 0 = every core
+    // sce_sys/trophy/trophyNN.trp files are CNT entries too (the console needs
+    // them to register the trophies); false: LibOrbisPkg's package, without them.
+    bool trophy_entries = true;
 };
 struct PackageResult {
     std::string content_id;
