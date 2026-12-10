@@ -2993,6 +2993,12 @@ release: see "components follow their latest releases" below.)
    release with the tag's message as its notes. Name the app files as CI
    does: `alembic-app-v<version>.ffpkg` / `.zip` (0.3.3's and 0.4.0's notes
    left out the `v`).
+   Push main first (or with the tag): the tag's run (job "Reuse main's
+   build") takes the files main's run built at the same commit, named for
+   the tag, once that run's Bundle job has passed. It waits up to an hour
+   for it; with no such run (a docs-only or `[skip ci]` version commit, a
+   failed run), the tag builds everything itself. A tag on a commit main
+   never built waits two minutes at most for one to appear, then builds.
 4. Check CI and the published release (every job green; the `.elf`, the
    app `.ffpkg` and `.zip`, the CLI archives, `SHA256SUMS`).
 5. **ProsperoStore: open the catalog PR (Claude does it, owner,
@@ -6031,3 +6037,22 @@ writers, the downloader for third-party files) are done; see the log above.
   `pkg_build` crash on its `pkg_makegp4` project ("Playgo Chunk hash file
   was not allocated enough space"), so that rebuild has nothing to compare
   against. This is a LibOrbisPkg problem, unrelated to Alembic's output.
+
+### 2026-12-10: a tag reuses main's build
+
+- **Owner:** tag releases take the latest main build's files, as another
+  project does, rather than building the same commit twice.
+- **`.github/workflows/build.yml`:** a new first job, `reuse` (tags only),
+  finds main's push run at the tag's commit (`gh run list --commit`),
+  waits for its Bundle job (not the whole run: the optional macOS build
+  may still be queued), and outputs its run id. The build jobs run only
+  without one; `app` and `windows-test` got explicit `if`s, since a
+  skipped `reuse` (every main push) would skip them by default. Bundle
+  downloads from that run (`run-id`, `github-token`; `actions: read`),
+  renames `main-<sha7>` files to the tag's version, then assembles,
+  attests and publishes as before. Nothing built depends on the ref's
+  name (the payload's marker comes from CMakeLists.txt), so the bytes are
+  the same; a new step checks the marker is the tag's version.
+- Checked the lookup and the job query against 0.8.2's runs (main's run
+  found, its Bundle job success; an unknown commit finds nothing). The
+  workflow itself runs for the first time with the next tag.
