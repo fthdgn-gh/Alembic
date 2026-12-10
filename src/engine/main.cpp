@@ -1173,6 +1173,9 @@ private:
                 e.set("version", p.who.version);
                 e.set("address", p.address);
                 e.set("port", static_cast<std::int64_t>(p.who.port));
+                // The page and the app compare it with /api/info's: without it
+                // they took 1 and called every engine older (issue #11).
+                e.set("protocol", static_cast<std::int64_t>(p.who.protocol));
                 e.set("url", "http://" + p.address + ":" + std::to_string(p.who.port) + "/");
                 e.set("manual", p.manual);
                 e.set("reachable", p.reachable);
@@ -1195,6 +1198,9 @@ private:
                     e.set("version", "");
                     e.set("address", "");
                     e.set("port", static_cast<std::int64_t>(0));
+                    // Not known while it is offline: shown as this engine's, so no
+                    // mismatch is claimed; every request to it checks it again.
+                    e.set("protocol", static_cast<std::int64_t>(peers::kPeerProtocol));
                     e.set("url", "");
                     e.set("manual", false);
                     e.set("reachable", false);

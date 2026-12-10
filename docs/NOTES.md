@@ -6076,3 +6076,20 @@ writers, the downloader for third-party files) are done; see the log above.
   cheap now (reuse again, ~1 minute). If a publish fails: delete any
   draft it left (`gh release list`), then re-run the whole run.
 
+
+### 2026-12-10: engines added to each other all showed "Older Alembic" (issue #11)
+
+- Two 0.8.3 engines (a PS5 and a Mac) each listed the other as "Older
+  Alembic: update it", with no Pair button. `/api/peers` never sent a
+  peer's `protocol`; the page (`Engines.tsx`) and the app
+  (`settings.cpp`) read a missing one as 1 and compare it with
+  `/api/info`'s. Harmless while `kPeerProtocol` was 1; since 0.8.0 raised
+  it to 2, every listed engine looked older. The engine checks were right
+  all along (`protocol_problem`).
+- Fix (engine only, so older apps are fixed by the engine update too):
+  `/api/peers` sends each engine's `protocol`; a paired engine listed
+  offline (protocol unknown) gets this engine's, so no mismatch is
+  claimed (every request to it checks it again).
+- Checked with two local engines: before, the list had no `protocol`;
+  after, 2 on both sides, and pairing by API (pair, code, confirm, check)
+  works both ways.
