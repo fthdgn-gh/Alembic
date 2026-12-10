@@ -114,6 +114,10 @@ Chronological log below; **read "Where we are" and "Next session" first.**
 - **In 0.8.4 (2026-12-10):** pairing engines works again (issue #11):
   `/api/peers` sends each engine's protocol, so the page and the app no
   longer call every engine "Older Alembic" (broken since 0.8.0).
+  Published 2026-12-10, first try. Main's macOS job had been cancelled
+  (no macOS arm64 runner, GitHub capacity): re-run first, then tagged, so
+  the release has the macOS archive (reuse only waits for Bundle).
+  Catalog PR darkxex/ps5-homebrew-catalog#1731.
 - **Unreleased (after 0.6.5):** folder outputs, engine copies and the
   emulator added in place now get the execute bit (every file on the
   console). Up to 0.6.5 a folder written by Alembic had 0644 files and
