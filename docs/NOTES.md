@@ -2,7 +2,7 @@
 
 Chronological log below; **read "Where we are" and "Next session" first.**
 
-## Where we are (2026-12-05, release 0.8.2)
+## Where we are (2026-12-10, release 0.8.3)
 
 ### What works
 
@@ -103,6 +103,12 @@ Chronological log below; **read "Where we are" and "Next session" first.**
   on the console yet. Published 2026-12-05, every job green; catalog PR
   darkxex/ps5-homebrew-catalog#1666 (the catalog files Alembic as
   `"kind": "tool"` now; `catalog_record.py` writes that).
+- **In 0.8.3 (2026-12-10):** PS4 packages carry `sce_sys/trophy` files as
+  entries too (issue #9: without them a game stops with NP-103284-8;
+  `--no-trophy-entries` for `pkg_build`'s bytes); PS5 packages take
+  `sce_sys` files up to 256 MiB (issue #10: a ~71 MB `trophy00.ucp`).
+  Neither tried on our console (no test package). CI: a tag reuses main's
+  build at the same commit (first used by this release).
 - **Unreleased (after 0.6.5):** folder outputs, engine copies and the
   emulator added in place now get the execute bit (every file on the
   console). Up to 0.6.5 a folder written by Alembic had 0644 files and
