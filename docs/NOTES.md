@@ -2,7 +2,7 @@
 
 Chronological log below; **read "Where we are" and "Next session" first.**
 
-## Where we are (2026-12-10, release 0.8.3)
+## Where we are (2026-12-10, release 0.8.4)
 
 ### What works
 
@@ -111,6 +111,9 @@ Chronological log below; **read "Where we are" and "Next session" first.**
   build at the same commit (first used by this release). Published
   2026-12-10 (third attempt, see "a tag reuses main's build"); catalog PR
   darkxex/ps5-homebrew-catalog#1730.
+- **In 0.8.4 (2026-12-10):** pairing engines works again (issue #11):
+  `/api/peers` sends each engine's protocol, so the page and the app no
+  longer call every engine "Older Alembic" (broken since 0.8.0).
 - **Unreleased (after 0.6.5):** folder outputs, engine copies and the
   emulator added in place now get the execute bit (every file on the
   console). Up to 0.6.5 a folder written by Alembic had 0644 files and
