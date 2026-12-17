@@ -381,7 +381,7 @@ Result<std::shared_ptr<OuterPfs>> OuterPfs::open(std::shared_ptr<const RandomAcc
     if (package.kind == Kind::finalized_retail)
         return make_error(Errc::unsupported, "retail packages need keys this tool does not have");
     if (package.kind == Kind::patch_debug)
-        return make_error(Errc::unsupported, "patch packages are not supported yet");
+        return make_error(Errc::unsupported, "an update package: it can be installed as it is, not converted or merged (its files need the game it updates)");
     if (package.content_id.size() != 36) return invalid("the package has no usable content ID");
     if (package.ps4() && package.superblock_hint != 0) return invalid("the PS4 package's PFS has no superblock");
     if (passcode.size() != 32) return make_error(Errc::invalid_argument, "the passcode must be 32 characters");

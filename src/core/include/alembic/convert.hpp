@@ -34,8 +34,13 @@ std::optional<Format> parse_format(const std::string& text);
 // From the output path: ".exfat"/".img" → exFAT, ".ffpfsc" → FFPFSC,
 // ".pkg" → FPKG, ".ffpkg" → FFPKG (UFS2), ".ffpfs" → PFS, a trailing '/' or an existing folder → folder.
 std::optional<Format> guess_output_format(const std::string& path);
-// From the input's contents (or that it is a folder).
+// From the input's contents (or that it is a folder). A PS5 update package
+// is an fpkg too: open() refuses it, as its files need the game it updates.
 Result<Format> detect(const std::string& path);
+// A PS5 update package ("\x7FLIH"): installed as it is, never converted.
+bool is_update_package(const std::string& path);
+// One of its plain sce_sys entries by name ("param.json", "icon0.png"), at most `max` bytes.
+Result<std::vector<std::uint8_t>> update_package_entry(const std::string& path, const std::string& name, std::size_t max);
 
 // Inputs that are not files on this machine (for the engine: a file a
 // browser on another computer shares). The provider returns the file for

@@ -6167,3 +6167,29 @@ engine, page and app together.
   in Brave (`scratchpad` drive script) and `app/preview.sh`, up to the
   merged `.ffpkg` at the update's version. README (all nine): the
   feature, `--update`, PS4 updates off the "not yet" lists.
+
+### 2026-12-17: PS5 update packages (LIH) installed as they are
+
+- **Owner:** a sample PS5 update package Alembic did not recognise; they want
+  to install it, not merge it. It is a debug patch image: `\x7FLIH` region
+  (0x10000), then FIH, PFS, SC (CNT) and SI (a ZIP of relocation and NAPS
+  data). ProsperoPkgTool's `native-info`/`native-validate` read it (its
+  `img_verify` FAILs the FIH digest copies at 0x70/0xD0, equal in every full
+  package we have, and the general digests; unknown whether that matters).
+  Its param.json: contentVersion one step past its
+  `originContentVersion`/`targetContentVersion`, so a delta for exactly that
+  installed version. Its files need the base package (ProsperoPkgTool's
+  `img_extract --ref_pkg_path`), which we do not have.
+- **Change:** `convert::detect` takes `\x7FLIH` as an fpkg, so an install
+  job hands it to the system installer unchanged (`run_install`, as any
+  package). `convert::is_update_package` / `update_package_entry` read its
+  plain CNT entries; `GameMetaCache` takes title, version and icon from its
+  param.json and icon0.png entries and marks it `update` (`/api/meta`
+  `"update": true`). open()/convert/`--update` refuse it with "an update
+  package: it can be installed as it is, not converted or merged".
+  Test `fpkg_update_package_is_recognised` (an LIH put before a built
+  package).
+- **Untested on the console:** whether the installer takes a debug update
+  package, and over HTTP. Page and app still offer Convert for it (refused
+  when it runs); only after the console takes one: mark it an update there
+  and offer Install only.

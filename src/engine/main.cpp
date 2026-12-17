@@ -2139,6 +2139,7 @@ private:
         v.set("icon", m->has_icon);
         v.set("platform", m->platform); // "ps4", "ps5" or "" (0.3.2)
         v.set("packs", m->packs);       // "lz4", "zstd" or "" (0.4.3)
+        if (m->update) v.set("update", true); // a PS5 update package: installed, never converted (0.8.5)
         return json(200, v);
     }
 

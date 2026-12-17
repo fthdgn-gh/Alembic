@@ -96,6 +96,7 @@ JsonValue to_json(const GameMeta& m) {
     v.set("icon", m.has_icon);
     v.set("platform", m.platform);
     v.set("packs", m.packs);
+    if (m.update) v.set("update", true);
     return v;
 }
 
@@ -108,6 +109,7 @@ GameMeta from_json(const JsonValue& v) {
     m.has_icon = v["icon"].boolean();
     m.platform = v["platform"].str();
     m.packs = v["packs"].str();
+    m.update = v["update"].boolean();
     return m;
 }
 
@@ -193,8 +195,19 @@ Status GameMetaCache::load(const std::string& path, const std::string& key) {
     }
     GameMeta meta;
     std::vector<std::uint8_t> icon;
-    {
-        Slot slot;
+    Slot slot;
+    // A PS5 update package: its files need the game it updates, but its
+    // param.json and icon0.png are plain entries of its own.
+    if (convert::is_update_package(path)) {
+        ALEMBIC_ASSIGN(auto data, convert::update_package_entry(path, "param.json", kMaxParam));
+        meta = parse_param(std::string(data.begin(), data.end()));
+        meta.platform = "ps5";
+        meta.update = true;
+        if (auto i = convert::update_package_entry(path, "icon0.png", kMaxIcon); i.ok() && i->size() > 8) {
+            icon = std::move(*i);
+            meta.has_icon = true;
+        }
+    } else {
         ALEMBIC_ASSIGN(convert::Input input, convert::open(path));
         const tree::Node& root = input.tree->root();
         // A PS4 game first: its images carry a param.json too (without contentId).
@@ -249,6 +262,11 @@ Result<std::vector<std::uint8_t>> GameMetaCache::icon(const std::string& path) {
     // The cache file could not be written (or was removed): read the icon
     // from the input again and try to cache it once more.
     Slot slot;
+    if (m.update) {
+        ALEMBIC_ASSIGN(auto data, convert::update_package_entry(path, "icon0.png", kMaxIcon));
+        (void)write_file(cached, data);
+        return data;
+    }
     ALEMBIC_ASSIGN(convert::Input input, convert::open(path));
     const tree::Node* i = sce_sys_file(input.tree->root(), "icon0.png");
     if (!i) return make_error(Errc::invalid_argument, "no icon");

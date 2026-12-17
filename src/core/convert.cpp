@@ -285,6 +285,29 @@ bool is_provided(const std::string& path) {
     return provider() && provider()(path) != nullptr;
 }
 
+bool is_update_package(const std::string& path) {
+    if (!is_provided(path) && !is_regular_file(path)) return false;
+    auto opened = open_input_file(path);
+    if (!opened.ok()) return false;
+    std::uint8_t magic[4] = {};
+    auto size = (*opened)->size();
+    return size.ok() && *size >= 4 && (*opened)->read_at(0, MutableBytes(magic, 4)).ok() &&
+           std::memcmp(magic, "\x7F" "LIH", 4) == 0;
+}
+
+Result<std::vector<std::uint8_t>> update_package_entry(const std::string& path, const std::string& name, std::size_t max) {
+    ALEMBIC_ASSIGN(std::shared_ptr<const RandomAccess> file, open_input_file(path));
+    ALEMBIC_ASSIGN(fpkg::Package package, fpkg::read_package(*file));
+    if (package.kind != fpkg::Kind::patch_debug) return make_error(Errc::invalid_argument, "not an update package: " + path);
+    for (const fpkg::CntEntry& e : package.entries)
+        if (e.name == name) {
+            if (e.encrypted()) return make_error(Errc::unsupported, name + " is encrypted in the update package");
+            if (e.data_size > max) return make_error(Errc::too_large, name + " is too large");
+            return fpkg::read_entry_raw(*file, package, e);
+        }
+    return make_error(Errc::invalid_data, "the update package has no " + name);
+}
+
 Result<Format> detect(const std::string& path) {
     const bool provided = is_provided(path);
     if (!provided && is_directory(path)) return Format::folder;
@@ -294,7 +317,8 @@ Result<Format> detect(const std::string& path) {
     ALEMBIC_ASSIGN(std::uint64_t size, file.size());
     std::uint8_t head[512] = {};
     ALEMBIC_TRY(file.read_at(0, MutableBytes(head, static_cast<std::size_t>(std::min<std::uint64_t>(size, sizeof head)))));
-    if (size >= 4 && (std::memcmp(head, "\x7F" "CNT", 4) == 0 || std::memcmp(head, "\x7F" "FIH", 4) == 0))
+    if (size >= 4 && (std::memcmp(head, "\x7F" "CNT", 4) == 0 || std::memcmp(head, "\x7F" "FIH", 4) == 0 ||
+                      std::memcmp(head, "\x7F" "LIH", 4) == 0))
         return Format::fpkg;
     // Both are PFS: an FFPFSC holds one compressed image, an .ffpfs the game.
     if (size >= 0x10 && get_u64(head) == 2 && get_u64(head + 8) == kPfsMagic)

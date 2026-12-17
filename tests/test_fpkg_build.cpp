@@ -989,3 +989,68 @@ TEST_CASE(fpkg_playgo_unreal_pak_chunks) {
     REQUIRE_OK(convert::run(game, tmp + "/keep.pkg", convert::Format::fpkg, keep));
     CHECK(chunks_of(tmp + "/keep.pkg") == 1);
 }
+
+// A PS5 update package (an LIH region before an FIH package): detected as a
+// package, its param.json and icon0.png read from its own entries, and
+// refused by open() (its files need the game it updates).
+TEST_CASE(fpkg_update_package_is_recognised) {
+    std::string keys = keys_folder();
+    if (keys.empty()) {
+        std::printf("  (skipped: no ProsperoPkgTool key moduli in .refs)\n");
+        return;
+    }
+    std::string tmp = test::make_temp_dir();
+    std::string game = make_package_game(tmp);
+    // A 4x4 PNG.
+    const std::vector<std::uint8_t> png = {0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x04, 0x08, 0x02, 0x00, 0x00, 0x00, 0x26, 0x93, 0x09, 0x29, 0x00, 0x00, 0x00, 0x10, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0x38, 0x91, 0x62, 0x04, 0x47, 0x0c, 0xc4, 0x71, 0x00, 0x42, 0x72, 0x15, 0xe1, 0x21, 0x1b, 0x13, 0x6b, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82};
+    test::write_file(game + "/sce_sys/icon0.png", png);
+    REQUIRE_OK(convert::run(game, tmp + "/whole.pkg", convert::Format::fpkg, package_options(keys, 2)));
+    std::vector<std::uint8_t> whole = test::read_file(tmp + "/whole.pkg");
+    auto file = File::open(tmp + "/whole.pkg", File::Mode::read);
+    REQUIRE_OK(file);
+    auto package = fpkg::read_package(*file);
+    REQUIRE_OK(package);
+    const fpkg::Segment* sc = nullptr;
+    for (const auto& s : package->segments)
+        if (s.name == "SC") sc = &s;
+    CHECK(sc != nullptr);
+    if (!sc) return;
+
+    // The LIH: format version 1, the FIH right after its 64 KiB, then SC and SI.
+    const std::uint64_t lih = 0x10000;
+    std::vector<std::uint8_t> update(lih, 0);
+    auto put32 = [&](std::size_t at, std::uint32_t v) { for (int i = 0; i < 4; ++i) update[at + i] = static_cast<std::uint8_t>(v >> (8 * i)); };
+    auto put64 = [&](std::size_t at, std::uint64_t v) { for (int i = 0; i < 8; ++i) update[at + i] = static_cast<std::uint8_t>(v >> (8 * i)); };
+    std::memcpy(update.data(), "\x7F" "LIH", 4);
+    update[6] = 1;
+    put32(0x10, static_cast<std::uint32_t>(lih));
+    put32(0x14, static_cast<std::uint32_t>(lih));
+    put64(0x18, lih + whole.size());
+    put64(0x20, lih);
+    put64(0x28, lih);
+    put64(0x30, lih + sc->offset);
+    put64(0x38, sc->size);
+    put64(0x40, lih + sc->offset + sc->size);
+    put64(0x48, whole.size() - sc->offset - sc->size);
+    update.insert(update.end(), whole.begin(), whole.end());
+    const std::string path = tmp + "/update.pkg";
+    test::write_file(path, update);
+
+    CHECK(convert::is_update_package(path));
+    CHECK(!convert::is_update_package(tmp + "/whole.pkg"));
+    CHECK(!convert::is_update_package(game));
+    auto format = convert::detect(path);
+    REQUIRE_OK(format);
+    CHECK(*format == convert::Format::fpkg);
+    auto param = convert::update_package_entry(path, "param.json", 1 << 20);
+    REQUIRE_OK(param);
+    CHECK(std::string(param->begin(), param->end()).find("\"titleId\":\"TEST00000\"") != std::string::npos);
+    auto icon = convert::update_package_entry(path, "icon0.png", 1 << 20);
+    REQUIRE_OK(icon);
+    CHECK(*icon == png);
+    CHECK(!convert::update_package_entry(path, "param.json", 16).ok());
+    CHECK(!convert::update_package_entry(tmp + "/whole.pkg", "param.json", 1 << 20).ok());
+    auto opened = convert::open(path);
+    CHECK(!opened.ok());
+    if (!opened.ok()) CHECK(opened.error().message.find("update package") != std::string::npos);
+}

@@ -21,6 +21,7 @@ struct GameMeta {
     std::string platform;   // "ps5" (param.json), "ps4" (param.sfo) or "" (neither)
     bool has_icon = false;
     std::string packs;      // asset packs: "lz4" (ampr_assets.index), "zstd" (ampr_zstd.index) or ""
+    bool update = false;    // a PS5 update package: installed as it is, not converted
 };
 
 // A PS5 param.json's title (en-US when present), title ID, content ID and

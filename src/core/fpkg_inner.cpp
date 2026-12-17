@@ -856,6 +856,9 @@ Result<std::vector<InnerEntry>> list_inner_pfs(const RandomAccess& mount, std::i
 Result<OpenedPackage> open_package(std::shared_ptr<const RandomAccess> file, const std::string& passcode) {
     OpenedPackage o;
     ALEMBIC_ASSIGN(o.package, read_package(*file));
+    if (o.package.kind == Kind::patch_debug)
+        return make_error(Errc::unsupported,
+                          "an update package: it can be installed as it is, not converted or merged (its files need the game it updates)");
     if (o.package.kind != Kind::finalized_debug)
         return make_error(Errc::unsupported, std::string("cannot open the file system of a ") + name(o.package.kind));
     ALEMBIC_ASSIGN(o.outer, OuterPfs::open(file, o.package, passcode));
