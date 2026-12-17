@@ -2,7 +2,7 @@
 
 Chronological log below; **read "Where we are" and "Next session" first.**
 
-## Where we are (2026-12-10, release 0.8.4)
+## Where we are (2026-12-18, release 0.8.5)
 
 ### What works
 
@@ -118,6 +118,12 @@ Chronological log below; **read "Where we are" and "Next session" first.**
   (no macOS arm64 runner, GitHub capacity): re-run first, then tagged, so
   the release has the macOS archive (reuse only waits for Bundle).
   Catalog PR darkxex/ps5-homebrew-catalog#1731.
+- **In 0.8.5 (2026-12-18):** game updates merged into the game
+  (experimental; Convert → Options → Game update, CLI `--update`; issue
+  #12), PS4 packages refuse an encrypted trophy file and a merge keeps the
+  game's own (issue #13), PS5 update packages (LIH) installed as they are
+  (Install; tried on a console: it installed, the game then crashed in its
+  own code, not ours). The merge is untried on a console.
 - **Unreleased (after 0.6.5):** folder outputs, engine copies and the
   emulator added in place now get the execute bit (every file on the
   console). Up to 0.6.5 a folder written by Alembic had 0644 files and
@@ -6189,7 +6195,12 @@ engine, page and app together.
   package: it can be installed as it is, not converted or merged".
   Test `fpkg_update_package_is_recognised` (an LIH put before a built
   package).
-- **Untested on the console:** whether the installer takes a debug update
-  package, and over HTTP. Page and app still offer Convert for it (refused
-  when it runs); only after the console takes one: mark it an update there
-  and offer Install only.
+- **On the console (owner, 2026-12-18):** installed over HTTP from a paired
+  Mac's drive (the installer read the SI ZIP whole, then the SC in 18 MB
+  pieces; a ~40 s pause between). The system then reports the update's
+  version and mounts one package (PS5 updates are applied into the
+  installed game: no separate update to delete). The game crashed at start
+  with a GPF in its own eboot.bin (same rip both launches); a third-party
+  "fix" update, not our doing. Page and app still offer Convert for an
+  update package (refused when it runs): next, mark it an update there and
+  offer Install only.

@@ -242,6 +242,10 @@ Aussi sur la page :
   fichier de trophées de la mise à jour qui n'est pas un TRP simple (chiffré)
   cède la place à celui du jeu (issue #13) ; un paquet PS4 le refuse. Pas
   encore essayé sur une console : dites-nous ce qu'il en est dans l'issue #12.
+  Un paquet de mise à jour PS5 (un patch de débogage) s'installe tel quel avec
+  **Installer** (essayé sur une console) ; il n'est ni fusionné ni converti,
+  car ses fichiers ont besoin du jeu qu'il met à jour : installez d'abord la
+  version de ce jeu qui lui correspond.
 - **Renommer** (depuis 0.4.1) : renommer un jeu propose, à côté du nom actuel,
   des noms construits à partir de son titre, de son ID de titre, de sa version
   et de son format (`Title [ABCD12345].ffpfsc`, …) ; celui qui est choisi reste

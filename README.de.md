@@ -240,6 +240,10 @@ Außerdem auf der Seite:
   Updates, die keine einfache TRP ist (verschlüsselt), weicht der des Spiels
   (Issue #13); ein PS4-Paket lehnt eine solche ab. Noch auf keiner Konsole
   ausprobiert: wie es läuft, gern in Issue #12.
+  Ein PS5-Update-Paket (ein Debug-Patch) wird mit **Installieren** unverändert
+  installiert (auf einer Konsole ausprobiert); zusammengeführt oder
+  umgewandelt wird es nicht, da seine Dateien das Spiel brauchen, das es
+  aktualisiert: installiere zuerst dessen passende Version.
 - **Umbenennen** (ab 0.4.1): Beim Umbenennen eines Spiels werden neben dem
   aktuellen Namen Namen aus Titel, Titel-ID, Version und Format angeboten
   (`Title [ABCD12345].ffpfsc`, …); der gewählte lässt sich noch bearbeiten.

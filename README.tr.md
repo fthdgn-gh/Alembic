@@ -232,7 +232,10 @@ Sayfada ayrıca:
   alır; güncellemedeki kupa dosyası düz bir TRP değilse (şifreliyse) oyunun
   kendi dosyası kullanılır (issue #13); bir PS4 paketi böyle bir dosyayı kabul
   etmez. Henüz bir konsolda denenmedi: nasıl gittiğini #12 numaralı issue'da
-  yazın.
+  yazın. Bir PS5 güncelleme paketi (debug yaması) **Kur** ile olduğu gibi
+  kurulur (bir konsolda denendi); birleştirilmez ve dönüştürülmez, çünkü
+  dosyaları güncellediği oyuna ihtiyaç duyar: önce o oyunun uygun sürümünü
+  kurun.
 - **Yeniden adlandır** (0.4.1'den beri): bir oyunu yeniden adlandırırken,
   mevcut adın yanında oyunun başlığından, Title ID'sinden, sürümünden ve
   biçiminden yapılmış adlar önerilir (`Title [ABCD12345].ffpfsc`, …); seçilen

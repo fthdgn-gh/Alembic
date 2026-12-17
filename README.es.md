@@ -237,6 +237,10 @@ También en la página:
   (cifrado) deja su sitio al del juego (issue #13); un paquete de PS4 lo
   rechaza. Aún no se ha probado en una consola: cuéntanos cómo va en el issue
   #12.
+  Un paquete de actualización de PS5 (un parche de depuración) se instala tal
+  cual con **Instalar** (probado en una consola); no se fusiona ni se
+  convierte, ya que sus archivos necesitan el juego que actualiza: instala
+  antes la versión de ese juego que le corresponde.
 - **Renombrar** (desde la 0.4.1): al renombrar un juego se ofrecen, junto al
   nombre actual, nombres formados con su título, ID de título, versión y
   formato (`Title [ABCD12345].ffpfsc`, …); el elegido se puede seguir

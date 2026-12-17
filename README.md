@@ -215,6 +215,9 @@ Also on the page:
   not a plain TRP (encrypted) gives way to the game's own (issue #13); a PS4
   package refuses one. Not yet tried on a console: tell us how it goes in
   issue #12.
+  A PS5 update package (a debug patch) is installed as it is with **Install**
+  (tried on a console); it is not merged or converted, as its files need the
+  game it updates, so install that game's matching version first.
 - **Rename** (from 0.4.1): renaming a game offers names made from its title,
   title ID, version and format (`Title [ABCD12345].ffpfsc`, …) next to the
   current one; the one picked can still be edited. The formats are yours to

@@ -240,6 +240,10 @@ Az oldalon még:
   egyszerű TRP (titkosított) trófeafájlja helyett pedig a játék sajátja marad
   (#13-as issue); PS4-csomag ilyet nem fogad el. Konzolon még nem próbáltuk:
   írd meg a #12-es issue-ban, hogy ment.
+  Egy PS5-frissítéscsomag (debug patch) a **Telepítés** gombbal változatlanul
+  települ (konzolon kipróbálva); nem olvasztható össze és nem alakítható át,
+  mert a fájljaihoz kell a játék, amelyet frissít: előbb annak a hozzá
+  illő verzióját telepítsd.
 - **Átnevezés** (0.4.1-től): egy játék átnevezésekor a jelenlegi név mellett
   a címéből, címazonosítójából, verziójából és formátumából összeállított
   neveket is felajánl (`Title [ABCD12345].ffpfsc`, …); a kiválasztott név még
