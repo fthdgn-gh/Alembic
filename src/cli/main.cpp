@@ -99,6 +99,13 @@ void usage() {
         "        --bc1-pictures        encode sce_sys/pic*.dds again as BC1 from their PNGs\n"
         "                              (half the size; the home screen showed them in a\n"
         "                              console test); others are left as they are\n"
+        "        --update PATH         merge the game's update (a dump folder, image or package of\n"
+        "                              it) into the game: its files over the game's, written as one\n"
+        "                              game at the update's version (experimental). PS4: the\n"
+        "                              update's sce_sys/app, changeinfo, sce_discmap*.plt and a\n"
+        "                              dumper's decrypted/ are left out, param.sfo is the game's\n"
+        "                              with the update's APP_VER, and an encrypted trophy file\n"
+        "                              gives way to the game's plain one\n"
         "  ampr-emu <input> [--ampr-emu FILE [--replace]] [--backports DIR] [--passcode P]\n"
         "        tell whether a game needs ampr_emu; with --ampr-emu, add it: into a game\n"
         "        folder directly, or for an image as a ShadowMount+ backport folder\n"
@@ -458,6 +465,7 @@ int cmd_convert(const Args& args) {
     options.encrypt_outer_pfs = args.get("--encrypt-outer-pfs").has_value();
     options.fake_sign = !args.get("--no-fake-sign").has_value();
     options.bc1_pictures = args.get("--bc1-pictures").has_value();
+    if (auto update = args.get("--update")) options.update = *update;
     if (options.ampr_emulator_always && !options.ampr_emulator)
         return std::fputs("error: --ampr-emu-always needs --ampr-emu FILE\n", stderr), 2;
     // FFPKG (UFS2): fixed time stamp and process ID for reproducible images.
@@ -568,6 +576,15 @@ int cmd_convert(const Args& args) {
     std::printf("%s -> %s: %s\n", convert::name(report->from), convert::name(report->to), report->method.c_str());
     if (!report->detail.empty())
         std::printf("%s: %s\n", report->to == convert::Format::fpkg ? "content ID" : "inner name", report->detail.c_str());
+    if (const auto& u = report->update) {
+        auto v = [](const std::string& s) { return s.empty() ? std::string("?") : s; };
+        std::printf("update:        merged, %s -> %s (%llu files replaced, %llu added)\n", v(u->base_version).c_str(),
+                    v(u->update_version).c_str(), static_cast<unsigned long long>(u->replaced),
+                    static_cast<unsigned long long>(u->added));
+        for (const std::string& p : u->left_out) std::printf("  left out: %s\n", p.c_str());
+        for (const std::string& p : u->kept_base)
+            std::printf("  kept the game's %s (the update's is not a plain trophy file)\n", p.c_str());
+    }
     if (report->ampr_emulator_added) std::printf("AMPR emulator: added as %s\n", report->ampr_emulator_path.c_str());
     if (!report->ampr_removed.empty()) {
         std::printf("AMPR emulator: left out (--keep-ampr-emu keeps it)\n");

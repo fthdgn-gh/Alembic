@@ -8,6 +8,7 @@
 #include "alembic/ffpfsc.hpp"
 #include "alembic/fpkg_ps4.hpp"
 #include "alembic/fpkg_build.hpp"
+#include "alembic/game_update.hpp"
 #include "alembic/io.hpp"
 #include "alembic/lz4pack.hpp"
 #include "alembic/resume.hpp"
@@ -167,6 +168,20 @@ struct Options {
     // uses it for the param.json, icon and pics that live in /user/appmeta, not
     // in the mounted tree. Name (no path) -> contents.
     std::vector<std::pair<std::string, std::shared_ptr<const RandomAccess>>> sce_sys_files;
+    // The game's update (a dump folder, image or package of it), merged into
+    // the input before anything else (game_update.hpp): the output is the
+    // game at the update's version. Packed inputs are unpacked to merge them.
+    std::string update;
+};
+
+// What merging an update did (Options::update).
+struct UpdateReport {
+    std::string base_version;
+    std::string update_version;
+    std::uint64_t replaced = 0;
+    std::uint64_t added = 0;
+    std::vector<std::string> left_out;
+    std::vector<std::string> kept_base;
 };
 
 struct Report {
@@ -196,7 +211,8 @@ struct Report {
     std::vector<std::string> bc1_pictures; // re-encoded as BC1 (bc1_pictures)
     std::uint64_t bc1_saved = 0;           // bytes they lost
     std::vector<std::string> decrypted_self; // encrypted executables turned into plain ELF (decrypt_self)
-    std::vector<std::string> sce_sys_added;  // files added under sce_sys (sce_sys_files) // ampr_emu.index records set to their SELF sizes
+    std::vector<std::string> sce_sys_added;  // files added under sce_sys (sce_sys_files)
+    std::optional<UpdateReport> update;      // set when an update was merged (Options::update) // ampr_emu.index records set to their SELF sizes
 };
 
 Result<Report> run(const std::string& input, const std::string& output, Format to, const Options& options = {},

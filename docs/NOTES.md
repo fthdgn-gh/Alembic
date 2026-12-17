@@ -6120,3 +6120,29 @@ engine, page and app together.
   `--no-trophy-entries`), naming it; `fpkg::ps4::is_trp`. The PS4 oracle's
   synthetic trophy file got the signature (its bytes still match
   `pkg_build`); both PS4 samples' trophy files are plain.
+- **Core + CLI:** `game_update::merge(base, update)` (`game_update.hpp`):
+  an overlay Source, the update's game root laid over the base's (names
+  matched ignoring ASCII case, the update's win; `real_path` forwarded, so
+  decrypt_self still works on folders). Checks: both hold a game, the same
+  console and title ID; an update older than the game (or of the same
+  version) is a warning. Left out on both sides: `ampr_emu.index` (it lists
+  the base's files). PS4 (#12's recipe): `sce_sys/app`,
+  `sce_sys/changeinfo`, `sce_discmap.plt`, `sce_discmap_patch.plt`,
+  `decrypted/`, and a PS4 image's generated `param.json` (made again);
+  `param.sfo` is the base's with the update's `APP_VER`
+  (`sfo::Document`); an update's `trophyNN.trp` without the signature
+  gives way to the base's plain one (`kept_base`), else a warning (and a
+  package refuses it). PS5: nothing else left out; `param.json` is the
+  update's. `convert::Options::update` merges first, before decrypting,
+  signing and packing; LZ4/zstd-packed inputs are unpacked to merge them
+  (`--lz4-unpack`/`--zstd-unpack` then accept an input that was packed);
+  `Report::update` says what it did. CLI `convert ... --update PATH`.
+- **Tests:** `ps4_update_merges_into_the_game` builds the package the
+  recipe gives by hand on disk and with `--update` (update as a folder and
+  as an exFAT image of it): byte-identical. `test_game_update.cpp`: PS5
+  overlay (case, nested update root, real paths, folder output), refusals
+  (other title, no game), older update warning. Oracles unchanged (PS4,
+  PS5PKGTool: 70 same). Nothing tried on a console; no base + update pair
+  among the samples (2026-12-17: still no `\x7FLIH` package there).
+- **Untested:** a fake PS4 update package (category gp) as `--update`: our
+  PS4 reader should open it like any PS4 package; no sample.

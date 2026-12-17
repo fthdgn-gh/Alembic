@@ -377,6 +377,45 @@ Result<Report> run(const std::string& input_path, const std::string& output, For
     report.from = input.format;
     report.to = to;
     const tree::Source* tree_ptr = input.tree.get();
+    // An update merged into the game first: everything below sees one game
+    // at the update's version. Packs are unpacked (the update's files replace
+    // files inside them); packing below makes them again.
+    std::optional<Input> update_input;
+    std::unique_ptr<tree::Source> base_for_update, update_unpacked;
+    std::optional<game_update::Merged> merged;
+    bool unpacked_for_update = false;
+    if (!options.update.empty()) {
+        ALEMBIC_ASSIGN(std::string upd_full, absolute_path(options.update));
+        if (upd_full == in_full) return make_error(Errc::invalid_argument, "the update must differ from the game");
+        if (upd_full == out_full) return make_error(Errc::invalid_argument, "the output must differ from the update");
+        ALEMBIC_ASSIGN(Input u, open(options.update, options.passcode));
+        update_input = std::move(u);
+        auto unpack_any = [](const tree::Source& t, std::unique_ptr<tree::Source>& keep) -> Result<const tree::Source*> {
+            if (zstdpack::is_packed(t.root())) {
+                ALEMBIC_ASSIGN(keep, zstdpack::unpack(t));
+            } else if (lz4pack::is_packed(t.root())) {
+                ALEMBIC_ASSIGN(keep, lz4pack::unpack(t));
+            } else {
+                return &t;
+            }
+            return keep.get();
+        };
+        ALEMBIC_ASSIGN(const tree::Source* b, unpack_any(*tree_ptr, base_for_update));
+        ALEMBIC_ASSIGN(const tree::Source* up, unpack_any(*update_input->tree, update_unpacked));
+        unpacked_for_update = base_for_update != nullptr;
+        ALEMBIC_ASSIGN(game_update::Merged mg, game_update::merge(*b, *up));
+        merged = std::move(mg);
+        tree_ptr = merged->tree.get();
+        UpdateReport u_report;
+        u_report.base_version = merged->base_version;
+        u_report.update_version = merged->update_version;
+        u_report.replaced = merged->replaced;
+        u_report.added = merged->added;
+        u_report.left_out = merged->left_out;
+        u_report.kept_base = merged->kept_base;
+        report.update = std::move(u_report);
+        report.warnings.insert(report.warnings.end(), merged->warnings.begin(), merged->warnings.end());
+    }
     std::unique_ptr<lz4pack::PackedTree> packed;
     std::unique_ptr<tree::Source> unpacked;
     std::unique_ptr<zstdpack::PackedTree> zstd_packed;
@@ -402,8 +441,8 @@ Result<Report> run(const std::string& input_path, const std::string& output, For
         return make_error(Errc::unsupported, "zstd packs go into a folder or an image, not a package");
     // A PS4 game: FPKG output is a PS4 package; LZ4 packs and the AMPR
     // emulator are for PS5 games.
-    auto game_root = ffpfsc::resolve_game_root(input.tree->root());
-    const bool ps4 = game_root.ok() && ffpfsc::is_ps4_game(*input.tree, **game_root);
+    auto game_root = ffpfsc::resolve_game_root(tree_ptr->root());
+    const bool ps4 = game_root.ok() && ffpfsc::is_ps4_game(*tree_ptr, **game_root);
     if (ps4 && options.lz4)
         return make_error(Errc::unsupported, "LZ4 asset packs are for PS5 games; this is a PS4 game");
     if (ps4 && options.zstd)
@@ -464,7 +503,7 @@ Result<Report> run(const std::string& input_path, const std::string& output, For
     if ((options.zstd_unpack || options.zstd || options.lz4 || clean) && zstdpack::is_packed(tree_ptr->root())) {
         ALEMBIC_ASSIGN(zstd_unpacked, zstdpack::unpack(*tree_ptr));
         tree_ptr = zstd_unpacked.get();
-    } else if (options.zstd_unpack) {
+    } else if (options.zstd_unpack && !unpacked_for_update) {
         return make_error(Errc::invalid_argument, "the input has no zstd packs (no ampr_zstd.index)");
     }
     if (options.zstd) {
@@ -479,10 +518,12 @@ Result<Report> run(const std::string& input_path, const std::string& output, For
         report.zstd = zstd_packed->stats();
         tree_ptr = zstd_packed.get();
     } else if (options.lz4_unpack) {
-        if (!lz4pack::is_packed(tree_ptr->root()))
+        if (lz4pack::is_packed(tree_ptr->root())) {
+            ALEMBIC_ASSIGN(unpacked, lz4pack::unpack(*tree_ptr));
+            tree_ptr = unpacked.get();
+        } else if (!unpacked_for_update) {
             return make_error(Errc::invalid_argument, "the input has no LZ4 packs (no ampr_assets.index)");
-        ALEMBIC_ASSIGN(unpacked, lz4pack::unpack(*tree_ptr));
-        tree_ptr = unpacked.get();
+        }
     } else if (clean && lz4pack::is_packed(tree_ptr->root())) {
         ALEMBIC_ASSIGN(unpacked, lz4pack::unpack(*tree_ptr));
         tree_ptr = unpacked.get();
@@ -644,7 +685,8 @@ Result<Report> run(const std::string& input_path, const std::string& output, For
                             : unpacked      ? "LZ4-unpacked and "
                             : zstd_unpacked ? "zstd-unpacked and "
                                             : "";
-    std::string prefix_text = std::string(decrypted_tree ? "decrypted the executables and " : "") +
+    std::string prefix_text = std::string(merged ? "merged the update and " : "") +
+                              (decrypted_tree ? "decrypted the executables and " : "") +
                               (bc1_tree ? "made the home-screen pictures BC1 and " : "") +
                               (signed_tree ? "fake-signed the executables and " : "") + pack_text +
                               (with_emulator ? "added the AMPR emulator and " : "") +

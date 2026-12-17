@@ -127,6 +127,7 @@ add_library(alembic_core STATIC
     src/core/sha256.cpp
     src/core/toml.cpp
     src/core/tree.cpp
+    src/core/game_update.cpp
     src/core/ufs2.cpp
     src/core/ufs2_image.cpp
     src/core/pfs_image.cpp
@@ -329,6 +330,7 @@ if(ALEMBIC_BUILD_TESTS)
         tests/test_images.cpp
         tests/test_fself.cpp
         tests/test_convert.cpp
+        tests/test_game_update.cpp
         tests/test_crypto.cpp
         tests/test_dds.cpp
         tests/test_self_extract.cpp

@@ -625,3 +625,110 @@ TEST_CASE(ps4_package_new_crypt_reads) {
     CHECK(e && read_all(*input->tree, *e) == eboot);
 }
 
+
+namespace {
+
+std::vector<std::uint8_t> ps4_sfo(const std::string& category, const std::string& version) {
+    return make_sfo({{"APP_VER", version},
+                     {"CATEGORY", category},
+                     {"CONTENT_ID", kContentId},
+                     {"FORMAT", "obs"},
+                     {"PUBTOOLINFO", "c_date=20200102,c_time=030405"},
+                     {"TITLE", "Synthetic"},
+                     {"TITLE_ID", "CUSA00000"}});
+}
+
+// A PS4 update dump (patch0) for make_ps4_game's game: a new eboot, a new
+// data file, its own param.sfo (category gp), what only updates and dumpers
+// carry, and trophy01.trp encrypted.
+std::string make_ps4_update(const std::string& tmp) {
+    std::string upd = tmp + "/ps4patch";
+    for (const char* d : {"", "/sce_sys", "/sce_sys/trophy", "/sce_sys/app", "/sce_sys/changeinfo", "/data", "/decrypted"})
+        test::make_dir(upd + d);
+    test::write_file(upd + "/eboot.bin", pattern(210000, 31));
+    test::write_file(upd + "/data/new.bin", pattern(70000, 32));
+    test::write_file(upd + "/sce_sys/param.sfo", ps4_sfo("gp", "01.03"));
+    test::write_file(upd + "/sce_sys/trophy/trophy00.trp", trp(3100, 33));
+    test::write_file(upd + "/sce_sys/trophy/trophy01.trp", pattern(2900, 34)); // encrypted: no signature
+    test::write_file(upd + "/sce_sys/app/playgo-chunk.dat", pattern(100, 35));
+    test::write_file(upd + "/sce_sys/changeinfo/changeinfo.xml", pattern(50, 36));
+    test::write_file(upd + "/sce_discmap_patch.plt", pattern(40, 37));
+    test::write_file(upd + "/decrypted/eboot.bin", pattern(10, 38));
+    return upd;
+}
+
+} // namespace
+
+// An update merged into its game (issues #12 and #13): the reporter's recipe
+// done by hand on disk and by --update give the same package, from an update
+// folder or an image of it.
+TEST_CASE(ps4_update_merges_into_the_game) {
+    std::string tmp = test::make_temp_dir();
+    std::string game = make_ps4_game(tmp);
+    test::write_file(game + "/sce_sys/param.sfo", ps4_sfo("gd", "01.00"));
+    test::write_file(game + "/sce_sys/trophy/trophy01.trp", trp(3200, 40));
+    test::write_file(game + "/sce_discmap.plt", pattern(40, 41));
+    std::string upd = make_ps4_update(tmp);
+
+    // By hand: the update's files over the game's, the update-only ones left
+    // out, the game's param.sfo at the update's version, its plain trophy01.
+    std::string hand = tmp + "/hand";
+    for (const char* d : {"", "/sce_sys", "/sce_sys/trophy", "/data", "/data/sub"}) test::make_dir(hand + d);
+    for (const char* f : {"/data/big.bin", "/data/sub/empty.bin", "/data/sub/Small_File.txt", "/sce_sys/icon0.png",
+                          "/sce_sys/nptitle.dat", "/sce_sys/trophy/trophy01.trp"})
+        test::write_file(hand + f, test::read_file(game + f));
+    for (const char* f : {"/eboot.bin", "/data/new.bin", "/sce_sys/trophy/trophy00.trp"})
+        test::write_file(hand + f, test::read_file(upd + f));
+    test::write_file(hand + "/sce_sys/param.sfo", ps4_sfo("gd", "01.03"));
+
+    fpkg::ps4::Keys keys = test_keys();
+    convert::Options o;
+    o.fpkg_ps4.keys = &keys;
+    auto by_hand = convert::run(hand, tmp + "/hand.pkg", convert::Format::fpkg, o);
+    REQUIRE_OK(by_hand);
+    o.update = upd;
+    auto merged = convert::run(game, tmp + "/merged.pkg", convert::Format::fpkg, o);
+    REQUIRE_OK(merged);
+    CHECK(test::read_file(tmp + "/merged.pkg") == test::read_file(tmp + "/hand.pkg"));
+    CHECK(merged->update.has_value());
+    if (!merged->update) return;
+    CHECK(merged->update->base_version == "01.00");
+    CHECK(merged->update->update_version == "01.03");
+    CHECK(merged->update->replaced == 4); // eboot.bin, param.sfo, trophy00.trp, trophy01.trp
+    CHECK(merged->update->added == 1); // data/new.bin
+    CHECK(merged->update->kept_base == std::vector<std::string>{"sce_sys/trophy/trophy01.trp"});
+    std::vector<std::string> left = merged->update->left_out;
+    std::sort(left.begin(), left.end());
+    CHECK(left == (std::vector<std::string>{"decrypted/eboot.bin", "sce_discmap.plt", "sce_discmap_patch.plt",
+                                            "sce_sys/app/playgo-chunk.dat", "sce_sys/changeinfo/changeinfo.xml"}));
+
+    // The update as an exFAT image (which gains a param.json): the same package.
+    convert::Options plain;
+    REQUIRE_OK(convert::run(upd, tmp + "/patch.exfat", convert::Format::exfat, plain));
+    o.update = tmp + "/patch.exfat";
+    REQUIRE_OK(convert::run(game, tmp + "/merged2.pkg", convert::Format::fpkg, o));
+    CHECK(test::read_file(tmp + "/merged2.pkg") == test::read_file(tmp + "/hand.pkg"));
+
+    // Without the game's plain trophy01, the encrypted one stays, with a warning,
+    // and the package refuses it.
+    std::remove((game + "/sce_sys/trophy/trophy01.trp").c_str());
+    o.update = upd;
+    auto refused = convert::run(game, tmp + "/merged3.pkg", convert::Format::fpkg, o);
+    CHECK(!refused.ok());
+}
+
+// The update of another game, or of a game for the other console, is refused.
+TEST_CASE(ps4_update_of_another_game_is_refused) {
+    std::string tmp = test::make_temp_dir();
+    std::string game = make_ps4_game(tmp);
+    std::string upd = make_ps4_update(tmp);
+    test::write_file(upd + "/sce_sys/param.sfo", make_sfo({{"APP_VER", "01.03"},
+                                                            {"CATEGORY", "gp"},
+                                                            {"CONTENT_ID", "UP0000-CUSA00001_00-0000000000000000"},
+                                                            {"TITLE_ID", "CUSA00001"}}));
+    convert::Options o;
+    o.update = upd;
+    auto r = convert::run(game, tmp + "/out.exfat", convert::Format::exfat, o);
+    CHECK(!r.ok());
+    if (!r.ok()) CHECK(r.error().message.find("CUSA00001") != std::string::npos);
+}
