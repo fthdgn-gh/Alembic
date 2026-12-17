@@ -474,8 +474,11 @@ Result<PackageResult> write_package(const tree::Source& source, const tree::Node
     // the console registers a game's trophies from these entries: without
     // them the game installs and stops at start with NP-103284-8 (issue #9;
     // ps5upload's fix, tested on a PS5 Pro).
+    // Each must be a plain TRP: an encrypted one (as some updates carry) makes
+    // the console refuse to start the game, "the data is corrupted"
+    // (0x80551616, invalid TRP format; issue #13), so it is refused here.
     for (int d : tree.dirs[static_cast<std::size_t>(sce_sys_dir)].dirs) {
-        if (!options.trophy_entries || tree.dirs[static_cast<std::size_t>(d)].name != "trophy") continue;
+        if (tree.dirs[static_cast<std::size_t>(d)].name != "trophy") continue;
         for (int f : tree.dirs[static_cast<std::size_t>(d)].files) {
             const FsTree::File& file = tree.files[static_cast<std::size_t>(f)];
             const std::string name = "trophy/" + file.name;
@@ -483,6 +486,12 @@ Result<PackageResult> write_package(const tree::Source& source, const tree::Node
             if (!id || *id < 0x1400 || *id >= 0x1500) continue;
             if (file.size > 256u * 1024 * 1024) return make_error(Errc::too_large, "sce_sys/" + name + " is too large");
             ALEMBIC_ASSIGN(std::shared_ptr<const RandomAccess> in, file.open());
+            if (!is_trp(*in, file.size))
+                return make_error(Errc::invalid_argument,
+                                  "sce_sys/" + name +
+                                      " is not a plain trophy file (no TRP signature; encrypted?): the console would "
+                                      "refuse to start the game. Use the base game's copy");
+            if (!options.trophy_entries) continue;
             std::vector<std::uint8_t> data(static_cast<std::size_t>(file.size));
             if (!data.empty()) ALEMBIC_TRY(in->read_at(0, data));
             file_entries.push_back({*id, name, std::move(data)});
@@ -818,6 +827,13 @@ std::vector<std::uint8_t> debug_license_info(const std::string& content_id, std:
     put_be32(&d[0x44], content_type);
     put_be32(&d[0x4C], 1);
     return d;
+}
+
+bool is_trp(const RandomAccess& file, std::uint64_t size) {
+    if (size < 4) return false;
+    std::uint8_t magic[4];
+    if (!file.read_at(0, magic)) return false;
+    return magic[0] == 0xDC && magic[1] == 0xA2 && magic[2] == 0x4D && magic[3] == 0x00;
 }
 
 } // namespace alembic::fpkg::ps4

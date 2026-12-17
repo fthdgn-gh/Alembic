@@ -6100,3 +6100,23 @@ writers, the downloader for third-party files) are done; see the log above.
 - Checked with two local engines: before, the list had no `protocol`;
   after, 2 on both sides, and pairing by API (pair, code, confirm, check)
   works both ways.
+
+### 2026-12-17: game updates merged into the game (issues #12, #13)
+
+Owner, 2026-12-17: take on PS4 and PS5 updates as a merge: the update
+(a dump folder, an image or a package) laid over the base game and
+written as one game at the update's version, any output format. PS5 too,
+as the console's own `-app0-patch0-union` does; untested on a console, so
+experimental. Steps: the #13 check, then core + CLI (`--update`), then
+engine, page and app together.
+
+- **#13, trophy files (PS4):** a reporter's update carried
+  `sce_sys/trophy/trophy01.trp` encrypted (no `DC A2 4D 00`); copied over
+  the base's plain one, the package installed and the console refused to
+  start it ("the data is corrupted"; kernel log
+  `sceNpTrophyVshPromoteCheckRecoveryRequired2` 0x80551616, invalid TRP
+  format). Packages built by LibOrbisPkg failed alike. `write_package` now
+  refuses any `trophyNN.trp` without the signature (also with
+  `--no-trophy-entries`), naming it; `fpkg::ps4::is_trp`. The PS4 oracle's
+  synthetic trophy file got the signature (its bytes still match
+  `pkg_build`); both PS4 samples' trophy files are plain.

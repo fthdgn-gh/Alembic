@@ -307,6 +307,16 @@ fpkg::ps4::Keys test_keys() {
     return k;
 }
 
+// A trophy file: the TRP signature, then anything.
+std::vector<std::uint8_t> trp(std::size_t size, std::uint8_t seed) {
+    std::vector<std::uint8_t> t = pattern(size, seed);
+    t[0] = 0xDC;
+    t[1] = 0xA2;
+    t[2] = 0x4D;
+    t[3] = 0x00;
+    return t;
+}
+
 std::string make_ps4_game(const std::string& tmp) {
     std::string game = tmp + "/ps4game";
     for (const char* d : {"", "/sce_sys", "/sce_sys/trophy", "/data", "/data/sub"}) test::make_dir(game + d);
@@ -316,7 +326,7 @@ std::string make_ps4_game(const std::string& tmp) {
     test::write_file(game + "/data/sub/Small_File.txt", pattern(10, 3));
     test::write_file(game + "/sce_sys/icon0.png", pattern(5000, 4));
     test::write_file(game + "/sce_sys/nptitle.dat", pattern(160, 5));
-    test::write_file(game + "/sce_sys/trophy/trophy00.trp", pattern(3000, 6));
+    test::write_file(game + "/sce_sys/trophy/trophy00.trp", trp(3000, 6));
     test::write_file(game + "/sce_sys/param.sfo", make_sfo({{"CATEGORY", "gd"},
                                                              {"CONTENT_ID", kContentId},
                                                              {"FORMAT", "obs"},
@@ -327,6 +337,24 @@ std::string make_ps4_game(const std::string& tmp) {
 }
 
 } // namespace
+
+// A trophy file without the TRP signature (an update's encrypted one) is
+// refused: the console would not start the game (issue #13).
+TEST_CASE(ps4_package_refuses_an_encrypted_trophy_file) {
+    std::string tmp = test::make_temp_dir();
+    std::string game = make_ps4_game(tmp);
+    test::write_file(game + "/sce_sys/trophy/trophy01.trp", pattern(3000, 7));
+    fpkg::ps4::Keys keys = test_keys();
+    fpkg::ps4::PackageOptions o;
+    o.keys = &keys;
+    auto folder = tree::open_folder(game);
+    REQUIRE_OK(folder);
+    auto r = fpkg::ps4::write_package(**folder, (*folder)->root(), tmp + "/a.pkg", o);
+    CHECK(!r.ok());
+    if (!r.ok()) CHECK(r.error().message.find("trophy/trophy01.trp") != std::string::npos);
+    o.trophy_entries = false; // LibOrbisPkg's package: still refused
+    CHECK(!fpkg::ps4::write_package(**folder, (*folder)->root(), tmp + "/b.pkg", o).ok());
+}
 
 TEST_CASE(ps4_package_writes_and_reads_back) {
     std::string tmp = test::make_temp_dir();

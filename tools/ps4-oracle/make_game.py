@@ -93,7 +93,7 @@ def main():
         "1@": pattern(5, 9),
         "sce_sys/icon0.png": pattern(5000, 10),
         "sce_sys/nptitle.dat": pattern(160, 11),
-        "sce_sys/trophy/trophy00.trp": pattern(3000, 12),
+        "sce_sys/trophy/trophy00.trp": b"\xdc\xa2\x4d\x00" + pattern(2996, 12),  # TRP signature
         "sce_sys/param.sfo": sfo([
             ("APP_TYPE", 1, 4), ("APP_VER", "01.00", 8), ("ATTRIBUTE", 0, 4), ("ATTRIBUTE2", 0, 4),
             ("CATEGORY", "gd", 4), ("CONTENT_ID", CONTENT_ID, 48), ("FORMAT", "obs", 4),

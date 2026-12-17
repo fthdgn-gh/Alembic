@@ -107,4 +107,9 @@ std::optional<std::uint32_t> entry_id_for_name(const std::string& name);
 // EntryNames, what pkg_makegp4 extracts entries as.
 std::optional<std::uint32_t> entry_id_for_path(const std::string& sce_sys_relative);
 
+// True when a trophy file (sce_sys/trophy/trophyNN.trp) starts with the TRP
+// signature DC A2 4D 00. Some updates carry it encrypted; the console then
+// refuses to start the game ("the data is corrupted", 0x80551616).
+bool is_trp(const RandomAccess& file, std::uint64_t size);
+
 } // namespace alembic::fpkg::ps4
