@@ -43,8 +43,8 @@ Problem von ShadowMount+,
 [#97](https://github.com/drakmor/ShadowMountPlus/issues/97)).
 **Noch nicht:** NFS, WebDAV, SMB-Verschlüsselung, FTPS und HTTPS von einer
 Konsole aus sowie echte NAS-Geräte und Windows-Freigaben (alle wurden auf einem
-PC gegen Samba, rclone, WsgiDAV und pyftpdlib geprüft); ein von Alembic erstelltes PS4-Paket; PS4-Updates (Patch-Pakete) und
-DLC. LZ4-Asset-Pakete funktionieren bei manchen Spielen und bei anderen nicht.
+PC gegen Samba, rclone, WsgiDAV und pyftpdlib geprüft); ein von Alembic erstelltes PS4-Paket; ein mit seinem Update zusammengeführtes Spiel (PS4 oder PS5)
+und DLC. LZ4-Asset-Pakete funktionieren bei manchen Spielen und bei anderen nicht.
 
 ## Was es kann
 
@@ -81,7 +81,8 @@ mit einer Plakette **PS5** (weiß) oder **PS4** (schwarz).
   LZ4-Pakete gibt es nur für PS5-Spiele. Für welche Konsole ein Spiel ist,
   ergibt sich aus seiner Titel-ID (`CUSA`, `PPSA`), sonst aus dem SDK, mit dem
   seine `eboot.bin` gebaut wurde (Homebrew); `alembic game-info` zeigt beides.
-  Noch nicht: Updates und DLC sowie Pakete mit einem anderen Passcode als
+  Noch nicht: DLC, das Schreiben von Update-Paketen (ein Update wird
+  stattdessen ins Spiel eingefügt) sowie Pakete mit einem anderen Passcode als
   lauter Nullen.
 - **Streaming:** Jede Eingabe wird als Dateibaum gelesen und direkt in die
   Ausgabe geschrieben, ohne temporäre Kopien; ein 100-GB-Paket braucht also
@@ -228,6 +229,17 @@ Außerdem auf der Seite:
   PNGs neu als BC1 kodieren, etwa 12 MB weniger pro Spiel und etwas weniger
   scharf (CLI: `--bc1-pictures`). Eine Konsole zeigte sie problemlos; wie es
   bei deiner aussieht, gern in Issue #1.
+- **Spiel-Updates** (experimentell): Die Optionen beim Umwandeln können das
+  Update eines Spiels (seinen Dump-Ordner, sein Image oder Paket) in das Spiel
+  einfügen: ein Spiel in der Version des Updates, dessen Dateien wie auf der
+  Konsole Vorrang haben (CLI: `--update PFAD`). Das Update muss die Titel-ID
+  des Spiels tragen; ein älteres ergibt nur eine Warnung. Bei einem PS4-Spiel
+  bleiben `sce_sys/app`, `sce_sys/changeinfo`, `sce_discmap*.plt` und der
+  `decrypted/`-Ordner eines Dumpers aus dem Update weg, `param.sfo` ist die
+  des Spiels mit der `APP_VER` des Updates, und eine Trophäendatei des
+  Updates, die keine einfache TRP ist (verschlüsselt), weicht der des Spiels
+  (Issue #13); ein PS4-Paket lehnt eine solche ab. Noch auf keiner Konsole
+  ausprobiert: wie es läuft, gern in Issue #12.
 - **Umbenennen** (ab 0.4.1): Beim Umbenennen eines Spiels werden neben dem
   aktuellen Namen Namen aus Titel, Titel-ID, Version und Format angeboten
   (`Title [ABCD12345].ffpfsc`, …); der gewählte lässt sich noch bearbeiten.
@@ -546,6 +558,7 @@ alembic convert ps4game.exfat game.pkg --ps4-keys Keys.cs   # a PS4 game back to
 alembic convert game.exfat game/ --to folder      # unpack to a folder
 alembic convert game/ game.exfat --lz4 --lz4-runtime libSceAmpr.sprx
 alembic convert game/ game.exfat --zstd --zstd-runtime libSceAmpr.sprx   # ampr-emu-ng's
+alembic convert game/ game.ffpkg --update patch/   # the game with its update merged in
 alembic ls game.ffpkg                             # list the files of any input
 alembic same game.pkg game.ffpfsc                 # compare two inputs file by file
 alembic game-info game.exfat                      # title ID, SDK and PS4 or PS5

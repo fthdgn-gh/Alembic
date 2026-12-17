@@ -142,6 +142,7 @@ export interface Spec {
   overwrite: boolean;
   ampr_emu: string;
   game?: string; // a dump: the game's title ID, or "next" until a game starts (0.6.6)
+  update?: string; // convert: the game's update (a dump folder, image or package), merged in (0.9.0)
 }
 
 export interface JobResult {
@@ -154,6 +155,9 @@ export interface JobResult {
   smp_source?: string;
   ampr_emulator?: string;
   ampr_removed?: string[]; // a package left these AMPR emulator files out (issue #7)
+  // An update merged in (0.9.0): versions, files it replaced or added, what was left out, and the
+  // game's trophy files kept over the update's encrypted ones (issue #13).
+  update?: { base_version: string; update_version: string; replaced: number; added: number; left_out: string[]; kept_base: string[] };
   backports_removed?: string[]; // install with remove_backport: the ShadowMount+ backport folders deleted
   warnings?: string[];
   lz4?: { files_packed: number; files_total: number; packed_bytes: number; volume_bytes: number; profile?: { notes?: string[] } };
@@ -247,6 +251,8 @@ export interface Plan {
   backports?: string[];
   // ...and whether ShadowMount+ mounts the image or folder from where it is (0.8.2): then it is hidden once installed, if wanted
   shadowmount_sees?: boolean;
+  // "convert" plans with an update (0.9.0): what the update is, by its metadata
+  update_info?: { title_id: string; version: string; base_version: string };
 }
 
 // GET /api/names (name_formats.hpp): the formats Rename suggests names with.

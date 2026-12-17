@@ -5468,6 +5468,9 @@ were deleted (2026-11-27); the snapshots stay in `.refs/snapshots/` here.
 - PS5 updates shelved (log entry "PS5 updates, researched and shelved"):
   official updates are retail and need the console's licence; merging
   works only with fake-signed update packages, and we have none.
+  Taken up again 2026-12-17 as a merge of dumped updates (`--update`,
+  Convert's **Game update**; log entry "game updates merged into the
+  game"): experimental, unreleased, untested on a console.
 
 **Open:**
 - **Image installs hide the image (2026-12-05, log entry of that day):** try
@@ -6146,3 +6149,21 @@ engine, page and app together.
   among the samples (2026-12-17: still no `\x7FLIH` package there).
 - **Untested:** a fake PS4 update package (category gp) as `--update`: our
   PS4 reader should open it like any PS4 package; no sample.
+- **Engine, page, app:** `JobSpec::update` (convert only; refused with
+  `game`, as a dump already reads the installed update, and with
+  `delete_source`); in the checkpoint fingerprint with its size and mtime;
+  the result's `update` (versions, counts, left out, kept_base). The
+  default output name gets `-updated`. `POST /api/plan` checks the update
+  (allowed path, a game, same console and title ID) and returns
+  `update_info` (its version and the game's), with a warning when older.
+  A peer job with an update goes only to engines newer than 0.8.4 (409
+  naming the engine otherwise; `kPeerProtocol` unchanged, as for zstd).
+  Convert's Options: **Game update** (one game, not a dump) opens a choice
+  (None / the current one / Choose the update…); the folder picker's
+  `update` mode lists images and packages too, and choosing one takes it.
+  Review says "Update X merged"; the job card "Update merged: A → B" and
+  the kept trophy files. App: the same row, chooser, picker mode, Review
+  and Queue lines (same i18n keys). Checked with a local engine: the page
+  in Brave (`scratchpad` drive script) and `app/preview.sh`, up to the
+  merged `.ffpkg` at the update's version. README (all nine): the
+  feature, `--update`, PS4 updates off the "not yet" lists.

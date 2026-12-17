@@ -43,7 +43,7 @@ mutat: ez a ShadowMount+ hibája,
 **Még nem:** NFS, WebDAV, SMB-titkosítás, FTPS és HTTPS konzolról, valamint
 valódi NAS-eszközök és Windows-megosztások (mindegyiket PC-n ellenőriztük
 Samba, rclone, WsgiDAV és pyftpdlib ellen); Alembic által
-készített PS4-csomag; PS4-frissítések (patch csomagok) és DLC-k. Az LZ4
+készített PS4-csomag; a frissítésével egyesített játék (PS4 vagy PS5) és DLC-k. Az LZ4
 asset csomagok egyes játékoknál működnek, másoknál nem.
 
 ## Mit csinál
@@ -81,7 +81,8 @@ PS4 fake PKG. Az oldal és az alkalmazás minden játékot **PS5** (fehér) vagy
   LZ4-csomagok csak PS5-játékokhoz valók. Hogy egy játék melyik konzolra
   készült, az a címazonosítójából (`CUSA`, `PPSA`) derül ki, ennek híján
   abból az SDK-ból, amellyel az `eboot.bin` készült (homebrew); az
-  `alembic game-info` mindkettőt megmutatja. Még nem: frissítések és DLC-k,
+  `alembic game-info` mindkettőt megmutatja. Még nem: DLC-k, frissítéscsomagok írása
+  (a frissítés helyette a játékba olvad),
   valamint nem csupa nulla jelszóval készült csomagok.
 - **Folyamatos átvitel:** minden bemenet fájlfaként olvasódik be, és
   egyenesen a kimenetbe íródik, ideiglenes másolatok nélkül, így egy 100
@@ -228,6 +229,17 @@ Az oldalon még:
   kódolhatják újra, játékonként kb. 12 MB-tal kevesebb, kicsit kevésbé éles
   (CLI: `--bc1-pictures`). Egy konzolon rendben megjelentek; írd meg az
   #1-es issue-ban, nálad hogy működik.
+- **Játékfrissítések** (kísérleti): az Átalakítás beállításai egy játék
+  frissítését (dump mappáját, képfájlját vagy csomagját) beolvaszthatják a
+  játékba: egyetlen játék a frissítés verziójával, ahol a konzolhoz hasonlóan
+  a frissítés fájljai érvényesek (CLI: `--update ÚTVONAL`). A frissítésnek a
+  játék címazonosítójával kell rendelkeznie; egy régebbi csak figyelmeztetést
+  ad. PS4-játéknál a frissítés `sce_sys/app`, `sce_sys/changeinfo` és
+  `sce_discmap*.plt` fájljai, valamint a dumpoló `decrypted/` mappája kimarad,
+  a `param.sfo` a játéké a frissítés `APP_VER` értékével, a frissítés nem
+  egyszerű TRP (titkosított) trófeafájlja helyett pedig a játék sajátja marad
+  (#13-as issue); PS4-csomag ilyet nem fogad el. Konzolon még nem próbáltuk:
+  írd meg a #12-es issue-ban, hogy ment.
 - **Átnevezés** (0.4.1-től): egy játék átnevezésekor a jelenlegi név mellett
   a címéből, címazonosítójából, verziójából és formátumából összeállított
   neveket is felajánl (`Title [ABCD12345].ffpfsc`, …); a kiválasztott név még
@@ -556,6 +568,7 @@ alembic convert ps4game.exfat game.pkg --ps4-keys Keys.cs   # a PS4 game back to
 alembic convert game.exfat game/ --to folder      # unpack to a folder
 alembic convert game/ game.exfat --lz4 --lz4-runtime libSceAmpr.sprx
 alembic convert game/ game.exfat --zstd --zstd-runtime libSceAmpr.sprx   # ampr-emu-ng's
+alembic convert game/ game.ffpkg --update patch/   # the game with its update merged in
 alembic ls game.ffpkg                             # list the files of any input
 alembic same game.pkg game.ffpfsc                 # compare two inputs file by file
 alembic game-info game.exfat                      # title ID, SDK and PS4 or PS5

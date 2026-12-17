@@ -229,7 +229,7 @@ bool packed(const tree::Source& source) {
 }
 
 Result<Merged> merge(const tree::Source& base, const tree::Source& update) {
-    ALEMBIC_ASSIGN(GameInfo game, game_info(base, "the game"));
+    ALEMBIC_ASSIGN(GameInfo game, game_info(base, "the input"));
     ALEMBIC_ASSIGN(GameInfo upd, game_info(update, "the update"));
     using ffpfsc::Platform;
     if (game.platform != Platform::unknown && upd.platform != Platform::unknown && game.platform != upd.platform)

@@ -42,7 +42,7 @@ problema de ShadowMount+, [#97](https://github.com/drakmor/ShadowMountPlus/issue
 **Aún no:** NFS, WebDAV, cifrado SMB, FTPS y HTTPS desde una consola, ni NAS
 reales ni carpetas compartidas de Windows (todo ello se comprobó en un PC con
 Samba, rclone, WsgiDAV y pyftpdlib); un paquete de PS4
-creado por Alembic; actualizaciones de PS4 (paquetes de parche) y DLC. Los
+creado por Alembic; un juego fusionado con su actualización (PS4 o PS5) y DLC. Los
 paquetes de recursos LZ4 funcionan con algunos juegos y con otros no.
 
 ## Qué hace
@@ -80,7 +80,8 @@ cada juego con una etiqueta **PS5** (blanca) o **PS4** (negra).
   para juegos de PS5. La consola a la que pertenece un juego se deduce de su
   ID de título (`CUSA`, `PPSA`) o, si no, del SDK con el que se compiló su
   `eboot.bin` (homebrew); `alembic game-info` muestra ambos. Aún no:
-  actualizaciones y DLC, ni paquetes creados con una clave de acceso que no
+  DLC, escribir paquetes de actualización (la actualización se fusiona con
+  el juego en su lugar), ni paquetes creados con una clave de acceso que no
   sea todo ceros.
 - **Flujo continuo:** cada entrada se lee como un árbol de archivos y se
   escribe directamente en la salida, sin copias temporales, así que un paquete
@@ -224,6 +225,18 @@ También en la página:
   `sce_sys/pic0-2.dds` de un juego en BC1 a partir de sus PNG, unos 12 MB
   menos por juego y algo menos nítidas (CLI: `--bc1-pictures`). Una consola
   las mostró bien; cuéntanos cómo va en la tuya en el issue #1.
+- **Actualizaciones de juegos** (experimental): las Opciones de Convertir
+  pueden fusionar la actualización de un juego (su carpeta de volcado, imagen
+  o paquete) con el juego: un solo juego en la versión de la actualización,
+  cuyos archivos prevalecen como en la consola (CLI: `--update RUTA`). La
+  actualización debe tener el ID de título del juego; una más antigua solo
+  avisa. En un juego de PS4 se dejan fuera `sce_sys/app`,
+  `sce_sys/changeinfo`, `sce_discmap*.plt` y la carpeta `decrypted/` de un
+  volcador, `param.sfo` es el del juego con el `APP_VER` de la actualización,
+  y un archivo de trofeos de la actualización que no es un TRP normal
+  (cifrado) deja su sitio al del juego (issue #13); un paquete de PS4 lo
+  rechaza. Aún no se ha probado en una consola: cuéntanos cómo va en el issue
+  #12.
 - **Renombrar** (desde la 0.4.1): al renombrar un juego se ofrecen, junto al
   nombre actual, nombres formados con su título, ID de título, versión y
   formato (`Title [ABCD12345].ffpfsc`, …); el elegido se puede seguir
@@ -538,6 +551,7 @@ alembic convert ps4game.exfat game.pkg --ps4-keys Keys.cs   # a PS4 game back to
 alembic convert game.exfat game/ --to folder      # unpack to a folder
 alembic convert game/ game.exfat --lz4 --lz4-runtime libSceAmpr.sprx
 alembic convert game/ game.exfat --zstd --zstd-runtime libSceAmpr.sprx   # ampr-emu-ng's
+alembic convert game/ game.ffpkg --update patch/   # the game with its update merged in
 alembic ls game.ffpkg                             # list the files of any input
 alembic same game.pkg game.ffpfsc                 # compare two inputs file by file
 alembic game-info game.exfat                      # title ID, SDK and PS4 or PS5

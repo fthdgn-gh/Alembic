@@ -567,7 +567,7 @@ public:
     Entry entry;
     std::vector<Entry> many;  // copy or move several, each keeping its name
     std::function<void()> many_done;
-    std::string kind;  // copy, move, pick
+    std::string kind;  // copy, move, pick; update: a game's update, a folder or an image or package chosen in the list
     std::string start;
     std::function<void(const std::string&)> picked;
     JsonValue data;  // the listing
@@ -576,6 +576,7 @@ public:
     std::string name;
     bool over = false;
     bool loaded_once = false;
+    std::string take;  // update mode: the image or package chosen this frame
     Sheet sheet;
 
     void load(App& app, const std::string& path) {
@@ -638,7 +639,7 @@ public:
         const std::string c = cur();
         if (c.empty()) return; // not loaded, or the list of drives
         app.close(this);
-        if (kind == "pick") {
+        if (kind == "pick" || kind == "update") {
             if (picked) picked(c);
             return;
         }
@@ -667,9 +668,9 @@ public:
             loaded_once = true;
             load(app, start);
         }
-        const bool pick = kind == "pick";
+        const bool upd = kind == "update", pick = kind == "pick" || upd;
         const long long n_many = static_cast<long long>(many.size());
-        const std::string title = pick ? t("Choose a folder")
+        const std::string title = upd ? t("Choose the update") : pick ? t("Choose a folder")
                                   : !many.empty() ? (kind == "copy" ? plural(n_many, "Copy {n} item", "Copy {n} items")
                                                                     : plural(n_many, "Move {n} item", "Move {n} items"))
                                                   : t(kind == "copy" ? "Copy {name}" : "Move {name}", {{"name", entry.name}});
@@ -761,9 +762,13 @@ public:
             const float list_h = 18.0f * R;
             const Rect box{x, y, w, list_h};
             ui.list->bordered_rect(box, 0.8f * R, Color{0, 0, 0, 0}, 1.0f, line);
+            // (Update mode: images and packages too, which ✕ takes.)
+            static const char* const kGameFiles[] = {"fpkg", "exfat", "ffpfsc", "ffpkg", "ffpfs"};
             std::vector<JsonValue> folders;
             for (const auto& e : data["entries"].items())
-                if (e["kind"].str() == "folder") folders.push_back(e);
+                if (e["kind"].str() == "folder" ||
+                    (upd && std::find(std::begin(kGameFiles), std::end(kGameFiles), e["kind"].str()) != std::end(kGameFiles)))
+                    folders.push_back(e);
             ui.begin_zone("picker", true, false);
             if (fresh && !folders.empty()) {
                 ui.set_focus(Id("pick") / folders.front()["path"].str());
@@ -786,15 +791,22 @@ public:
                 if (ui.visible(r)) {
                     if (ui.focused(id)) ui.list->rounded_rect(r, 0.7f * R, accent.with_alpha(0.12f));
                     const Rect ic{r.x + 0.6f * R, r.y + 0.4f * R, 2.4f * R, 2.4f * R};
+                    const bool file = f["kind"].str() != "folder";
                     Color fill, ink;
-                    draw::kind_colors("folder", &fill, &ink);
+                    draw::kind_colors(file ? f["kind"].str() : "folder", &fill, &ink);
                     ui.list->rounded_rect(ic, 0.5f * R, fill);
-                    draw::icon(ui, c.empty() ? draw::Icon::drive : draw::Icon::folder, ic.inset(ic.w * 0.225f), ink);
+                    draw::icon(ui, c.empty() ? draw::Icon::drive : file ? draw::Icon::file : draw::Icon::folder, ic.inset(ic.w * 0.225f), ink);
                     draw::text_fit(ui, Face::regular, c.empty() ? app.drive_name(fp) : f["name"].str(),
                                    ic.x + ic.w + 1.0f * R, draw::baseline(r.cy(), 1.05f * R), 1.05f * R,
                                    r.w - ic.w - 2.6f * R, style::text);
                 }
-                if (ui.item(id, r, 0, 0.7f * R)) load(app, fp);
+                if (ui.item(id, r, 0, 0.7f * R)) {
+                    if (f["kind"].str() == "folder") {
+                        load(app, fp);
+                    } else {  // an image or package: the update (taken once the sheet is drawn)
+                        take = fp;
+                    }
+                }
                 ry += rh + 0.15f * R;
             }
             ui.end_scroll(ry + off - box.y + 0.3f * R);
@@ -811,6 +823,9 @@ public:
         } else {
             y += 0.6f * R;
         }
+        if (upd)
+            y += draw::paragraph(ui, Face::regular, t("Open the update's folder and choose Use this folder, or choose its image or package."),
+                                 x, y, w, 0.88f * R, 0.88f * 1.45f * R, warn) + 0.4f * R;
         // Where it goes and how much room there is.
         double need = has_entry && entry.has_size() ? entry.size : 0.0;
         for (const auto& e : many) need += std::max(0.0, e.size);
@@ -835,10 +850,18 @@ public:
         if (sheet.button(ui, "pick:cancel", t("Cancel"), draw::Button::normal)) app.close(this);
         sheet.message(ui, msg, err);
         sheet.end(ui);
+        if (!take.empty()) {
+            const std::string chosen = take;
+            auto done = picked;
+            take.clear();
+            app.close(this);
+            if (done) done(chosen);
+        }
     }
     std::vector<Hint> hints(App&) override {
-        const std::string go_label = kind == "pick" ? t("Use this folder") : kind == "copy" ? t("Copy here") : t("Move here");
-        return {{Glyph::cross, t("Open folder")}, {Glyph::circle, t("Cancel")}, {Glyph::square, go_label}};
+        const std::string go_label = kind == "pick" || kind == "update" ? t("Use this folder") : kind == "copy" ? t("Copy here") : t("Move here");
+        // Update mode: ✕ opens a folder or takes an image or package.
+        return {{Glyph::cross, kind == "update" ? t("Choose") : t("Open folder")}, {Glyph::circle, t("Cancel")}, {Glyph::square, go_label}};
     }
     void square(App& app) override { go(app); }
 };
@@ -951,6 +974,9 @@ public:
     bool bc1 = false; // smaller home-screen pictures (opt-in; not for PS4 games)
     // A package keeps an AMPR emulator the game carries (issue #7: left out by default).
     bool keep_ampr = false;
+    // The game's update, merged into it (one game, not several, not a dump; never remembered).
+    std::string update;
+    bool update_shown() const { return !many() && !dump; }
     std::string name;
     int where = 0;  // index into on-choices
     JsonValue plan;
@@ -1139,7 +1165,7 @@ public:
         std::vector<Entry> out;
         for (const auto& e : entries)
             if (format_of(e) != s["to"].str() || s["lz4"].boolean() || s["lz4_unpack"].boolean() || s["zstd"].boolean() ||
-                s["zstd_unpack"].boolean())
+                s["zstd_unpack"].boolean() || s.has("update"))
                 out.push_back(e);
         return out;
     }
@@ -1162,7 +1188,9 @@ public:
         const bool unpack_on = now == "lz4" && p == "none", zunpack_on = now == "zstd" && p == "none";
         const std::string target = to;
         const bool install_on = install && installable(app);
-        const bool del_on = !any_shared() && del && !install_on;
+        // A source an update was merged into is never deleted (the output is a different game version).
+        const bool update_on = update_shown() && !update.empty();
+        const bool del_on = !any_shared() && del && !install_on && !update_on;
         const bool hide_hidden = e.kind == "fpkg" || is_hidden_name(e.name) || del_on || target == "fpkg" || e.shared;
         static const int levels[] = {1, 6, 9};
         static const int lz4_levels[] = {1, 9, 12};
@@ -1223,6 +1251,7 @@ public:
         s.set("hide_source", !hide_hidden && hide && !del_on);
         if (bc1 && !any_ps4(app)) s.set("bc1_pictures", true);
         if (target == "fpkg" && keep_ampr) s.set("keep_ampr_emu", true);
+        if (update_on) s.set("update", update);
         if (key_out) *key_out = s.dump();
         return s;
     }
@@ -1353,6 +1382,36 @@ public:
         } else {
             submit();
         }
+    }
+
+    // The game's update: none, or a dump folder, image or package chosen in the picker.
+    void pick_update(App& app) {
+        const int k = key;
+        auto set = [this, &app, k](const std::string& v) {
+            if (!app.overlay_alive(k)) return;
+            update = v;
+        };
+        std::vector<Choice> items;
+        Choice none;
+        none.label = t("None");
+        none.sub = t("Convert the game as it is");
+        none.selected = update.empty();
+        none.act = [set] { set(""); };
+        items.push_back(none);
+        if (!update.empty()) {
+            Choice now;
+            now.label = base(update);
+            now.sub = app.shown_path(update);
+            now.selected = true;
+            now.act = [] {};
+            items.push_back(now);
+        }
+        Choice more;
+        more.label = t("Choose the update\xE2\x80\xA6");
+        const std::string from = !update.empty() ? dir(update) : dir(entry.path);
+        more.act = [&app, set, from] { app.open_dest(nullptr, "update", from, set); };
+        items.push_back(more);
+        choose(app, t("Game update"), std::move(items));
     }
 
     void pick_dest(App& app) {
@@ -1557,8 +1616,10 @@ public:
 
         // What each step holds; empty ones are left out.
         const bool comp_shown = target == "ffpfsc" || (target == "fpkg" && !any_ps4(app));
-        const bool del_shown = !any_shared() && !dump && !(installable(app) && install);
-        const bool has_options = comp_shown || lz4_on || zstd_on || ampr_shown || keep_ampr_shown || !any_ps4(app); // PS5 games: the pictures switch
+        const bool update_on = update_shown() && !update.empty();
+        const bool del_shown = !any_shared() && !dump && !update_on && !(installable(app) && install);
+        const bool has_options = comp_shown || lz4_on || zstd_on || ampr_shown || keep_ampr_shown || !any_ps4(app) || // PS5 games: the pictures switch
+                                 update_shown();
         const bool has_after = installable(app) || del_shown || !hide_hidden;
         steps_now.clear();
         for (const char* st : kSteps) {
@@ -1689,6 +1750,19 @@ public:
             }
         } else if (cur == "options") {
             y += section(ui, t("Options for {format}", {{"format", format_label(target)}}), x + 0.1f * R, y, 0.2f);
+            // Issue #12: a dumped update merged into the game, one game at the update's version.
+            if (update_shown()) {
+                const JsonValue& ui_info = plan["update_info"];
+                const std::string hint =
+                    update_on && ui_info.is_object()
+                        ? t("Version {version} over the game's {base}",
+                            {{"version", version_text(ui_info["version"].str().empty() ? "?" : ui_info["version"].str())},
+                             {"base", version_text(ui_info["base_version"].str().empty() ? "?" : ui_info["base_version"].str())}})
+                        : t("Merges the game's update (its dump folder, image or package) into it: one game at the update's version. Experimental.");
+                bool pressed = false;
+                y += link_row(ui, "cv:update", x, y, w, t("Game update"), hint, update_on ? base(update) : t("None"), &pressed);
+                if (pressed) pick_update(app);
+            }
             if (target == "ffpfsc")
                 y += choice_row(ui, "cv:level", x, y, w, t("Compression"), t("Level 9 matches PS5PKGTool byte for byte"),
                                 {t("1 \xC2\xB7 fastest"), t("6 \xC2\xB7 balanced"), t("9 \xC2\xB7 smallest")}, &level);
@@ -1806,6 +1880,10 @@ public:
             float ly = y + section(ui, t("Review"), x + 0.1f * R, y, 0.2f);
             std::vector<std::string> opt;
             static const int levels[] = {1, 6, 9}, lz4_levels[] = {1, 9, 12}, zstd_levels[] = {1, 5, 19};
+            if (update_on) {
+                const std::string v = plan["update_info"]["version"].str();
+                opt.push_back(v.empty() ? t("Update merged") : t("Update {version} merged", {{"version", version_text(v)}}));
+            }
             if (target == "ffpfsc") opt.push_back(t("zlib level {n}", {{"n", std::to_string(levels[std::clamp(level, 0, 2)])}}));
             if (target == "fpkg" && !any_ps4(app)) opt.push_back(pkg_comp == 1 ? t("Kraken") : t("Stored"));
             if (packs_now == "lz4")

@@ -31,7 +31,7 @@ ShadowMount+ 运行；需要 AMPR 模拟器的游戏在添加模拟器后能够�
 ShadowMount+ 的问题，[#97](https://github.com/drakmor/ShadowMountPlus/issues/97)）。
 **尚未验证：** 在主机上使用 NFS、WebDAV、SMB 加密、FTPS 和 HTTPS，
 以及真正的 NAS 设备和 Windows 共享（这些都已在 PC 上对照 Samba、rclone、
-WsgiDAV 和 pyftpdlib 检查过）；Alembic 构建的 PS4 安装包；PS4 更新（补丁包）和 DLC。
+WsgiDAV 和 pyftpdlib 检查过）；Alembic 构建的 PS4 安装包；合并了更新的游戏（PS4 和 PS5）和 DLC。
 LZ4 资源包对部分游戏有效，对另一些无效。
 
 ## 功能
@@ -62,7 +62,7 @@ LZ4 资源包对部分游戏有效，对另一些无效。
   重建出的安装包逐字节相同。密钥来自 LibOrbisPkg（“组件”，在 PC 上则用
   `--ps4-keys FILE`）。AMPR 模拟器和 LZ4 包只用于 PS5 游戏。游戏属于哪台主机
   由其 title ID（`CUSA`、`PPSA`）判断，否则由构建其 `eboot.bin` 的 SDK 判断（自制程序）；
-  `alembic game-info` 会显示两者。尚不支持：更新和 DLC，以及用非全零密码制作的安装包。
+  `alembic game-info` 会显示两者。尚不支持：DLC、写出更新安装包（改为把更新合并进游戏），以及用非全零密码制作的安装包。
 - **流式处理：** 每个输入都作为文件树读取并直接写入输出，不生成临时副本，
   因此 100 GB 的安装包只需要结果所占的空间。
 - **与参考工具逐字节相同：** exFAT、FFPKG 和 FFPFSC 与
@@ -165,6 +165,12 @@ LZ4 资源包对部分游戏有效，对另一些无效。
 - **更小的主屏幕图片**（实验性，默认关闭）：转换的“选项”可以从 PNG 将游戏的
   `sce_sys/pic0-2.dds` 重新编码为 BC1，每个游戏约少 12 MB，清晰度略有下降（CLI：`--bc1-pictures`）。
   在一台主机上显示正常；欢迎在 issue #1 中告诉我们你的主机上的情况。
+- **游戏更新**（实验性）：转换的“选项”可以把游戏的更新（其转储文件夹、镜像或安装包）合并进游戏：
+  得到一个更新版本的游戏，与主机上一样以更新的文件为准（CLI：`--update PATH`）。更新必须与游戏的 title ID 相同；
+  较旧的更新只会给出警告。对于 PS4 游戏，更新中的 `sce_sys/app`、`sce_sys/changeinfo`、`sce_discmap*.plt`
+  以及转储工具的 `decrypted/` 会被略去，`param.sfo` 使用游戏自己的并写入更新的 `APP_VER`；
+  更新中不是普通 TRP（已加密）的奖杯文件会改用游戏自己的（issue #13），PS4 安装包会拒绝这样的文件。
+  尚未在主机上试过：欢迎在 issue #12 中告诉我们结果。
 - **重命名**（从 0.4.1 起）：重命名游戏时，除了当前名称，还会提供由标题、
   title ID、版本和格式组成的名称（`Title [ABCD12345].ffpfsc`，……）；选中的名称仍可编辑。
   这些格式可以在**设置 → 命名格式**中自行修改：字段有 `{title}` `{titleid}`
@@ -389,6 +395,7 @@ alembic convert ps4game.exfat game.pkg --ps4-keys Keys.cs   # a PS4 game back to
 alembic convert game.exfat game/ --to folder      # unpack to a folder
 alembic convert game/ game.exfat --lz4 --lz4-runtime libSceAmpr.sprx
 alembic convert game/ game.exfat --zstd --zstd-runtime libSceAmpr.sprx   # ampr-emu-ng's
+alembic convert game/ game.ffpkg --update patch/   # the game with its update merged in
 alembic ls game.ffpkg                             # list the files of any input
 alembic same game.pkg game.ffpfsc                 # compare two inputs file by file
 alembic game-info game.exfat                      # title ID, SDK and PS4 or PS5

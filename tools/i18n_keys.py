@@ -39,7 +39,7 @@ ENGINE = [
     # how a conversion was done
     "LZ4-packed and {rest}", "LZ4-unpacked and {rest}", "zstd-packed and {rest}", "zstd-unpacked and {rest}", "added the AMPR emulator and {rest}", "left out the AMPR emulator and {rest}",
     "fake-signed the executables and {rest}", "Checking executables",
-    "made the home-screen pictures BC1 and {rest}", "Re-encoding pictures",
+    "made the home-screen pictures BC1 and {rest}", "Re-encoding pictures", "merged the update and {rest}",
     "added the AMPR emulator to the game folder", "added the AMPR emulator as a ShadowMount+ backport",
     "replaced the AMPR emulator in the game folder", "replaced the AMPR emulator through a ShadowMount+ backport",
     "nothing to do: the emulator is already in place",

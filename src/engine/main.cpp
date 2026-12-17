@@ -2664,7 +2664,7 @@ private:
             if (!path_allowed(path, config_.available_roots())) return make_error(Errc::invalid_argument, "outside the allowed folders: " + path);
             return peer_fs::name_for(id_, path);
         };
-        for (const char* field : {"input", "output", "output_dir"}) {
+        for (const char* field : {"input", "output", "output_dir", "update"}) {
             auto p = there(spec[field].str());
             if (!p.ok()) return error(400, p.error().message);
             if (!spec[field].str().empty()) spec.set(field, *p);
@@ -2680,6 +2680,11 @@ private:
             if (auto p = discovery_->find(id); p && update::compare_versions(p->who.version, "0.4.2") <= 0)
                 return error(409, "Alembic " + p->who.version + " on " + p->who.name +
                                       " cannot make zstd packs: update it, or convert on this engine");
+        // Engines up to 0.8.4 ignore update and would convert the game without it.
+        if (!spec["update"].str().empty())
+            if (auto p = discovery_->find(id); p && update::compare_versions(p->who.version, "0.8.4") <= 0)
+                return error(409, "Alembic " + p->who.version + " on " + p->who.name +
+                                      " cannot merge an update: update it, or convert on this engine");
         auto reply = peer_fs::request(*discovery_, *pairing_, id, "POST", "/api/peer/jobs", {}, spec.dump(), 60000, 1u << 20);
         if (!reply.ok()) return error(502, reply.error().message);
         auto v = parse_json(*reply);
@@ -2982,6 +2987,32 @@ private:
             log_line("job " + std::to_string(job->id) + " (" + job->spec.kind + ") queued by " + r.peer);
             return json(201, job->to_json());
         }
+        // The game's update, merged in: checked against the game by their
+        // metadata (cached), so the page says at once when it is not its update.
+        JsonValue update_info;
+        std::string update_warning;
+        if (!spec->update.empty()) {
+            spec->update = strip_slashes(spec->update);
+            if (spec->update == spec->input) return error(400, "the update must differ from the game");
+            if (!path_allowed(spec->update, config_.available_roots())) return error(403, "the update is outside the allowed folders");
+            if (!path_exists(spec->update)) return error(400, "the update does not exist: " + spec->update);
+            auto um = meta_.meta(spec->update);
+            if (!um.ok() || um->title_id.empty()) return error(400, "the update holds no game (no sce_sys/param.json or param.sfo)");
+            auto gm = meta_.meta(spec->input);
+            if (gm.ok() && !gm->platform.empty() && !um->platform.empty() && gm->platform != um->platform)
+                return error(400, um->platform == "ps4" ? "the update is for the PS4 and the game for the PS5"
+                                                        : "the update is for the PS5 and the game for the PS4");
+            if (gm.ok() && !gm->title_id.empty() && gm->title_id != um->title_id)
+                return error(400, "the update is for " + um->title_id + ", not for " + gm->title_id);
+            update_info = JsonValue::object();
+            update_info.set("title_id", um->title_id);
+            update_info.set("version", um->version);
+            update_info.set("base_version", gm.ok() ? gm->version : std::string());
+            if (gm.ok() && !gm->version.empty() && um->version.size() == gm->version.size() && um->version <= gm->version)
+                update_warning = um->version == gm->version
+                                     ? "the update has the game's own version (" + gm->version + "): is it the update?"
+                                     : "the update (" + um->version + ") is older than the game (" + gm->version + ")";
+        }
         auto target = resolve_target(*spec);
         if (!target.ok()) return error(400, target.error().message);
         auto output = resolve_output(*spec);
@@ -3029,7 +3060,9 @@ private:
             }
             JsonValue warnings = JsonValue::array();
             if (std::string w = mount_name_warning(*output); !w.empty()) warnings.push(w);
+            if (!update_warning.empty()) warnings.push(update_warning);
             v.set("warnings", std::move(warnings));
+            if (!spec->update.empty()) v.set("update_info", std::move(update_info));
             return json(200, v);
         }
         if (!needs.items().empty() && !dump) { // a dump downloads them when it starts

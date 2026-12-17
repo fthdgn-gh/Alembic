@@ -89,6 +89,7 @@ JsonValue JobSpec::to_json() const {
     if (!emulator.empty()) j.set("emulator", emulator);
     if (bc1_pictures) j.set("bc1_pictures", true);
     if (keep_ampr_emu) j.set("keep_ampr_emu", true);
+    if (!update.empty()) j.set("update", update);
     if (!game.empty()) j.set("game", game);
     if (decrypt_self) j.set("decrypt_self", true);
     if (decrypt_self_plain) j.set("decrypt_self_plain", true);
@@ -146,6 +147,7 @@ Result<JobSpec> JobSpec::from_json(const JsonValue& j) {
     s.emulator = j["emulator"].str();
     s.bc1_pictures = j["bc1_pictures"].boolean();
     s.keep_ampr_emu = j["keep_ampr_emu"].boolean();
+    s.update = j["update"].str();
     s.decrypt_self = j["decrypt_self"].boolean();
     s.decrypt_self_plain = j["decrypt_self_plain"].boolean();
     s.game = j["game"].str();
@@ -163,6 +165,13 @@ Result<JobSpec> JobSpec::from_json(const JsonValue& j) {
         return make_error(Errc::invalid_argument, "ampr_emu must be auto, always, off or replace");
     s.delete_source = j["delete_source"].boolean();
     s.verify = j["verify"].boolean(true);
+    if (!s.update.empty()) {
+        if (s.kind != "convert") return make_error(Errc::invalid_argument, "update is only for convert jobs");
+        if (!s.game.empty())
+            return make_error(Errc::invalid_argument, "a dump reads the game with its installed update already");
+        if (s.delete_source)
+            return make_error(Errc::invalid_argument, "the source is not deleted when an update is merged into it");
+    }
     s.hide_source = j["hide_source"].boolean();
     s.origin = j["origin"].str();
     s.token = j["token"].str();

@@ -189,5 +189,17 @@
  "another engine cannot dump this console's games",
  "no game {id} on this console",
  "no game is running any more",
- "the ShadowMount+ backport was not removed: {reason}"
+ "the ShadowMount+ backport was not removed: {reason}",
+ "the update is for {update}, not for {game}",
+ "the update is for the PS4 and the game for the PS5",
+ "the update is for the PS5 and the game for the PS4",
+ "the update does not exist: {path}",
+ "the update holds no game (no sce_sys/param.json or param.sfo)",
+ "the update ({update}) is older than the game ({game})",
+ "the update has the game's own version ({version}): is it the update?",
+ "Alembic {version} on {engine} cannot merge an update: update it, or convert on this engine",
+ "the update is outside the allowed folders",
+ "the update must differ from the game",
+ "the update's sce_sys/trophy/{name} is not a plain trophy file (encrypted?) and the game has no plain one to keep: the console will refuse to start the game",
+ "{path} is not a plain trophy file (no TRP signature; encrypted?): the console would refuse to start the game. Use the base game's copy"
 ]

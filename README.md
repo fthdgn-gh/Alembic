@@ -36,7 +36,7 @@ ShadowMount+ issue, [#97](https://github.com/drakmor/ShadowMountPlus/issues/97))
 **Not yet:** NFS, WebDAV, SMB encryption, FTPS and HTTPS from a console,
 and real NAS boxes and Windows shares (all of them were checked on a PC
 against Samba, rclone, WsgiDAV and pyftpdlib); a PS4
-package Alembic built; PS4 updates (patch packages) and DLC. LZ4 asset packs work for some games and not for
+package Alembic built; a game merged with its update (PS4 or PS5), and DLC. LZ4 asset packs work for some games and not for
 others.
 
 ## What it does
@@ -71,8 +71,9 @@ and the app mark each game with a **PS5** (white) or **PS4** (black) pill.
   `--ps4-keys FILE` on a PC). The AMPR emulator and LZ4 packs are for PS5
   games only. Which console a game is for comes from its title ID (`CUSA`,
   `PPSA`), else from the SDK its `eboot.bin` was built with (homebrew);
-  `alembic game-info` shows both. Not yet: updates and DLC, and packages
-  made with a passcode other than all zeros.
+  `alembic game-info` shows both. Not yet: DLC, writing update packages
+  (an update is merged into the game instead), and packages made with a
+  passcode other than all zeros.
 - **Streams:** every input is read as a file tree and written straight to
   the output, with no temporary copies, so a 100 GB package needs only the
   space of the result.
@@ -204,6 +205,16 @@ Also on the page:
   PNGs, about 12 MB less per game and a little less sharp (CLI:
   `--bc1-pictures`). One console showed them fine; tell us how yours does
   in issue #1.
+- **Game updates** (experimental): Convert's Options can merge a game's update
+  (its dump folder, image or package) into the game: one game at the update's
+  version, the update's files winning as on the console (CLI:
+  `--update PATH`). The update must have the game's title ID; an older one only warns.
+  For a PS4 game, the update's `sce_sys/app`, `sce_sys/changeinfo`,
+  `sce_discmap*.plt` and a dumper's `decrypted/` are left out, `param.sfo` is
+  the game's with the update's `APP_VER`, and an update's trophy file that is
+  not a plain TRP (encrypted) gives way to the game's own (issue #13); a PS4
+  package refuses one. Not yet tried on a console: tell us how it goes in
+  issue #12.
 - **Rename** (from 0.4.1): renaming a game offers names made from its title,
   title ID, version and format (`Title [ABCD12345].ffpfsc`, …) next to the
   current one; the one picked can still be edited. The formats are yours to
@@ -487,6 +498,7 @@ alembic convert ps4game.exfat game.pkg --ps4-keys Keys.cs   # a PS4 game back to
 alembic convert game.exfat game/ --to folder      # unpack to a folder
 alembic convert game/ game.exfat --lz4 --lz4-runtime libSceAmpr.sprx
 alembic convert game/ game.exfat --zstd --zstd-runtime libSceAmpr.sprx   # ampr-emu-ng's
+alembic convert game/ game.ffpkg --update patch/   # the game with its update merged in
 alembic ls game.ffpkg                             # list the files of any input
 alembic same game.pkg game.ffpfsc                 # compare two inputs file by file
 alembic game-info game.exfat                      # title ID, SDK and PS4 or PS5

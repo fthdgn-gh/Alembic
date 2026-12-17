@@ -120,6 +120,9 @@ export function JobCard(props: { j: Job }) {
         : cpText(j) && isActive(j) ? <div class="pbar" style="opacity:.5"><div style={"width:" + cpPct(j) + "%"} /></div> : null}
       {showSteps ? <Steps j={j} pct={pct} /> : null}
       <div class="line"><span>{detail}</span><span>{tags.map((x) => <span class="tag">{x}</span>)}</span></div>
+      {s.update ? <div class="line">{r.update ? t("Update merged: {from} → {to}", { from: versionText(r.update.base_version || "?"), to: versionText(r.update.update_version || "?") })
+        : t("Update: {name}", { name: base(s.update) })}</div> : null}
+      {r.update && r.update.kept_base && r.update.kept_base.length ? <div class="note">{t("Kept the game's {list}: the update's are not plain trophy files", { list: r.update.kept_base.map(base).join(", ") })}</div> : null}
       {r.ampr_emulator ? <div class="line">{t("AMPR emulator added: {path}", { path: shownPath(r.ampr_emulator) })}</div> : null}
       {r.ampr_removed && r.ampr_removed.length ? <div class="line">{t("AMPR emulator left out: {list}", { list: r.ampr_removed.join(", ") })}</div> : null}
       {r.backports_removed && r.backports_removed.length ? <div class="line">{t("ShadowMount+ backport removed: {list}", { list: r.backports_removed.map((p) => shownPath(p)).join(", ") })}</div> : null}

@@ -174,6 +174,7 @@ Result<std::string> resolve_output(const JobSpec& spec) {
         if (spec.lz4) name += "-lz4";
         if (spec.zstd) name += "-zstd";
         if ((spec.lz4_unpack || spec.zstd_unpack) && !clean_pkg) name += "-unpacked"; // a clean package is just the game
+        if (!spec.update.empty()) name += "-updated"; // the game with its update merged in
         // Default names stay mountable by ShadowMount+.
         if (std::size_t limit = mount_name_limit(extension_for(to))) name = shorten_name(name, limit);
         out = (dir == "/" ? "" : dir) + "/" + name + extension_for(to);
@@ -287,6 +288,13 @@ std::string fingerprint(const JobSpec& spec, const std::string& output, const En
     v.set("passcode", spec.passcode);
     v.set("ampr_emu", spec.ampr_emu);
     if (spec.bc1_pictures) v.set("bc1_pictures", true); // older checkpoints had none
+    if (!spec.update.empty()) { // the update merged in: the same one, unchanged
+        const std::string update = strip_slashes(spec.update);
+        PathStat us = stat_path(update);
+        v.set("update", update);
+        v.set("update_size", static_cast<std::int64_t>(us.size));
+        v.set("update_mtime", us.mtime);
+    }
     // Packages leave the AMPR emulator out (issue #7): a package checkpoint
     // from before may hold it, so that one starts over.
     if (auto t = target_format(spec); t.ok() && *t == convert::Format::fpkg && !spec.keep_ampr_emu && !spec.lz4)
@@ -509,6 +517,8 @@ Result<JsonValue> run_conversion(const JobSpec& spec, const EngineConfig& config
     ALEMBIC_ASSIGN(std::string output, resolve_output(spec));
     if (!input_allowed(strip_slashes(spec.input), config.available_roots()) || !output_allowed(strip_slashes(output), config.available_roots()))
         return make_error(Errc::invalid_argument, "the input and output must be inside the allowed folders");
+    if (!spec.update.empty() && !input_allowed(strip_slashes(spec.update), config.available_roots()))
+        return make_error(Errc::invalid_argument, "the update must be inside the allowed folders");
 
     convert::Options options;
     options.rebuild = spec.rebuild;
@@ -521,6 +531,7 @@ Result<JsonValue> run_conversion(const JobSpec& spec, const EngineConfig& config
     options.zstd_unpack = spec.zstd_unpack;
     options.bc1_pictures = spec.bc1_pictures;
     options.keep_ampr_emulator = spec.keep_ampr_emu;
+    if (!spec.update.empty()) options.update = strip_slashes(spec.update);
     // A running game's tree: the system unmounts it as soon as the game
     // closes, and a file still open in it then restarts the console (the
     // shell aborts on the failed unmount). So files are opened per read, and
@@ -743,6 +754,18 @@ Result<JsonValue> run_conversion(const JobSpec& spec, const EngineConfig& config
         JsonValue paths = JsonValue::array();
         for (const std::string& p : report.sce_sys_added) paths.push(p);
         r.set("sce_sys_added", std::move(paths));
+    }
+    if (report.update) {
+        JsonValue u = JsonValue::object(), left = JsonValue::array(), kept = JsonValue::array();
+        u.set("base_version", report.update->base_version);
+        u.set("update_version", report.update->update_version);
+        u.set("replaced", report.update->replaced);
+        u.set("added", report.update->added);
+        for (const std::string& p : report.update->left_out) left.push(p);
+        for (const std::string& p : report.update->kept_base) kept.push(p);
+        u.set("left_out", std::move(left));
+        u.set("kept_base", std::move(kept));
+        r.set("update", std::move(u));
     }
     if (!report.title_id.empty()) r.set("title_id", report.title_id);
     if (!report.warnings.empty()) {

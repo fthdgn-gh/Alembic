@@ -78,6 +78,11 @@ struct JobSpec {
     // (and its packs) as they are. By default (issue #7) they are left out:
     // installed, the game has the console's own APR.
     bool keep_ampr_emu = false;
+    // Convert: the game's update (a dump folder, image or package of it),
+    // merged into the game on the way (game_update.hpp): the output is the
+    // game at the update's version. Not for dumps (a running game's tree is
+    // already the console's union with its update), nor with delete_source.
+    std::string update;
     // (game: "next" waits for whichever game starts first, then becomes
     // that game's title ID.)
     // Turn a running game's encrypted executables into plain ELFs on the way

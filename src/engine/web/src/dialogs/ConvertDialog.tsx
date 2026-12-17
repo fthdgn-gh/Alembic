@@ -171,6 +171,8 @@ function Convert(props: { entries: Entry[]; ctl: Control; dump?: DumpGame }) {
   const [hideWant, setHide] = useState(!!store.get("hideSource"));
   const [name, setName] = useState("");
   const [over, setOver] = useState(false);
+  // The game's update, merged into it (one game, not several; never remembered).
+  const [upd, setUpd] = useState("");
   // Which engine does the work (Settings > Other engines); the source and the output can be on any.
   // Only engines that answer right now: an offline one can't take the job.
   const paired = ((peers.value && peers.value.engines) || []).filter((e) => e.paired && e.reachable);
@@ -205,11 +207,15 @@ function Convert(props: { entries: Entry[]; ctl: Control; dump?: DumpGame }) {
   const packsChange = lz4 || zstd || unpack || zunpack;
   // A PS5 package can go straight to the console's installer (then it is deleted).
   const installable = target === "fpkg" && !!info.value && info.value.platform === "ps5" && !anyPs4 && !dump;
-  const del = !anyShared && !dump && delWant && !(installable && installWant);
+  // An update merges into one game picked in Files (a dump's tree has its update already).
+  const updShown = !many && !dump;
+  const update = updShown ? upd : "";
+  // A source an update was merged into is never deleted (the output is a different game version).
+  const del = !anyShared && !dump && !update && delWant && !(installable && installWant);
   // The source's own format is no conversion, except when its packs change.
   // Several games: a game already in the target format is left out.
   const formats = entries.map(formatOf), oneFormat = formats.every((f) => f === formats[0]) ? formats[0] : null;
-  const work = entries.filter((e) => formatOf(e) !== target || packsChange);
+  const work = entries.filter((e) => formatOf(e) !== target || packsChange || !!update);
   const skipped = entries.filter((e) => work.indexOf(e) < 0);
   const hideHiddenFor = (e: Entry) => e.kind === "fpkg" || isHiddenName(e.name) || del || target === "fpkg" || !!e.shared || !!dump;
   const hideHidden = entries.every(hideHiddenFor);
@@ -227,6 +233,7 @@ function Convert(props: { entries: Entry[]; ctl: Control; dump?: DumpGame }) {
     ...(zstd || zunpack ? { zstd, zstd_level: zstdLevel, zstd_unpack: zunpack } : {}), verify, overwrite: over,
     ampr_emu: ampr ? "auto" : "off", hide_source: !hideHiddenFor(e) && hideWant && !del,
     ...(bc1 ? { bc1_pictures: true } : {}), ...(target === "fpkg" && keepAmpr ? { keep_ampr_emu: true } : {}),
+    ...(update ? { update } : {}),
   });
   const specs = work.map(specFor);
   // Plans are kept by the source's path (a dump's stands-in path).
@@ -309,6 +316,17 @@ function Convert(props: { entries: Entry[]; ctl: Control; dump?: DumpGame }) {
     finally { setBusy(false); }
   }
 
+  // The game's update: none, or a dump folder, image or package chosen in the picker.
+  async function pickUpdate() {
+    let v = await choose<string>(t("Game update"), [
+      { label: t("None"), sub: t("Convert the game as it is"), value: "", selected: !upd },
+      ...(upd ? [{ label: base(upd), sub: shownPath(upd), value: upd, selected: true }] : []),
+      { label: t("Choose the update…"), value: "__pick" },
+    ]);
+    if (v === "__pick") v = await openDest(null, "update", upd ? dir(upd) : dir(entry.path));
+    if (v != null) setUpd(v);
+  }
+
   async function pickDest() {
     const items: ChoiceItem<string>[] = noBeside ? [] : [{ label: many ? t("Next to each source") : t("Next to the source"), value: "", selected: dest === "" }];
     // This engine's places and recent folders, then each paired engine's under its name.
@@ -369,9 +387,9 @@ function Convert(props: { entries: Entry[]; ctl: Control; dump?: DumpGame }) {
   const backportShown = installable && installWant && (whereHidden || !where) && Object.keys(plans).some((k) => hasBackport(plans[k]));
   const seen = (p?: Plan | null) => !!p && !!p.shadowmount_sees;
   const hideInstShown = installable && installWant && (whereHidden || !where) && Object.keys(plans).some((k) => seen(plans[k]));
-  const delShown = !anyShared && !dump && !(installable && installWant);
+  const delShown = !anyShared && !dump && !update && !(installable && installWant);
   const has: Record<Step, boolean> = {
-    format: true, options: compShown || lz4 || zstd || amprShown || keepAmprShown || !anyPs4, where: true, // PS5 games: the pictures switch
+    format: true, options: compShown || lz4 || zstd || amprShown || keepAmprShown || !anyPs4 || updShown, where: true, // PS5 games: the pictures switch
     after: installShown || delShown || !hideHidden, review: true,
   };
   const steps = (["format", "options", "where", "after", "review"] as Step[]).filter((s) => has[s]);
@@ -387,6 +405,8 @@ function Convert(props: { entries: Entry[]; ctl: Control; dump?: DumpGame }) {
 
   // Review: one line per step, ✕ goes back to it.
   const optionBits: string[] = [];
+  const updInfo = update && plan && plan.update_info ? plan.update_info : null;
+  if (update) optionBits.push(updInfo && updInfo.version ? t("Update {version} merged", { version: versionText(updInfo.version) }) : t("Update merged"));
   if (target === "ffpfsc") optionBits.push(t("zlib level {n}", { n: level }));
   if (target === "fpkg" && !anyPs4) optionBits.push(pkgComp === "kraken" ? t("Kraken") : t("Stored"));
   if (packs === "lz4") optionBits.push(nowPacks === "lz4" ? t("LZ4 packs kept") : t("LZ4 packs, level {n}", { n: lz4Level }));
@@ -476,6 +496,12 @@ function Convert(props: { entries: Entry[]; ctl: Control; dump?: DumpGame }) {
     </>
     : cur === "options" ? <>
       <div class="lbl">{t("Options for {format}", { format: formatLabel(target) })}</div>
+      {/* Issue #12: a dumped update merged into the game, one game at the update's version. */}
+      <button class="frow" hidden={!updShown} data-key="cv:update" onClick={pickUpdate}>
+        <div class="fl"><b>{t("Game update")}</b><small>{updInfo ? t("Version {version} over the game's {base}", { version: versionText(updInfo.version || "?"), base: versionText(updInfo.base_version || "?") })
+          : t("Merges the game's update (its dump folder, image or package) into it: one game at the update's version. Experimental.")}</small></div>
+        <div class="val"><span class="ellip" style="max-width:20rem">{update ? base(update) : t("None")}</span><span class="arr">›</span></div>
+      </button>
       <ChoiceRow label={t("Compression")} hint={t("Level 9 matches PS5PKGTool byte for byte")} hidden={target !== "ffpfsc"} value={level} onChange={setLevel}
         options={[{ value: 1, label: t("1 · fastest") }, { value: 6, label: t("6 · balanced") }, { value: 9, label: t("9 · smallest") }]} />
       {/* PS4 packages are always written stored. */}

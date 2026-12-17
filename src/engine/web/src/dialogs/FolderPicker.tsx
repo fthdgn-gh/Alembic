@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The folder picker: copy and move queue a job; "pick" resolves with a folder.
+// The folder picker: copy and move queue a job; "pick" resolves with a folder;
+// "update" with a game's update: a folder (its dump), or an image or package chosen in the list.
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Entry, Listing } from "../api/types";
 import { api } from "../api/client";
@@ -9,7 +10,7 @@ import { TOP } from "../state/view";
 import { refreshJobs } from "../state/jobs";
 import { bytes, dir, join } from "../lib/format";
 import { t, tMsg, plural, placeLabel } from "../lib/i18n";
-import { ICONS } from "../components/Icons";
+import { ICONS, EntryIco } from "../components/Icons";
 import { SwitchRow } from "../components/Rows";
 import { Sheet, openOverlay, closeOverlay } from "../components/Overlay";
 import { Crumbs } from "../components/Crumbs";
@@ -17,19 +18,22 @@ import { toast } from "../components/Toasts";
 import { focusEl } from "../input/focus";
 import { goBack } from "../input/history";
 
-type Kind = "copy" | "move" | "pick";
+type Kind = "copy" | "move" | "pick" | "update";
+// What an update can be besides a folder: an image or a package.
+const GAME_FILES = ["fpkg", "exfat", "ffpfsc", "ffpkg", "ffpfs"];
 interface Chosen { folder: string; name: string; overwrite: boolean }
 // What the picker's □ and its button do, set by the open picker.
 interface Control { go: () => void }
 
 export function openDest(entry: Entry | null, kind: "copy" | "move", start?: string): Promise<string | null>;
-export function openDest(entry: Entry | null, kind: "pick", start?: string): Promise<string | null>;
+export function openDest(entry: Entry | null, kind: "pick" | "update", start?: string): Promise<string | null>;
 export async function openDest(entry: Entry | null, kind: Kind, start?: string): Promise<string | null> {
-  const pick = kind === "pick";
+  const pick = kind === "pick" || kind === "update";
   const ctl: Control = { go: () => {} };
   const goLabel = pick ? t("Use this folder") : kind === "copy" ? t("Copy here") : t("Move here");
+  // Update mode: ✕ opens a folder or takes an image or package.
   const chosen = await openOverlay<Chosen>(() => <Picker entry={entry} kind={kind} start={start || (entry ? dir(entry.path) : TOP)} ctl={ctl} />,
-    { hints: [["x", t("Open folder")], ["o", t("Cancel"), goBack], ["s", goLabel, () => ctl.go()]], onSquare: () => ctl.go() });
+    { hints: [["x", kind === "update" ? t("Choose") : t("Open folder")], ["o", t("Cancel"), goBack], ["s", goLabel, () => ctl.go()]], onSquare: () => ctl.go() });
   if (!chosen || pick || !entry) return chosen ? chosen.folder : null;
   const n = chosen.name.trim();
   if (!n || n.indexOf("/") >= 0) { toast(t("Enter a plain name"), "bad"); return null; }
@@ -61,7 +65,7 @@ export async function openDestMany(entries: Entry[], kind: "copy" | "move", star
 
 function Picker(props: { entry: Entry | null; many?: Entry[]; kind: Kind; start: string; ctl: Control }) {
   const { entry, kind, many } = props;
-  const pick = kind === "pick";
+  const pick = kind === "pick" || kind === "update", upd = kind === "update";
   const [data, setData] = useState<Listing | null>(null);
   const [msg, setMsg] = useState<{ text: string; err: boolean }>({ text: "", err: false });
   const [name, setName] = useState(entry ? entry.name : "");
@@ -95,13 +99,13 @@ function Picker(props: { entry: Entry | null; many?: Entry[]; kind: Kind; start:
     if (!g) groups.push(g = { who, list: [] });
     g.list.push(l);
   }
-  const folders = data ? data.entries.filter((x) => x.kind === "folder") : [];
+  const folders = data ? data.entries.filter((x) => x.kind === "folder" || (upd && GAME_FILES.indexOf(x.kind) >= 0)) : [];
   const r: any = !cur ? null : rootOf(cur);
   const srv = !r ? serverOf(cur) : null;
   const space = !data ? "" : srv ? onServerText(srv) + "  ·  " + cur
     : r ? t("{size} free on {drive}", { size: bytes(r.free), drive: driveName(r.root) }) + (need ? " · " + t("needs {size}", { size: bytes(need) }) : "") + "  ·  " + shownPath(cur)
     : t("Pick a drive and folder.");
-  const title = pick ? t("Choose a folder") : many ? (kind === "copy" ? plural(many.length, "Copy {n} item", "Copy {n} items") : plural(many.length, "Move {n} item", "Move {n} items"))
+  const title = upd ? t("Choose the update") : pick ? t("Choose a folder") : many ? (kind === "copy" ? plural(many.length, "Copy {n} item", "Copy {n} items") : plural(many.length, "Move {n} item", "Move {n} items"))
     : t(kind === "copy" ? "Copy {name}" : "Move {name}", { name: entry ? entry.name : "" });
   return (
     <Sheet title={title} foot={<>
@@ -122,7 +126,13 @@ function Picker(props: { entry: Entry | null; many?: Entry[]; kind: Kind; start:
         {data ? <Crumbs path={cur} onPick={load} style="font-size:1rem;margin-bottom:.5rem" /> : <div class="crumbs" style="font-size:1rem;margin-bottom:.5rem" />}
         <div ref={list} class="picker scroll">
           {data && !folders.length ? <div class="empty" style="padding:1.2rem">{cur === TOP ? t("No drives.") : t("No folders here.")}</div> : null}
-          {folders.map((f) => (
+          {folders.map((f) => f.kind !== "folder" ? (
+            // An image or package (update mode): ✕ takes it.
+            <div class="row" tabIndex={0} onClick={() => closeOverlay({ folder: f.path, name: "", overwrite: false })}>
+              <EntryIco entry={f} />
+              <div class="t ellip">{f.name}</div>
+            </div>
+          ) : (
             <div class="row" tabIndex={0} onClick={() => load(f.path)}>
               <div class="ico folder">{cur === TOP ? ICONS.drive() : ICONS.folder()}</div>
               <div class="t ellip">{cur === TOP ? driveName(f.path) : f.name}</div>
@@ -138,6 +148,7 @@ function Picker(props: { entry: Entry | null; many?: Entry[]; kind: Kind; start:
             <div style="margin-top:.5rem"><SwitchRow label={t("Replace if it already exists")} on={over} onChange={setOver} /></div>
           </div>
         )}
+        {upd ? <div class="note" style="margin-top:.5rem">{t("Open the update's folder and choose Use this folder, or choose its image or package.")}</div> : null}
         <div class="muted" style="font-size:.88rem;margin-top:.6rem">{space}</div>
       </div>
     </Sheet>

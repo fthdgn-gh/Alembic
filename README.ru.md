@@ -42,7 +42,7 @@ Manager); приложение для консоли запускается из
 **Пока нет:** NFS, WebDAV, шифрование SMB, FTPS и HTTPS с консоли, а также
 настоящие NAS и общие папки Windows (всё это проверено на ПК с Samba,
 rclone, WsgiDAV и pyftpdlib); пакет PS4, собранный Alembic;
-обновления PS4 (патч-пакеты) и DLC. Архивы ресурсов LZ4 работают с одними
+игра, объединённая со своим обновлением (PS4 или PS5), и DLC. Архивы ресурсов LZ4 работают с одними
 играми и не работают с другими.
 
 ## Что он умеет
@@ -78,8 +78,9 @@ rclone, WsgiDAV и pyftpdlib); пакет PS4, собранный Alembic;
   `--ps4-keys FILE` на ПК). Эмулятор AMPR и архивы LZ4 — только для игр
   PS5. Для какой консоли игра, определяется по Title ID (`CUSA`, `PPSA`),
   а если его нет — по SDK, которым собран её `eboot.bin` (homebrew);
-  `alembic game-info` показывает и то и другое. Пока нет: обновления и
-  DLC, а также пакеты с паролем, отличным от нулевого.
+  `alembic game-info` показывает и то и другое. Пока нет:
+  DLC, запись пакетов обновлений (вместо этого обновление вливается в
+  игру), а также пакеты с паролем, отличным от нулевого.
 - **Потоковая обработка:** любой вход читается как дерево файлов и пишется
   сразу в результат, без временных копий, так что пакету на 100 ГБ нужно
   место только под результат.
@@ -219,6 +220,16 @@ ELF-загрузчику на порт 9021 (приложение без вст�
   `sce_sys/pic0-2.dds` игры в BC1 из их PNG, примерно на 12 МБ меньше на игру
   и чуть менее чётко (CLI: `--bc1-pictures`). На одной консоли они
   показывались нормально; расскажите, как на вашей, в issue #1.
+- **Обновления игр** (экспериментально): в параметрах преобразования можно
+  влить в игру её обновление (папку дампа, образ или пакет): получается одна
+  игра версии обновления, файлы обновления имеют приоритет, как на консоли
+  (CLI: `--update ПУТЬ`). У обновления должен быть Title ID игры; более старое
+  лишь даёт предупреждение. Для игры PS4 из обновления не берутся
+  `sce_sys/app`, `sce_sys/changeinfo`, `sce_discmap*.plt` и папка `decrypted/`
+  дампера, `param.sfo` берётся из игры с `APP_VER` обновления, а файл трофеев
+  обновления, не являющийся обычным TRP (зашифрованный), заменяется файлом
+  игры (issue #13); пакет PS4 такой файл не принимает. На консоли ещё не
+  проверено: расскажите, как прошло, в issue #12.
 - **Переименование** (с 0.4.1): при переименовании игры рядом с текущим
   именем предлагаются имена из её названия, Title ID, версии и формата
   (`Title [ABCD12345].ffpfsc`, …); выбранное имя можно отредактировать.
@@ -527,6 +538,7 @@ alembic convert ps4game.exfat game.pkg --ps4-keys Keys.cs   # a PS4 game back to
 alembic convert game.exfat game/ --to folder      # unpack to a folder
 alembic convert game/ game.exfat --lz4 --lz4-runtime libSceAmpr.sprx
 alembic convert game/ game.exfat --zstd --zstd-runtime libSceAmpr.sprx   # ampr-emu-ng's
+alembic convert game/ game.ffpkg --update patch/   # the game with its update merged in
 alembic ls game.ffpkg                             # list the files of any input
 alembic same game.pkg game.ffpfsc                 # compare two inputs file by file
 alembic game-info game.exfat                      # title ID, SDK and PS4 or PS5

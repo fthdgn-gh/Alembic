@@ -123,6 +123,24 @@ TEST_CASE(engine_names_outputs_next_to_the_input) {
     CHECK(shorten_name("short", 58) == "short");
     CHECK(mount_name_warning("/data/" + std::string(59, 'a') + ".ffpfsc") != "");
     CHECK(mount_name_warning("/data/" + std::string(58, 'a') + ".ffpfsc") == "");
+    // A game with its update merged in: its own name, so it never replaces the game.
+    JobSpec updated;
+    updated.input = "/data/games/A.exfat";
+    updated.to = "exfat";
+    updated.update = "/data/games/A-patch";
+    CHECK(*resolve_output(updated) == "/data/games/A-updated.exfat");
+    JsonValue up = updated.to_json();
+    auto back = JobSpec::from_json(up);
+    CHECK(back.ok() && back->update == "/data/games/A-patch");
+    up.set("delete_source", true); // the source is never deleted after a merge
+    CHECK(!JobSpec::from_json(up).ok());
+    up.set("delete_source", false);
+    up.set("game", "PPSA01234"); // a dump's tree has its update already
+    CHECK(!JobSpec::from_json(up).ok());
+    up.set("game", "");
+    up.set("kind", "copy");
+    up.set("output", "/data/y");
+    CHECK(!JobSpec::from_json(up).ok());
     JobSpec none;
     none.input = "/data/x.pkg";
     CHECK(!resolve_target(none).ok()); // no output and no target

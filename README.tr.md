@@ -42,7 +42,7 @@ registration failed" gösteriyor: bir ShadowMount+ sorunu,
 **Henüz denenmeyenler:** konsoldan NFS, WebDAV, SMB şifrelemesi, FTPS ve
 HTTPS, ayrıca gerçek NAS cihazları ve Windows paylaşımları (hepsi bir PC'de
 Samba, rclone, WsgiDAV ve pyftpdlib'e karşı denendi); Alembic'in
-oluşturduğu bir PS4 paketi; PS4 güncellemeleri (yama paketleri) ve DLC. LZ4
+oluşturduğu bir PS4 paketi; güncellemesiyle birleştirilmiş bir oyun (PS4 veya PS5) ve DLC. LZ4
 varlık paketleri bazı oyunlarda çalışıyor, bazılarında çalışmıyor.
 
 ## Ne yapar
@@ -80,7 +80,8 @@ işaretler.
   PC'de `--ps4-keys FILE`). AMPR öykünücüsü ve LZ4 paketleri yalnızca PS5 oyunları içindir. Bir
   oyunun hangi konsol için olduğu Title ID'sinden (`CUSA`, `PPSA`), o yoksa
   `eboot.bin` dosyasının derlendiği SDK'dan (homebrew) anlaşılır;
-  `alembic game-info` ikisini de gösterir. Henüz yok: güncellemeler ve DLC,
+  `alembic game-info` ikisini de gösterir. Henüz yok: DLC, güncelleme paketi yazmak (güncelleme bunun yerine
+  oyuna katılır),
   ayrıca sıfırlardan farklı bir parolayla yapılmış paketler.
 - **Akış:** her giriş bir dosya ağacı olarak okunur ve geçici kopya olmadan
   doğrudan çıktıya yazılır; bu yüzden 100 GB'lık bir paket için yalnızca
@@ -220,6 +221,18 @@ Sayfada ayrıca:
   PNG'lerinden BC1 olarak yeniden kodlayabilir; oyun başına yaklaşık 12 MB
   daha az, biraz daha az keskin (CLI: `--bc1-pictures`). Bir konsolda sorunsuz
   göründüler; sizinkinde nasıl olduğunu #1 numaralı issue'da yazın.
+- **Oyun güncellemeleri** (deneysel): Dönüştür'ün Seçenekler adımı bir oyunun
+  güncellemesini (döküm klasörünü, imajını ya da paketini) oyuna katabilir:
+  güncellemenin sürümünde tek bir oyun; konsolda olduğu gibi güncellemenin
+  dosyaları geçerli olur (CLI: `--update YOL`). Güncellemenin Title ID'si
+  oyununkiyle aynı olmalı; daha eski bir güncelleme yalnızca uyarı verir. PS4
+  oyunlarında güncellemenin `sce_sys/app`, `sce_sys/changeinfo` ve
+  `sce_discmap*.plt` dosyaları ile dökümcünün `decrypted/` klasörü dışarıda
+  bırakılır, `param.sfo` oyununkidir ama güncellemenin `APP_VER` değerini
+  alır; güncellemedeki kupa dosyası düz bir TRP değilse (şifreliyse) oyunun
+  kendi dosyası kullanılır (issue #13); bir PS4 paketi böyle bir dosyayı kabul
+  etmez. Henüz bir konsolda denenmedi: nasıl gittiğini #12 numaralı issue'da
+  yazın.
 - **Yeniden adlandır** (0.4.1'den beri): bir oyunu yeniden adlandırırken,
   mevcut adın yanında oyunun başlığından, Title ID'sinden, sürümünden ve
   biçiminden yapılmış adlar önerilir (`Title [ABCD12345].ffpfsc`, …); seçilen
@@ -525,6 +538,7 @@ alembic convert ps4game.exfat game.pkg --ps4-keys Keys.cs   # a PS4 game back to
 alembic convert game.exfat game/ --to folder      # unpack to a folder
 alembic convert game/ game.exfat --lz4 --lz4-runtime libSceAmpr.sprx
 alembic convert game/ game.exfat --zstd --zstd-runtime libSceAmpr.sprx   # ampr-emu-ng's
+alembic convert game/ game.ffpkg --update patch/   # the game with its update merged in
 alembic ls game.ffpkg                             # list the files of any input
 alembic same game.pkg game.ffpfsc                 # compare two inputs file by file
 alembic game-info game.exfat                      # title ID, SDK and PS4 or PS5

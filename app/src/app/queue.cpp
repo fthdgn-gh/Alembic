@@ -201,6 +201,18 @@ float card(Ui& ui, App& app, const JsonValue& j, float x, float y, float w) {
         Color color;
     };
     std::vector<Line> lines;
+    if (!s["update"].str().empty()) {
+        const JsonValue& u = r["update"];
+        auto v = [](const std::string& x) { return version_text(x.empty() ? "?" : x); };
+        lines.push_back({u.is_object() ? t("Update merged: {from} \xE2\x86\x92 {to}", {{"from", v(u["base_version"].str())}, {"to", v(u["update_version"].str())}})
+                                       : t("Update: {name}", {{"name", base(s["update"].str())}}),
+                         muted});
+        if (!u["kept_base"].items().empty()) {
+            std::string list;
+            for (const auto& p : u["kept_base"].items()) list += (list.empty() ? "" : ", ") + base(p.str());
+            lines.push_back({t("Kept the game's {list}: the update's are not plain trophy files", {{"list", list}}), warn});
+        }
+    }
     if (!r["ampr_emulator"].str().empty())
         lines.push_back({t("AMPR emulator added: {path}", {{"path", app.shown_path(r["ampr_emulator"].str())}}), muted});
     if (!r["ampr_removed"].items().empty()) {

@@ -36,7 +36,7 @@ ShadowMount+ 側の問題です: [#97](https://github.com/drakmor/ShadowMountPlu
 **まだのもの:** 本体からの NFS、WebDAV、SMB 暗号化、FTPS、HTTPS、
 実際の NAS 機器と Windows の共有フォルダー（いずれも PC 上で
 Samba、rclone、WsgiDAV、pyftpdlib を相手に確認済み）。Alembic が作った PS4
-パッケージ。PS4 のアップデート（パッチパッケージ）と DLC。LZ4 アセットパックは、動くゲームと
+パッケージ。アップデートを統合したゲーム（PS4 と PS5）と DLC。LZ4 アセットパックは、動くゲームと
 動かないゲームがあります。
 
 ## できること
@@ -71,7 +71,7 @@ PS5 のデバッグ FPKG に、PS4 ゲーム（`sce_sys/param.sfo`）は PS4 の
   PC では `--ps4-keys FILE`）。AMPR エミュレーターと LZ4 パックは PS5
   ゲーム専用です。ゲームがどちらの本体向けかはタイトル ID（`CUSA`、
   `PPSA`）から、なければ `eboot.bin` をビルドした SDK から判断します（homebrew の場合）。
-  `alembic game-info` で両方を確認できます。まだのもの: アップデートと DLC、および
+  `alembic game-info` で両方を確認できます。まだのもの: DLC、アップデートパッケージの作成（代わりにアップデートをゲームに統合します）、および
   オールゼロ以外のパスコードで作ったパッケージ。
 - **ストリーミング:** どの入力もファイルツリーとして読み込み、そのまま出力に
   書き込みます。一時コピーを作らないので、100 GB のパッケージでも必要なのは
@@ -199,6 +199,13 @@ PS5 のデバッグ FPKG に、PS4 ゲーム（`sce_sys/param.sfo`）は PS4 の
   `sce_sys/pic0-2.dds` を PNG から BC1 で再エンコードできます。1 ゲームあたり約 12 MB 小さくなり、
   少しだけ鮮明さが落ちます（CLI: `--bc1-pictures`）。1 台の本体では問題なく表示されました。
   お使いの本体での結果は issue #1 で教えてください。
+- **ゲームのアップデート**（実験的）: 変換のオプションで、ゲームのアップデート（ダンプのフォルダー、イメージ、パッケージ）を
+  ゲームに統合できます。本体と同じくアップデートのファイルが優先され、アップデートのバージョンのゲーム 1 本になります
+  （CLI: `--update PATH`）。アップデートはゲームと同じタイトルIDである必要があり、古いものは警告だけです。
+  PS4 のゲームでは、アップデートの `sce_sys/app`、`sce_sys/changeinfo`、`sce_discmap*.plt` とダンプツールの
+  `decrypted/` は除かれ、`param.sfo` はゲームのものにアップデートの `APP_VER` を入れたものになります。
+  アップデートのトロフィーファイルが通常の TRP でない（暗号化されている）ときはゲームのものが使われ（issue #13）、
+  PS4 パッケージはそのようなファイルを受け付けません。まだ本体では試していません。結果は issue #12 で教えてください。
 - **名前を変更**（0.4.1 から）: ゲームの名前を変更するとき、現在の名前と並べて、
   タイトル、タイトルID、バージョン、形式から作った名前（`Title [ABCD12345].ffpfsc` など）を
   提案します。選んだ名前はさらに編集できます。形式は **設定 → 名前の形式** で
@@ -475,6 +482,7 @@ alembic convert ps4game.exfat game.pkg --ps4-keys Keys.cs   # a PS4 game back to
 alembic convert game.exfat game/ --to folder      # unpack to a folder
 alembic convert game/ game.exfat --lz4 --lz4-runtime libSceAmpr.sprx
 alembic convert game/ game.exfat --zstd --zstd-runtime libSceAmpr.sprx   # ampr-emu-ng's
+alembic convert game/ game.ffpkg --update patch/   # the game with its update merged in
 alembic ls game.ffpkg                             # list the files of any input
 alembic same game.pkg game.ffpfsc                 # compare two inputs file by file
 alembic game-info game.exfat                      # title ID, SDK and PS4 or PS5

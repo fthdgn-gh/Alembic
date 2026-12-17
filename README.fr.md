@@ -41,8 +41,8 @@ ShadowMount+ 1.7beta8 (il affiche « Trophy registration failed » pour eux : un
 problème de ShadowMount+, [#97](https://github.com/drakmor/ShadowMountPlus/issues/97)).
 **Pas encore :** NFS, WebDAV, le chiffrement SMB, FTPS et HTTPS depuis une
 console, ainsi que de vrais boîtiers NAS et des partages Windows (tous ont été
-vérifiés sur un PC face à Samba, rclone, WsgiDAV et pyftpdlib) ; un paquet PS4 créé par Alembic ; les mises à jour PS4 (paquets
-de patch) et les DLC. Les paquets de ressources LZ4 fonctionnent pour certains
+vérifiés sur un PC face à Samba, rclone, WsgiDAV et pyftpdlib) ; un paquet PS4 créé par Alembic ; un jeu fusionné avec sa mise à jour (PS4 ou PS5)
+et les DLC. Les paquets de ressources LZ4 fonctionnent pour certains
 jeux et pas pour d'autres.
 
 ## Ce qu'il fait
@@ -80,7 +80,8 @@ ou **PS4** (noire).
   les paquets LZ4 ne concernent que les jeux PS5. La console à laquelle un jeu
   est destiné se déduit de son ID de titre (`CUSA`, `PPSA`), sinon du SDK avec
   lequel son `eboot.bin` a été compilé (homebrew) ; `alembic game-info` affiche
-  les deux. Pas encore : les mises à jour et les DLC, ni les paquets faits avec
+  les deux. Pas encore : les DLC, l'écriture de paquets
+  de mise à jour (la mise à jour est fusionnée avec le jeu à la place), ni les paquets faits avec
   un autre code d'accès que tout à zéro.
 - **Flux :** chaque entrée est lue comme une arborescence de fichiers et écrite
   directement vers la sortie, sans copie temporaire : un paquet de 100 Go ne
@@ -230,6 +231,17 @@ Aussi sur la page :
   jeu en BC1 à partir de leurs PNG, environ 12 Mo de moins par jeu et un peu
   moins nettes (CLI : `--bc1-pictures`). Une console les a bien affichées ;
   dites-nous ce qu'il en est sur la vôtre dans l'issue #1.
+- **Mises à jour de jeux** (expérimental) : les Options de Convertir peuvent
+  fusionner la mise à jour d'un jeu (son dossier de dump, son image ou son
+  paquet) avec le jeu : un seul jeu à la version de la mise à jour, dont les
+  fichiers l'emportent comme sur la console (CLI : `--update CHEMIN`). La mise
+  à jour doit avoir l'ID de titre du jeu ; une plus ancienne ne donne qu'un
+  avertissement. Pour un jeu PS4, `sce_sys/app`, `sce_sys/changeinfo`,
+  `sce_discmap*.plt` et le dossier `decrypted/` d'un dumper sont laissés de
+  côté, `param.sfo` est celui du jeu avec l'`APP_VER` de la mise à jour, et un
+  fichier de trophées de la mise à jour qui n'est pas un TRP simple (chiffré)
+  cède la place à celui du jeu (issue #13) ; un paquet PS4 le refuse. Pas
+  encore essayé sur une console : dites-nous ce qu'il en est dans l'issue #12.
 - **Renommer** (depuis 0.4.1) : renommer un jeu propose, à côté du nom actuel,
   des noms construits à partir de son titre, de son ID de titre, de sa version
   et de son format (`Title [ABCD12345].ffpfsc`, …) ; celui qui est choisi reste
@@ -554,6 +566,7 @@ alembic convert ps4game.exfat game.pkg --ps4-keys Keys.cs   # a PS4 game back to
 alembic convert game.exfat game/ --to folder      # unpack to a folder
 alembic convert game/ game.exfat --lz4 --lz4-runtime libSceAmpr.sprx
 alembic convert game/ game.exfat --zstd --zstd-runtime libSceAmpr.sprx   # ampr-emu-ng's
+alembic convert game/ game.ffpkg --update patch/   # the game with its update merged in
 alembic ls game.ffpkg                             # list the files of any input
 alembic same game.pkg game.ffpfsc                 # compare two inputs file by file
 alembic game-info game.exfat                      # title ID, SDK and PS4 or PS5
