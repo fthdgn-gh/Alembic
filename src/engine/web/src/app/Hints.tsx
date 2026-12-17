@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { tab, cwd, focusEntry } from "../state/view";
-import { isConvertible } from "../lib/kinds";
+import { isConvertible, isUpdatePackage } from "../lib/kinds";
 import { IS_PS5 } from "../lib/env";
 import { t } from "../lib/i18n";
 import { Glyph } from "../components/Icons";
@@ -23,7 +23,7 @@ export function Hints() {
     list = [["x", e && isSelected(e) ? t("Untick") : t("Tick")], ["s", t("Actions"), openBulkActions], ["o", t("Done"), goBack]];
   } else if (tab.value === "files") {
     const e = focusEntry.value, c = cwd.value;
-    list = [["x", e ? (e.kind === "folder" ? t("Open") : isConvertible(e) ? t("Convert") : t("Options")) : t("Choose")]];
+    list = [["x", e ? (e.kind === "folder" ? t("Open") : isUpdatePackage(e) ? t("Install") : isConvertible(e) ? t("Convert") : t("Options")) : t("Choose")]];
     if (c) list.push(["o", t("Back"), goBack]);
     if (e && c) list.push(["s", t("Options"), () => openActions(e)]);
     list.push(["lr", t("Sections"), () => cycleTab(1)]);

@@ -1127,5 +1127,9 @@
  "the update is outside the allowed folders": "обновление вне разрешённых папок",
  "the update must differ from the game": "обновление должно отличаться от игры",
  "the update's sce_sys/trophy/{name} is not a plain trophy file (encrypted?) and the game has no plain one to keep: the console will refuse to start the game": "sce_sys/trophy/{name} из обновления — не обычный файл трофеев (зашифрован?), а у игры нет обычного, чтобы оставить его: консоль откажется запускать игру",
- "{path} is not a plain trophy file (no TRP signature; encrypted?): the console would refuse to start the game. Use the base game's copy": "{path} — не обычный файл трофеев (нет подписи TRP; зашифрован?): консоль откажется запускать игру. Возьмите копию из основной игры"
+ "{path} is not a plain trophy file (no TRP signature; encrypted?): the console would refuse to start the game. Use the base game's copy": "{path} — не обычный файл трофеев (нет подписи TRP; зашифрован?): консоль откажется запускать игру. Возьмите копию из основной игры",
+ "UPDATE": "ОБНОВЛЕНИЕ",
+ "An update package is only installed, by an engine on a PS5": "Пакет обновления можно только установить, движком на PS5",
+ "An update package: installed as it is": "Пакет обновления: устанавливается как есть",
+ "an update package: it can be installed as it is, not converted or merged (its files need the game it updates)": "пакет обновления: его можно установить как есть, но не конвертировать и не объединять (его файлам нужна обновляемая игра)"
 }

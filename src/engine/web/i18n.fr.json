@@ -1127,5 +1127,9 @@
  "the update is outside the allowed folders": "la mise à jour est hors des dossiers autorisés",
  "the update must differ from the game": "la mise à jour doit être différente du jeu",
  "the update's sce_sys/trophy/{name} is not a plain trophy file (encrypted?) and the game has no plain one to keep: the console will refuse to start the game": "sce_sys/trophy/{name} de la mise à jour n'est pas un fichier de trophées ordinaire (chiffré ?) et le jeu n'en a pas d'ordinaire à garder : la console refusera de lancer le jeu",
- "{path} is not a plain trophy file (no TRP signature; encrypted?): the console would refuse to start the game. Use the base game's copy": "{path} n'est pas un fichier de trophées ordinaire (pas de signature TRP ; chiffré ?) : la console refuserait de lancer le jeu. Utilisez la copie du jeu de base"
+ "{path} is not a plain trophy file (no TRP signature; encrypted?): the console would refuse to start the game. Use the base game's copy": "{path} n'est pas un fichier de trophées ordinaire (pas de signature TRP ; chiffré ?) : la console refuserait de lancer le jeu. Utilisez la copie du jeu de base",
+ "UPDATE": "MISE À JOUR",
+ "An update package is only installed, by an engine on a PS5": "Un paquet de mise à jour s'installe seulement, par un moteur sur une PS5",
+ "An update package: installed as it is": "Un paquet de mise à jour : installé tel quel",
+ "an update package: it can be installed as it is, not converted or merged (its files need the game it updates)": "un paquet de mise à jour : il s'installe tel quel, sans être converti ni fusionné (ses fichiers ont besoin du jeu qu'il met à jour)"
 }

@@ -536,6 +536,8 @@ void FilesPage::list(Ui& ui, App& app, const Rect& area) {
                 // Asset packs inside: which AMPR emulator the game needs.
                 if (m->packs == "lz4" || m->packs == "zstd")
                     pw += 0.45f * R + draw::fmt_pill(ui, "packs", m->packs == "zstd" ? "ZSTD" : "LZ4", text_x + pw + 0.45f * R, s_cy);
+                // A PS5 update package: installed as it is, never converted.
+                if (m->update) pw += 0.45f * R + draw::fmt_pill(ui, "packs", t("UPDATE"), text_x + pw + 0.45f * R, s_cy);
                 std::vector<std::string> bits;
                 if (!m->title.empty()) bits.push_back(e.name);
                 if (!m->version.empty()) bits.push_back("v" + version_text(m->version));
@@ -606,6 +608,7 @@ std::vector<Hint> FilesPage::hints(App& app) {
         return {{Glyph::cross, e && app.is_selected(e->path) ? t("Untick") : t("Tick")}, {Glyph::square, t("Actions")},
                 {Glyph::circle, t("Done")}};
     list.push_back({Glyph::cross, e ? (e->kind == "folder" && !e->game ? t("Open")
+                                       : app.is_update_package(*e)      ? t("Install")
                                        : is_convertible(*e)             ? t("Convert")
                                                                         : t("Options"))
                                     : t("Choose")});

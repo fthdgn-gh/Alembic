@@ -201,5 +201,6 @@
  "the update is outside the allowed folders",
  "the update must differ from the game",
  "the update's sce_sys/trophy/{name} is not a plain trophy file (encrypted?) and the game has no plain one to keep: the console will refuse to start the game",
- "{path} is not a plain trophy file (no TRP signature; encrypted?): the console would refuse to start the game. Use the base game's copy"
+ "{path} is not a plain trophy file (no TRP signature; encrypted?): the console would refuse to start the game. Use the base game's copy",
+ "an update package: it can be installed as it is, not converted or merged (its files need the game it updates)"
 ]

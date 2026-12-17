@@ -705,6 +705,7 @@ void ImagesPage::build(Ui& ui, App& app, const Rect& area) {
                 pw += draw::fmt_pill(ui, e.game ? "folder" : e.kind, e.game ? t("FOLDER") : kind_label(e.kind), text_x + pw, s_cy);
                 if (m && (m->packs == "lz4" || m->packs == "zstd"))
                     pw += 0.45f * R + draw::fmt_pill(ui, "packs", m->packs == "zstd" ? "ZSTD" : "LZ4", text_x + pw + 0.45f * R, s_cy);
+                if (m && m->update) pw += 0.45f * R + draw::fmt_pill(ui, "packs", t("UPDATE"), text_x + pw + 0.45f * R, s_cy);
                 if (i["hidden"].boolean()) pw += 0.45f * R + draw::fmt_pill(ui, "file", t("HIDDEN"), text_x + pw + 0.45f * R, s_cy);
                 // The file's name first when the title is the game's (what Rename changes).
                 std::string sub = m && !m->title.empty() ? e.name : "";

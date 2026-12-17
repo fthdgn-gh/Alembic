@@ -6201,6 +6201,11 @@ engine, page and app together.
   version and mounts one package (PS5 updates are applied into the
   installed game: no separate update to delete). The game crashed at start
   with a GPF in its own eboot.bin (same rip both launches); a third-party
-  "fix" update, not our doing. Page and app still offer Convert for an
-  update package (refused when it runs): next, mark it an update there and
-  offer Install only.
+  "fix" update, not our doing.
+- **Page and app (owner, for 0.8.5):** an update package (`/api/meta`
+  `update`) carries an UPDATE pill (outlined, as LZ4/ZSTD) in Files,
+  Images and the game sheet, and offers Install only: no Convert in its
+  sheet, its ⋯ menu or a selection's Convert; ✕ says Install. On an engine
+  that is not on a PS5, selecting it says it is only installed there.
+  Pictures: page (Brave, the PS5 path with /api/info's platform faked) and
+  app preview (a PC engine: the pill, the hint, the toast, the menu).

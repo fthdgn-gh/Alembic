@@ -1127,5 +1127,9 @@
  "the update is outside the allowed folders": "アップデートが許可されたフォルダーの外です",
  "the update must differ from the game": "アップデートはゲームと別のものにしてください",
  "the update's sce_sys/trophy/{name} is not a plain trophy file (encrypted?) and the game has no plain one to keep: the console will refuse to start the game": "アップデートの sce_sys/trophy/{name} は通常のトロフィーファイルではなく（暗号化？）、ゲームにも残せる通常のものがありません。本体はゲームを起動しません",
- "{path} is not a plain trophy file (no TRP signature; encrypted?): the console would refuse to start the game. Use the base game's copy": "{path} は通常のトロフィーファイルではありません（TRP シグネチャなし。暗号化？）。本体はゲームを起動しません。基本ゲームのものを使ってください"
+ "{path} is not a plain trophy file (no TRP signature; encrypted?): the console would refuse to start the game. Use the base game's copy": "{path} は通常のトロフィーファイルではありません（TRP シグネチャなし。暗号化？）。本体はゲームを起動しません。基本ゲームのものを使ってください",
+ "UPDATE": "アップデート",
+ "An update package is only installed, by an engine on a PS5": "アップデートパッケージはインストールのみ可能です（PS5 上のエンジンで）",
+ "An update package: installed as it is": "アップデートパッケージ：そのままインストールされます",
+ "an update package: it can be installed as it is, not converted or merged (its files need the game it updates)": "アップデートパッケージです：そのままインストールできますが、変換や統合はできません（そのファイルには更新対象のゲームが必要です）"
 }

@@ -136,6 +136,7 @@ bool tile(Ui& ui, App& app, Id id, const Rect& r, const TileInfo& info) {
                          e.game || e.kind == "folder" ? t("FOLDER") : kind_label(e.kind), art.x + pw, cy);
     if (m && (m->packs == "lz4" || m->packs == "zstd"))
         pw += 0.45f * R + draw::fmt_pill(ui, "packs", m->packs == "zstd" ? "ZSTD" : "LZ4", art.x + pw + 0.45f * R, cy);
+    if (m && m->update) pw += 0.45f * R + draw::fmt_pill(ui, "packs", t("UPDATE"), art.x + pw + 0.45f * R, cy);
     if (info.hidden) pw += 0.45f * R + draw::fmt_pill(ui, "file", t("HIDDEN"), art.x + pw + 0.45f * R, cy);
     if (e.kind != "folder" && pw + 4.0f * R < art.w)
         draw::text_fit(ui, Face::regular, bytes(e.size), art.x + pw + 0.45f * R, draw::baseline(cy, 0.78f * R), 0.78f * R,

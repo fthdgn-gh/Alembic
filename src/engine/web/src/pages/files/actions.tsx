@@ -6,7 +6,7 @@ import { cwd, tab, TOP } from "../../state/view";
 import { info, locations, peerDrives, loadInfo } from "../../state/engine";
 import { shownPath } from "../../state/paths";
 import { refreshJobs } from "../../state/jobs";
-import { isConvertible, isHiddenName, isAlembicTitle } from "../../lib/kinds";
+import { isConvertible, isUpdatePackage, isHiddenName, isAlembicTitle } from "../../lib/kinds";
 import { cachedMeta } from "../../api/meta";
 import { base, bytes, dir, join } from "../../lib/format";
 import { t, tMsg } from "../../lib/i18n";
@@ -36,7 +36,7 @@ export async function openActions(e: Entry, lib?: ImageItem) {
   const conv = isConvertible(e);
   const items: { label: string; sub?: string; danger?: boolean; value: () => void }[] = [];
   if (!lib && e.kind === "folder" && e.path !== cwd.value) items.push({ label: t("Open"), value: () => browse(e.path) });
-  if (conv) items.push({ label: t("Convert…"), sub: t("To FFPFSC, FFPKG, exFAT or a folder"), value: () => openConvert(e) });
+  if (conv && !isUpdatePackage(e)) items.push({ label: t("Convert…"), sub: t("To FFPFSC, FFPKG, exFAT or a folder"), value: () => openConvert(e) });
   items.push(...installChoices(e));
   const amprUpdate = lib && lib.ampr && (lib.ampr.status === "update" || lib.ampr.status === "not_downloaded") ? lib : null;
   if (amprUpdate) items.push({ label: t("Update the AMPR emulator"), sub: t("{old} → the newest build of its kind", { old: amprUpdate.ampr!.emulator ? amprUpdate.ampr!.emulator.name : "" }), value: () => updateAmpr([amprUpdate]) });
@@ -103,8 +103,12 @@ function installChoices(e: Entry): GameAction[] {
 // actions as big tiles side by side (app: GameOverlay, actions.cpp).
 export async function openGame(e: Entry) {
   const items = installChoices(e);
-  if (!items.length) return openConvert(e);
-  items.push({ label: t("Convert…"), sub: t("To FFPFSC, FFPKG, exFAT or a folder"), icon: "convert", value: () => openConvert(e) });
+  const update = isUpdatePackage(e); // Install only
+  if (!items.length) {
+    if (update) { toast(t("An update package is only installed, by an engine on a PS5"), "bad"); return; }
+    return openConvert(e);
+  }
+  if (!update) items.push({ label: t("Convert…"), sub: t("To FFPFSC, FFPKG, exFAT or a folder"), icon: "convert", value: () => openConvert(e) });
   const fn = await openOverlay<() => void>(() => <GameSheet entry={e} items={items} />,
     { hints: [["dpad", t("Move")], ["x", t("Choose")], ["o", t("Cancel"), goBack]] });
   if (fn) fn();
@@ -118,7 +122,7 @@ function GameSheet(props: { entry: Entry; items: GameAction[] }) {
         <EntryIco entry={e} meta={m} />
         <div class="gs-title">
           <b class="ellip">{m && m.title ? m.title : e.name}</b>
-          <div class="muted ellip"><PlatformPill meta={m} /><span class="mono">{m && m.title ? e.name : ""}</span></div>
+          <div class="muted ellip"><PlatformPill meta={m} />{m && m.update ? <span class="fmt packs">{t("UPDATE")}</span> : null}<span class="mono">{m && m.title ? e.name : ""}</span></div>
         </div>
       </div>
       <div class={"gs-acts" + (props.items.length > 2 ? " three" : "")}>

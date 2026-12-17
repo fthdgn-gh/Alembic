@@ -59,6 +59,7 @@ struct Meta {
     std::string platform; // "ps4", "ps5" or "" (engines before 0.3.2 send none)
     std::string packs;    // asset packs: "lz4", "zstd" or "" (engines before 0.4.3 send none)
     bool icon = false;
+    bool update = false;  // a PS5 update package: installed as it is, never converted (0.8.5)
 };
 
 enum class Tab { images, files, queue, deps, settings };
@@ -171,6 +172,11 @@ public:
     // The cached info of a path; asks for it when unknown (two at a time).
     // null while loading or when the path has none.
     const Meta* meta(const std::string& path, std::int64_t mtime, double size);
+    // A PS5 update package (Install only), once its game info has come.
+    bool is_update_package(const Entry& e) {
+        const Meta* m = e.kind == "fpkg" ? meta(e.path, e.mtime, e.size) : nullptr;
+        return m && m->update;
+    }
     // True once the engine said this path has no game info.
     bool meta_none(const std::string& path, std::int64_t mtime, double size) const;
     std::uint32_t icon(const std::string& path, std::int64_t mtime);

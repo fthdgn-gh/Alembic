@@ -1127,5 +1127,9 @@
  "the update is outside the allowed folders": "更新在允许的文件夹之外",
  "the update must differ from the game": "更新必须与游戏不同",
  "the update's sce_sys/trophy/{name} is not a plain trophy file (encrypted?) and the game has no plain one to keep: the console will refuse to start the game": "更新中的 sce_sys/trophy/{name} 不是普通的奖杯文件（已加密？），而游戏中也没有可保留的普通文件：主机将拒绝启动游戏",
- "{path} is not a plain trophy file (no TRP signature; encrypted?): the console would refuse to start the game. Use the base game's copy": "{path} 不是普通的奖杯文件（没有 TRP 签名；已加密？）：主机会拒绝启动游戏。请使用基础游戏中的副本"
+ "{path} is not a plain trophy file (no TRP signature; encrypted?): the console would refuse to start the game. Use the base game's copy": "{path} 不是普通的奖杯文件（没有 TRP 签名；已加密？）：主机会拒绝启动游戏。请使用基础游戏中的副本",
+ "UPDATE": "更新",
+ "An update package is only installed, by an engine on a PS5": "更新包只能安装，且需由 PS5 上的引擎安装",
+ "An update package: installed as it is": "更新包：原样安装",
+ "an update package: it can be installed as it is, not converted or merged (its files need the game it updates)": "这是更新包：可以原样安装，但不能转换或合并（它的文件需要它所更新的游戏）"
 }

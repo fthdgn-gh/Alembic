@@ -72,6 +72,7 @@ function Row(props: { i: ImageItem }) {
           <PlatformPill meta={m} />
           <span class={"fmt " + (i.game ? "folder" : i.kind)}>{i.game ? t("FOLDER") : KIND_LABEL[i.kind] || ""}</span>
           {m && (m.packs === "lz4" || m.packs === "zstd") ? <span class="fmt packs">{m.packs.toUpperCase()}</span> : null}
+          {m && m.update ? <span class="fmt packs">{t("UPDATE")}</span> : null}
           {i.hidden ? <span class="fmt">{t("HIDDEN")}</span> : null}
           {[m && m.title ? i.name : "", ampr || [m && m.version ? "v" + m.version.replace(/^0+(?=\d)/, "") : "", m ? m.title_id : date(i.mtime)].filter(Boolean).join("  ·  ")].filter(Boolean).join("  ·  ")}
         </div>
@@ -98,6 +99,7 @@ function Cell(props: { i: ImageItem }) {
       pills={[<PlatformPill meta={m} />,
         <span class={"fmt " + (i.game ? "folder" : i.kind)}>{i.game ? t("FOLDER") : KIND_LABEL[i.kind] || ""}</span>,
         m && (m.packs === "lz4" || m.packs === "zstd") ? <span class="fmt packs">{m.packs.toUpperCase()}</span> : null,
+        m && m.update ? <span class="fmt packs">{t("UPDATE")}</span> : null,
         i.hidden ? <span class="fmt">{t("HIDDEN")}</span> : null]} />
   );
 }

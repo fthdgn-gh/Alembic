@@ -143,6 +143,7 @@ public:
         if (m) {
             float ppx = draw::platform_pill(ui, m->platform, hx, ic.cy() + 0.85f * R);
             if (ppx) ppx += 0.45f * R;
+            if (m->update) ppx += draw::fmt_pill(ui, "packs", t("UPDATE"), hx + ppx, ic.cy() + 0.85f * R) + 0.45f * R;
             if (titled)
                 draw::text_fit(ui, Face::mono, entry.name, hx + ppx, draw::baseline(ic.cy() + 0.85f * R, 0.85f * R), 0.85f * R,
                                hw - ppx, muted);
@@ -193,16 +194,25 @@ public:
 
 void App::open_game(const Entry& e) {
     std::vector<Choice> items = install_choices(*this, e);
-    if (items.empty()) return open_convert(e);
-    Choice c;
-    c.label = t("Convert\xE2\x80\xA6");
-    c.sub = t("To FFPFSC, FFPKG, exFAT or a folder");
-    c.act = [this, e] { open_convert(e); };
-    items.push_back(std::move(c));
+    const bool update = is_update_package(e); // Install only
+    if (items.empty()) {
+        if (update) {
+            toast(t("An update package is only installed, by an engine on a PS5"), Toast::bad);
+            return;
+        }
+        return open_convert(e);
+    }
+    if (!update) {
+        Choice c;
+        c.label = t("Convert\xE2\x80\xA6");
+        c.sub = t("To FFPFSC, FFPKG, exFAT or a folder");
+        c.act = [this, e] { open_convert(e); };
+        items.push_back(std::move(c));
+    }
     auto o = std::make_unique<GameOverlay>();
     o->entry = e;
     o->icons.assign(items.size(), draw::Icon::install);
-    o->icons.back() = draw::Icon::convert;
+    if (!update) o->icons.back() = draw::Icon::convert;
     o->items = std::move(items);
     open(std::move(o));
 }
@@ -249,7 +259,8 @@ void App::open_actions(const Entry& e, const JsonValue* lib) {
         items.push_back(std::move(c));
     };
     if (!lib && e.kind == "folder" && e.path != cwd) add(t("Open"), "", false, [this, e] { browse(e.path); });
-    if (conv) add(t("Convert\xE2\x80\xA6"), t("To FFPFSC, FFPKG, exFAT or a folder"), false, [this, e] { open_convert(e); });
+    if (conv && !is_update_package(e))
+        add(t("Convert\xE2\x80\xA6"), t("To FFPFSC, FFPKG, exFAT or a folder"), false, [this, e] { open_convert(e); });
     for (Choice& c : install_choices(*this, e)) items.push_back(std::move(c));
     if (lib && ((*lib)["ampr"]["status"].str() == "update" || (*lib)["ampr"]["status"].str() == "not_downloaded")) {
         const JsonValue item = *lib;

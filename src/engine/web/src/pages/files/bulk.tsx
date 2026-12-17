@@ -10,7 +10,7 @@ import { amprUpdatable, updateAmpr } from "../images/ampr";
 import { info, locations, peerDrives, loadInfo } from "../../state/engine";
 import { refreshJobs } from "../../state/jobs";
 import { selectedEntries, selectAll, canSelectAll, clearSelected, stopSelecting } from "../../state/selection";
-import { isConvertible, isHiddenName, isAlembicTitle } from "../../lib/kinds";
+import { isConvertible, isUpdatePackage, isHiddenName, isAlembicTitle } from "../../lib/kinds";
 import { cachedMeta } from "../../api/meta";
 import { bytes, dir } from "../../lib/format";
 import { t, tMsg, plural } from "../../lib/i18n";
@@ -40,7 +40,9 @@ export async function openBulkActions() {
   // Installed with no package file: PS5 games only (a PS4 package is only written as a file).
   const installable = images.filter((e) => (cachedMeta(e) || { platform: "" }).platform !== "ps4");
   const onPs5 = !!info.value && info.value.platform === "ps5";
-  if (games.length) items.push({ label: t("Convert…"), sub: some(games.length, t("To FFPFSC, FFPKG, exFAT or a folder")), value: () => openConvert(games) });
+  // Update packages are only installed.
+  const convertible = games.filter((e) => !isUpdatePackage(e));
+  if (convertible.length) items.push({ label: t("Convert…"), sub: some(convertible.length, t("To FFPFSC, FFPKG, exFAT or a folder")), value: () => openConvert(convertible) });
   if (installable.length && onPs5) items.push({ label: t("Install…"), sub: some(installable.length, t("Installs them as packages, without writing any")), value: () => installGames(installable).then((q) => { if (q) done(); }) });
   // On a PC: built here while a paired console installs them (its own files only).
   const ours = installable.filter((e) => !e.path.startsWith("/peer/"));

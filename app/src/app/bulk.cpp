@@ -469,9 +469,13 @@ void App::open_bulk_actions() {
         if (lib) refresh_images();
         else refresh_listing();
     };
-    if (!games.empty())
-        add(t("Convert\xE2\x80\xA6"), some(games.size(), t("To FFPFSC, FFPKG, exFAT or a folder")), false,
-            [this, games] { open_convert(games); });
+    // Update packages are only installed.
+    std::vector<Entry> convertible;
+    for (const auto& e : games)
+        if (!is_update_package(e)) convertible.push_back(e);
+    if (!convertible.empty())
+        add(t("Convert\xE2\x80\xA6"), some(convertible.size(), t("To FFPFSC, FFPKG, exFAT or a folder")), false,
+            [this, convertible] { open_convert(convertible); });
     // Installed with no package file: PS5 games only (a PS4 package is only written as a file).
     std::vector<Entry> installable;
     for (const auto& e : images) {

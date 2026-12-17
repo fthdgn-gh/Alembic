@@ -550,6 +550,7 @@ void App::pump_meta() {
                     slot.meta.platform = r.json["platform"].str();
                     slot.meta.packs = r.json["packs"].str();
                     slot.meta.icon = r.json["icon"].boolean();
+                    slot.meta.update = r.json["update"].boolean();
                 }
                 pump_meta();
             });

@@ -1127,5 +1127,9 @@
  "the update is outside the allowed folders": "a frissítés az engedélyezett mappákon kívül található",
  "the update must differ from the game": "a frissítésnek különböznie kell a játéktól",
  "the update's sce_sys/trophy/{name} is not a plain trophy file (encrypted?) and the game has no plain one to keep: the console will refuse to start the game": "a frissítés sce_sys/trophy/{name} fájlja nem sima trófeafájl (titkosított?), és a játékban nincs megtartható sima példány: a konzol nem fogja elindítani a játékot",
- "{path} is not a plain trophy file (no TRP signature; encrypted?): the console would refuse to start the game. Use the base game's copy": "{path} nem sima trófeafájl (nincs TRP-aláírás; titkosított?): a konzol nem indítaná el a játékot. Használd az alapjáték példányát"
+ "{path} is not a plain trophy file (no TRP signature; encrypted?): the console would refuse to start the game. Use the base game's copy": "{path} nem sima trófeafájl (nincs TRP-aláírás; titkosított?): a konzol nem indítaná el a játékot. Használd az alapjáték példányát",
+ "UPDATE": "FRISSÍTÉS",
+ "An update package is only installed, by an engine on a PS5": "Frissítéscsomagot csak telepíteni lehet, PS5-ön futó motorral",
+ "An update package: installed as it is": "Frissítéscsomag: változatlanul települ",
+ "an update package: it can be installed as it is, not converted or merged (its files need the game it updates)": "frissítéscsomag: változatlanul telepíthető, de nem alakítható át és nem olvasztható össze (a fájljaihoz kell a játék, amelyet frissít)"
 }
