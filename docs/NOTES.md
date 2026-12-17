@@ -123,7 +123,12 @@ Chronological log below; **read "Where we are" and "Next session" first.**
   #12), PS4 packages refuse an encrypted trophy file and a merge keeps the
   game's own (issue #13), PS5 update packages (LIH) installed as they are
   (Install; tried on a console: it installed, the game then crashed in its
-  own code, not ours). The merge is untried on a console.
+  own code, not ours). The merge is untried on a console. Update
+  packages marked UPDATE and Install only (page and app). Published
+  2026-12-17 22:10 UTC, second attempt: the first (22:00, before the
+  Install-only change, no downloads, no macOS archive as main's run was
+  still queued) was deleted and the tag moved, on the owner's word; the
+  second reused main's build. Catalog PR darkxex/ps5-homebrew-catalog#1855.
 - **Unreleased (after 0.6.5):** folder outputs, engine copies and the
   emulator added in place now get the execute bit (every file on the
   console). Up to 0.6.5 a folder written by Alembic had 0644 files and
