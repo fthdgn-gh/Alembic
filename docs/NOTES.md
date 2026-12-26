@@ -968,9 +968,9 @@ is about the USB drive's own format (shown on connect), not about the image.
 
 ### 2026-10-18: PS5 build and the conversion engine
 
-- **Toolchain on macOS:** `brew install llvm@18` and ps5-payload-dev/sdk v0.44
+- **Toolchain on macOS:** `brew install llvm@18` and ps5-payload-dev/sdk v0.50
   (release zip `ps5-payload-sdk.zip`, SHA-256
-  `4d06eab777bb135705b5a6816688c9132efb246093fe606ac488ab6cf65ca5b0`) unpacked
+  `2993a69e52fea04a32bf1753318fc60b3f918ab635bdf946870e7d1849557bb2`) unpacked
   to `.refs/ps5-payload-sdk` (git-ignored). `tools/ps5/build.sh` sets
   `PS5_PAYLOAD_SDK` / `LLVM_CONFIG` and builds into `build-ps5/` with the SDK's
   CMake toolchain. The SDK ships libc++ and pthreads but no zlib, so zlib
@@ -2220,7 +2220,7 @@ Also: `read_small_file` stopped near 64 KB, below the 160 KB icon.
   `app/tools/host_env.sh`, the noble index's), since Homebrew's LLVM has
   none. The kit's clean-room `libc.prx` rebuilds byte-identical to its pin
   (`e6ff45d1…`). The payload SDK for the app is v0.42 (the kit's validated
-  one), the engine keeps v0.44. Output: `build-app/dist/PPSA99594/` and a
+  one), the engine uses v0.50. Output: `build-app/dist/PPSA99594/` and a
   ZIP whose entries are 0777 (the console refuses other modes:
   CE-107750-0). `ALEMBIC_ENGINE_ELF` (default `build-ps5/alembic.elf`) goes
   into `assets/alembic.elf`. CI job "PS5 app" builds it with the payload

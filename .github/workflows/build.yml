@@ -256,9 +256,9 @@ jobs:
     if: ${{ !cancelled() && needs.reuse.outputs.run_id == '' }}
     runs-on: ubuntu-24.04
     env:
-      # ps5-payload-dev/sdk v0.44, pinned by SHA-256 (also in docs/NOTES.md).
-      SDK_URL: https://github.com/ps5-payload-dev/sdk/releases/download/v0.44/ps5-payload-sdk.zip
-      SDK_SHA256: 4d06eab777bb135705b5a6816688c9132efb246093fe606ac488ab6cf65ca5b0
+      # ps5-payload-dev/sdk v0.50, pinned by SHA-256 (also in docs/NOTES.md).
+      SDK_URL: https://github.com/ps5-payload-dev/sdk/releases/download/v0.50/ps5-payload-sdk.zip
+      SDK_SHA256: 2993a69e52fea04a32bf1753318fc60b3f918ab635bdf946870e7d1849557bb2
     steps:
       - uses: actions/checkout@v7
       # The runner image has LLVM 18: refresh the package lists only when it does not.

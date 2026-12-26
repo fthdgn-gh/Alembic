@@ -4,7 +4,7 @@
 #   tools/ps5/build.sh [extra cmake --build args]
 # ALEMBIC_EXPERIMENTS=1 builds the dev payload with the experiment endpoints
 # (src/engine/experiment.hpp) into build-ps5-exp/ instead; never release it.
-# PS5_PAYLOAD_SDK defaults to .refs/ps5-payload-sdk (the v0.44 release zip,
+# PS5_PAYLOAD_SDK defaults to .refs/ps5-payload-sdk (the v0.50 release zip,
 # unpacked). LLVM 18 comes from LLVM_CONFIG, else Homebrew's llvm@18 or
 # llvm-config-18 / llvm-config on the PATH.
 set -euo pipefail

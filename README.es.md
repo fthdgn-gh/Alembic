@@ -595,7 +595,7 @@ cmake --build build-win -j
 ```
 
 El payload de PS5 necesita LLVM 18 y
-[ps5-payload-dev/sdk](https://github.com/ps5-payload-dev/sdk) v0.44:
+[ps5-payload-dev/sdk](https://github.com/ps5-payload-dev/sdk) v0.50:
 
 ```sh
 # macOS: brew install llvm@18 · Debian/Ubuntu: apt install clang-18 lld-18 llvm-18
