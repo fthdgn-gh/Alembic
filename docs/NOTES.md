@@ -127,7 +127,15 @@ Chronological log below; **read "Where we are" and "Next session" first.**
   SDK's master from 2026-11-29; 14.40/14.42 from 2026-12-23, whose pager
   offsets nobody publishes yet). Untried on a 14.xx console. Also: the
   two compiler warnings fixed, CI's downloads retry (a 503 on a font
-  failed the merge's app job).
+  failed the merge's app job). Published 2026-12-27, third attempt: the
+  first tag (on the commit with a README credit line, dropped on the
+  owner's word: thanks go in the release notes) was cancelled before it
+  published and moved; the second published without the macOS archive
+  (main's macOS job queued for want of a runner), so once it built the
+  release was deleted and the tag's run re-run (the reuse job takes each
+  platform's build from main's run: no need to re-run main's Bundle).
+  The .elf and app files are byte-identical across both publishes.
+  Catalog PR darkxex/ps5-homebrew-catalog#2128.
 - **In 0.8.5 (2026-12-18):** game updates merged into the game
   (experimental; Convert → Options → Game update, CLI `--update`; issue
   #12), PS4 packages refuse an encrypted trophy file and a merge keeps the
