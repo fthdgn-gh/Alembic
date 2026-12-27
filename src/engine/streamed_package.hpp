@@ -65,7 +65,7 @@ private:
     void prune_locked() const; // drops cursors that no longer count
 
     const std::uint64_t length_;
-    const std::size_t ahead_, behind_;
+    const std::size_t behind_;
     const std::chrono::milliseconds pin_;
     mutable std::vector<Cursor> cursors_;
     std::vector<std::uint8_t> ring_; // [base_, end_) at their offsets modulo its size

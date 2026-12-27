@@ -7,7 +7,7 @@
 namespace alembic::engine {
 
 PfsWindow::PfsWindow(std::uint64_t length, std::size_t ahead, std::size_t behind, std::chrono::milliseconds pin)
-    : length_(length), ahead_(ahead), behind_(behind), pin_(pin), ring_(ahead + behind) {}
+    : length_(length), behind_(behind), pin_(pin), ring_(ahead + behind) {}
 
 namespace {
 constexpr std::size_t kMaxCursors = 64;

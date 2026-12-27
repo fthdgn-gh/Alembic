@@ -911,7 +911,7 @@ TEST_CASE(engine_pfs_window_streams_in_order) {
     std::this_thread::sleep_for(std::chrono::milliseconds(50));
     stuck->cancel("stopped");
     writer.join();
-    CHECK(!stuck->read(4u << 20 - 1, MutableBytes(one, 1)).ok());
+    CHECK(!stuck->read((4u << 20) - 1, MutableBytes(one, 1)).ok());
 }
 
 // The installer reads several ranges at once; one fell behind (its response

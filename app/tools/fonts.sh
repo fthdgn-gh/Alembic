@@ -26,7 +26,7 @@ for plex_spec in "IBMPlexSansJP-Regular.ttf 372f8bba95f386856ae435dc0e69f08db1ca
     read -r plex_name plex_sha <<<"$plex_spec"
     plex_file="$plex_dir/$plex_name"
     if [[ ! -f $plex_file ]] || ! echo "$plex_sha  $plex_file" | sha256sum --check --strict --quiet 2>/dev/null; then
-        curl -fsSL -o "$plex_file.part" "https://raw.githubusercontent.com/google/fonts/$plex_commit/ofl/ibmplexsansjp/$plex_name"
+        curl -fsSL --retry 3 -o "$plex_file.part" "https://raw.githubusercontent.com/google/fonts/$plex_commit/ofl/ibmplexsansjp/$plex_name"
         echo "$plex_sha  $plex_file.part" | sha256sum --check --strict --quiet || { echo "$plex_name: unexpected SHA-256" >&2; exit 1; }
         mv "$plex_file.part" "$plex_file"
     fi
@@ -55,7 +55,7 @@ for plexsc_spec in "IBMPlexSansSC-Regular.ttf 0b8b5c398c3198ec8932f3d3eb5eea0b3e
     read -r plexsc_name plexsc_sha <<<"$plexsc_spec"
     plexsc_file="$plexsc_dir/$plexsc_name"
     if [[ ! -f $plexsc_file ]] || ! echo "$plexsc_sha  $plexsc_file" | sha256sum --check --strict --quiet 2>/dev/null; then
-        curl -fsSL -o "$plexsc_file.part" "https://raw.githubusercontent.com/IBM/plex/$plexsc_commit/packages/plex-sans-sc/fonts/complete/ttf/unhinted/$plexsc_name"
+        curl -fsSL --retry 3 -o "$plexsc_file.part" "https://raw.githubusercontent.com/IBM/plex/$plexsc_commit/packages/plex-sans-sc/fonts/complete/ttf/unhinted/$plexsc_name"
         echo "$plexsc_sha  $plexsc_file.part" | sha256sum --check --strict --quiet || { echo "$plexsc_name: unexpected SHA-256" >&2; exit 1; }
         mv "$plexsc_file.part" "$plexsc_file"
     fi

@@ -32,7 +32,7 @@ if [[ $(uname -s) == Darwin ]]; then
             deb=libclang-rt-18-dev_18.1.3-1_amd64.deb
             sha=2e406b65eb8426b8988ca28bcf6db8568348c8e3fb3bda8c034104a2b4f32ba4
             rm -rf "$rt" && mkdir -p "$rt/x"
-            curl -fsSL -o "$rt/$deb" "http://archive.ubuntu.com/ubuntu/pool/universe/l/llvm-toolchain-18/$deb"
+            curl -fsSL --retry 3 -o "$rt/$deb" "http://archive.ubuntu.com/ubuntu/pool/universe/l/llvm-toolchain-18/$deb"
             echo "$sha  $rt/$deb" | sha256sum --check --strict --quiet
             (cd "$rt/x" && ar x "../$deb" && tar -xf data.tar.* \
                 ./usr/lib/llvm-18/lib/clang/18/lib/linux/libclang_rt.builtins-x86_64.a)
