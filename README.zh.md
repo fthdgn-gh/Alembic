@@ -527,6 +527,8 @@ Alembic 建立在 PS5 自制程序社区的成果之上。感谢：
   和 [itsPLK/ps5-payload-manager](https://github.com/itsPLK/ps5-payload-manager)。
 - **blackbearreloaded** 的 [ps5-homebrew-ui](https://github.com/blackbearreloaded/ps5-homebrew-ui)，
   页面遵循它的设计。
+- **ZigZagBoi1** 的[固件 14 支持](https://github.com/fthdgn-gh/Alembic/pull/15)
+  （让引擎能在 14.00–14.22 上启动的 payload SDK 更新）。
 - Microsoft 的[开放规范](https://learn.microsoft.com/openspecs/)
   （SMB2/3、NTLM、SPNEGO、DCE/RPC 和共享列表）以及 NFSv3、ONC RPC 和 WebDAV 的
   IETF RFC，网络客户端据此编写。

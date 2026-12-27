@@ -2,7 +2,7 @@
 
 Chronological log below; **read "Where we are" and "Next session" first.**
 
-## Where we are (2026-12-18, release 0.8.5)
+## Where we are (2026-12-27, release 0.8.6)
 
 ### What works
 
@@ -118,6 +118,16 @@ Chronological log below; **read "Where we are" and "Next session" first.**
   (no macOS arm64 runner, GitHub capacity): re-run first, then tagged, so
   the release has the macOS archive (reuse only waits for Bundle).
   Catalog PR darkxex/ps5-homebrew-catalog#1731.
+- **In 0.8.6 (2026-12-27):** the payload is built with ps5-payload-dev/sdk
+  v0.50 (PR #15, ZigZagBoi1): the engine starts on firmware 14.00-14.22
+  (v0.44's startup knew offsets only up to 13.60 and stops the payload
+  with -ENOSYS before `main` on any other firmware). The self pager table
+  has 14.23 (ftpsrv's entry, same offset as 14.22), but v0.50 has no 14.23
+  kernel offsets, so 14.23 waits for an SDK release with them (on the
+  SDK's master from 2026-11-29; 14.40/14.42 from 2026-12-23, whose pager
+  offsets nobody publishes yet). Untried on a 14.xx console. Also: the
+  two compiler warnings fixed, CI's downloads retry (a 503 on a font
+  failed the merge's app job).
 - **In 0.8.5 (2026-12-18):** game updates merged into the game
   (experimental; Convert → Options → Game update, CLI `--update`; issue
   #12), PS4 packages refuse an encrypted trophy file and a merge keeps the

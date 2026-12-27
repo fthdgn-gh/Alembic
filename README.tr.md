@@ -690,6 +690,8 @@ Alembic, PS5 homebrew topluluğunun emeği üzerine kurulu. Teşekkürler:
   ve [itsPLK/ps5-payload-manager](https://github.com/itsPLK/ps5-payload-manager).
 - **blackbearreloaded**: sayfanın izlediği tasarım olan
   [ps5-homebrew-ui](https://github.com/blackbearreloaded/ps5-homebrew-ui) için.
+- **ZigZagBoi1**: motorun 14.00–14.22'te başlamasını sağlayan payload SDK
+  güncellemesi, yani [firmware 14 desteği](https://github.com/fthdgn-gh/Alembic/pull/15) için.
 - Microsoft'un [açık belirtimleri](https://learn.microsoft.com/openspecs/)
   (SMB2/3, NTLM, SPNEGO, DCE/RPC ve paylaşım listesi) ve ağ istemcilerinin
   dayandığı NFSv3, ONC RPC ve WebDAV için IETF RFC'leri.

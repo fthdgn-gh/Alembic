@@ -727,6 +727,8 @@ Az Alembic a PS5 homebrew közösség munkájára épül. Köszönet:
   projekteknek.
 - **blackbearreloaded**-nek a [ps5-homebrew-ui](https://github.com/blackbearreloaded/ps5-homebrew-ui)
   miatt, amelynek a dizájnját az oldal követi.
+- **ZigZagBoi1**-nak a [14-es firmware támogatásáért](https://github.com/fthdgn-gh/Alembic/pull/15) (a payload SDK
+  frissítése, amellyel a motor 14.00–14.22-en is elindul).
 - A Microsoft [nyílt specifikációinak](https://learn.microsoft.com/openspecs/)
   (SMB2/3, NTLM, SPNEGO, DCE/RPC és a megosztáslista), valamint az NFSv3-ra,
   az ONC RPC-re és a WebDAV-ra vonatkozó IETF RFC-knek, amelyek alapján a

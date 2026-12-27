@@ -717,6 +717,8 @@ Alembic repose sur le travail de la scène homebrew PS5. Merci à :
   et [itsPLK/ps5-payload-manager](https://github.com/itsPLK/ps5-payload-manager).
 - **blackbearreloaded** pour [ps5-homebrew-ui](https://github.com/blackbearreloaded/ps5-homebrew-ui),
   le design que suit la page.
+- **ZigZagBoi1** pour la [prise en charge du firmware 14](https://github.com/fthdgn-gh/Alembic/pull/15) (la mise
+  à jour du SDK de payloads qui permet au moteur de démarrer en 14.00–14.22).
 - Les [spécifications ouvertes](https://learn.microsoft.com/openspecs/) de
   Microsoft (SMB2/3, NTLM, SPNEGO, DCE/RPC et la liste des partages) et les RFC
   de l'IETF pour NFSv3, ONC RPC et WebDAV, à partir desquelles les clients
