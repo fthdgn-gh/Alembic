@@ -625,8 +625,6 @@ Alembic は PS5 homebrew シーンの成果の上に成り立っています。�
   と [itsPLK/ps5-payload-manager](https://github.com/itsPLK/ps5-payload-manager)。
 - **blackbearreloaded**: [ps5-homebrew-ui](https://github.com/blackbearreloaded/ps5-homebrew-ui)
   （ページが従っているデザイン）。
-- **ZigZagBoi1**: [ファームウェア 14 対応](https://github.com/fthdgn-gh/Alembic/pull/15)
-  （エンジンが 14.00–14.22 で起動できるようにしたペイロード SDK の更新）。
 - Microsoft の [オープン仕様](https://learn.microsoft.com/openspecs/)
   （SMB2/3、NTLM、SPNEGO、DCE/RPC、共有フォルダーの一覧）と、NFSv3、ONC RPC、WebDAV の
   IETF RFC。ネットワーククライアントはこれらをもとに書かれています。

@@ -687,8 +687,6 @@ Alembic опирается на работу PS5 homebrew-сообщества. 
   и [itsPLK/ps5-payload-manager](https://github.com/itsPLK/ps5-payload-manager).
 - **blackbearreloaded** за [ps5-homebrew-ui](https://github.com/blackbearreloaded/ps5-homebrew-ui),
   дизайн, которому следует страница.
-- **ZigZagBoi1** за [поддержку прошивки 14](https://github.com/fthdgn-gh/Alembic/pull/15) (обновление SDK
-  для payload, с которым движок запускается на 14.00–14.22).
 - Microsoft за [открытые спецификации](https://learn.microsoft.com/openspecs/)
   (SMB2/3, NTLM, SPNEGO, DCE/RPC и список общих папок) и IETF за RFC по
   NFSv3, ONC RPC и WebDAV, по которым написаны сетевые клиенты.
